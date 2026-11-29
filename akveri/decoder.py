@@ -108,6 +108,17 @@ VIN_RE = re.compile(r"[A-HJ-NPR-Z0-9]{17}")
 VIRTATILAT = {0: "Pois", 1: "Ilmastointi", 2: "Lisävirta", 3: "Ajo"}
 
 
+def mittarilukema_uskottava(km, purku_kwh) -> bool:
+    """Mittarilukeman on sovittava auton elinkaaren purkuenergiaan. Yksittäinen rikkinäinen viesti voi muuten tuottaa
+    mahdottoman lukeman (esim. 476 000 km), joka vääristäisi takuun ja ajomäärävertailun."""
+    if not km or km <= 0 or km >= 2_000_000:
+        return False
+    if not purku_kwh or purku_kwh < 500 or km < 2000:
+        return True
+    wh_km = purku_kwh * 1000 / km
+    return 60 <= wh_km <= 600
+
+
 @dataclass
 class BatteryState:
     pack_v: float | None = None
@@ -163,6 +174,9 @@ class TeslaDecoder:
         self._old_nfp_history: list[float] = []
         self._brick_max_mux = -1
         self._brick_seen_mux: set[int] = set()
+        self._pituudet: dict[int, dict[int, int]] = {}   # tunniste -> {pituus: määrä}
+        self._hv_ehdokas = None                          # (v, i) odottaa vahvistusta
+        self._odo_ehdokas = None
         self._hv_listeners = []
         self._brick_listeners = []
         # Kuuntelijat kutsutaan vasta lukon vapauduttua, jotta lukitusjärjestys ei voi lukita ohjelmaa
@@ -213,6 +227,9 @@ class TeslaDecoder:
             self.total_frames = 0
             self._vin_parts.clear()
             self._energy_votes = {"vanha": 0, "uusi": 0}
+            self._pituudet = {}
+            self._hv_ehdokas = None
+            self._odo_ehdokas = None
             self._old_nfp_history.clear()
             self._brick_max_mux = -1
             self._brick_seen_mux.clear()
@@ -279,6 +296,8 @@ class TeslaDecoder:
                 handler = self._handlers.get(can_id)
             if handler is None:
                 return
+            if not pm and not self._pituus_kelpaa(can_id, len(data)):
+                return
             try:
                 handler(self, t, data)
                 self.state.last_update = t
@@ -293,12 +312,56 @@ class TeslaDecoder:
                 pass
 
     # ------------------------------------------------------------------
+    def _pituus_kelpaa(self, can_id: int, n: int) -> bool:
+        """Sovitin voi katkaista tai sekoittaa viestejä kuormitetulla väylällä. Kunkin tunnisteen viestit ovat aina
+        saman pituisia (osassa monikäyttöisiä viestejä on muutama vakiopituus), joten viesti hyväksytään vain, kun sen
+        pituus on tunnisteelle vakiintunut: vähintään kaksi samanpituista viestiä ja vähintään viidennes kaikista.
+        Rikkinäisten viestien pituudet ovat satunnaisia ja harvinaisia (alle prosentti)."""
+        c = self._pituudet.setdefault(can_id, {})
+        c[n] = c.get(n, 0) + 1
+        yht = sum(c.values())
+        if yht > 100000:
+            for k in c:
+                c[k] = c[k] // 2 + (1 if c[k] % 2 else 0)
+            yht = sum(c.values())
+        return c[n] >= 2 and c[n] * 5 >= yht
+
+    def _hv_vahvistettu(self, v, i) -> bool:
+        """Yksittäinen äkillinen hyppy jännitteessä tai virrassa hyväksytään vasta, kun seuraava viesti vahvistaa sen.
+        Todellinen muutos näkyy peräkkäisissä viesteissä (noin 10 ms välein), rikkinäinen viesti vain yhdessä."""
+        st = self.state
+        if st.pack_v is None or st.pack_i is None:
+            return True
+        dv, di = v - st.pack_v, i - st.pack_i
+        if abs(dv) <= 25 and abs(di) <= 150:
+            self._hv_ehdokas = None
+            return True
+        # Todellinen virran muutos muuttaa myös jännitettä akun sisäisen resistanssin verran (purku laskee jännitettä,
+        # lataus nostaa). Sekoittuneessa viestissä virta hyppää mutta jännite ei muutu sen mukana.
+        if abs(dv) <= 120 and dv * di < 0 and abs(dv) >= 0.015 * abs(di):
+            self._hv_ehdokas = None
+            return True
+        e = self._hv_ehdokas
+        self._hv_ehdokas = (v, i)
+        return e is not None and abs(v - e[0]) <= 10 and abs(i - e[1]) <= 60
+
+    def _aseta_mittarilukema(self, km):
+        """Mittarilukema hyväksytään, kun kaksi peräkkäistä viestiä antaa saman (tai hieman kasvaneen) lukeman ja se sopii
+        elinkaaren energiaan."""
+        p, self._odo_ehdokas = self._odo_ehdokas, km
+        if p is None or not (0 <= km - p <= 2.0):
+            return
+        if mittarilukema_uskottava(km, self.state.total_discharge_kwh):
+            self.state.odometer_km = km
+
     def _hv(self, t, d):
         if len(d) < 4:
             return
         v = signal(d, 0, 16, 0.01)
         i = signal(d, 16, 16, -0.1, signed=True)
         if not (100.0 < v < 600.0):
+            return
+        if not self._hv_vahvistettu(v, i):
             return
         self.state.pack_v = v
         self.state.pack_i = i
@@ -395,7 +458,9 @@ class TeslaDecoder:
         status = d[1]
         if mux >= 64:
             return
-        count = 3 if (status == 0x2A and len(d) >= 8) else (1 if status == 0x02 else 3)
+        if status != 0x02 and len(d) < 8:
+            return
+        count = 3 if status == 0x2A else (1 if status == 0x02 else 3)
         for k in range(count):
             off = 2 + 2 * k
             if off + 1 >= len(d):
@@ -442,7 +507,7 @@ class TeslaDecoder:
             return
         km = get_bits(d, 0, 32) * 0.001
         if 0 < km < 2_000_000:
-            self.state.odometer_km = km
+            self._aseta_mittarilukema(km)
 
     def _packcfg(self, t, d):
         if len(d) >= 3 and d[0] == 1:
@@ -479,6 +544,8 @@ class TeslaDecoder:
         if not (100.0 < v < 600.0):
             return
         i = raw_i * self._sx_i_scale
+        if not self._hv_vahvistettu(v, i):
+            return
         st = self.state
         # Virran merkki tarkistetaan sisäisen resistanssin avulla: kuormitettuna
         # jännite laskee purkaessa ja nousee ladatessa.
@@ -663,7 +730,7 @@ class TeslaDecoder:
             return
         km = get_bits(d, 0, 32) * 0.001 * MILE_KM
         if 0 < km < 2_000_000:
-            self.state.odometer_km = km
+            self._aseta_mittarilukema(km)
 
     def _sx_batt_odo(self, t, d):
         if len(d) < 4:

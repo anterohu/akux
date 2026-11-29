@@ -51,7 +51,7 @@ def test_old_energy_format():
     encode(b, 0, 11, 76.4, 0.1)
     encode(b, 11, 11, 40.2, 0.1)
     encode(b, 55, 8, 3.4, 0.1)
-    for k in range(10):
+    for k in range(11):                       # ensimmäinen viesti vakiinnuttaa tunnisteen viestipituuden
         d.feed(k * 0.1, 0x352, bytes(b))
     assert d.state.energy_format == "vanha"
     assert abs(d.state.nfp_kwh - 76.4) < 0.01

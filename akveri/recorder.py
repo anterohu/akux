@@ -950,7 +950,9 @@ class Recorder:
 
     def _mittarilukema_puuttuu(self) -> bool:
         src = self.app.source
-        if self.odo_kysytty or (src and src.simulated) or self.app.decoder.state.odometer_km:
+        st = self.app.decoder.state
+        from .decoder import mittarilukema_uskottava  # noqa: PLC0415
+        if self.odo_kysytty or (src and src.simulated) or mittarilukema_uskottava(st.odometer_km, st.total_discharge_kwh):
             return False
         return not (self.app.storage.test(self.test_id) or {}).get("mittarilukema")
 
@@ -1170,7 +1172,9 @@ class Recorder:
             add("Lähtövaraus", ok, f"{fmt(_soc_ui(st))} %",
                 "" if ok else "Latauskäyrä saadaan kattavimmin, kun lataus aloitetaan alle 30 %:n varauksesta.")
         if st.pack_i is not None:
-            add("Akun virta", abs(st.pack_i) < LEPO_VIRTA_A if self.vaihe in (
+            # Latauksessa virta näytetään positiivisena ja nimetään latausvirraksi (sisäisesti lataus on negatiivinen).
+            lataa = st.pack_i < -0.5
+            add("Latausvirta" if lataa else "Akun virta", abs(st.pack_i) < LEPO_VIRTA_A if self.vaihe in (
                 "lepo_alku", "lepo_loppu", "keruu", "lepo_ajo_alku", "lepo_ajo_loppu", "lepo_itse_alku") else None,
-                f"{fmt(st.pack_i)} A")
+                f"{fmt(-st.pack_i if lataa else st.pack_i)} A")
         return out

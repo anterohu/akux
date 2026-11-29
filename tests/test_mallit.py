@@ -148,7 +148,9 @@ def test_alkuperainen_energia_puuttuu():
         end = _t.time() + 30
         while _t.time() < end and not (app.decoder.state.nfp_kwh and app.decoder.state.brick_count):
             _t.sleep(0.2)
-        live = api.tila({}, {})["live"]
+        # Kunto ei näy tilakyselyssä ilman maksettua mittausta, joten viitearvo tarkistetaan suoraan.
+        live = app.decoder.snapshot()
+        live["viite_kwh"], live["viite_lahde"] = api._live_reference(live, None)
         assert live["bol_kwh"] is None, live["bol_kwh"]
         assert live["viite_kwh"] == 55.0 and "mallin" in live["viite_lahde"], (live["viite_kwh"], live["viite_lahde"])
         soh = live["nfp_kwh"] / live["viite_kwh"] * 100

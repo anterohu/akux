@@ -203,6 +203,7 @@ function backLink(fallback, label) {
   const lbl = target === "#/mittaukset" ? "Mittaukset" : target === "#/autot" ? "Autot" : /^#\/autot\/\d+$/.test(target) ? "Auton tiedot" : label;
   return { html: `<a class="back" href="${target}">← ${esc(lbl)}</a>`, target };
 }
+let rekisterointiSeuranta = null;
 function route() {
   if (location.hash !== curHash) { prevHash = curHash; curHash = location.hash; }
   const [name, arg] = (location.hash.replace(/^#\//, "") || "yleiskuva").split("/");
@@ -786,10 +787,11 @@ views.mittaus = {
     } else if (m.vaihe === "pikalataus") {
       prog = `<div class="row small"><span>Varaus ${n(m.soc_nyt)} %</span></div><div class="bar"><i style="width:${m.soc_nyt || 0}%"></i></div>
         <div class="grid g3" style="margin-top:14px">
-          ${miniStat("Teho nyt", m.teho_kw != null ? n(Math.max(0, m.teho_kw), 0) : "–", "kW")}
+          ${miniStat("Teho akkuun", m.teho_kw != null ? n(Math.max(0, m.teho_kw), 0) : "–", "kW")}
           ${miniStat("Huipputeho", m.huipputeho_kw != null ? n(m.huipputeho_kw, 0) : "–", "kW")}
-          ${miniStat("Ladattu", n(m.lataus_kwh, 1), "kWh")}
-        </div>`;
+          ${miniStat("Ladattu akkuun", n(m.lataus_kwh, 1), "kWh")}
+        </div>
+        <p class="small muted" style="margin-top:10px">Arvot ovat akunhallinnan mittaamia. Auton näytön latausteho ja ladattu energia ovat yleensä hieman suurempia, koska niihin sisältyy myös akun lämmitys ja auton muu sähkönkulutus.</p>`;
     } else if (m.vaihe === "odota_pikalataus") {
       prog = `<div class="notice">Odotetaan pikalatauksen alkamista. Varaus nyt ${n(L.soc_ui)} %.</div>`;
     } else if (m.vaihe === "odotus") {
@@ -817,7 +819,7 @@ views.mittaus = {
     $("#aPause").style.display = m.voi_tauottaa ? "" : "none";
     $("#aChecks").innerHTML = m.tarkistukset.map(c => `<li><span class="ic ${c.ok === true ? "ok" : (c.ok === false ? "no" : "na")}">${c.ok === true ? "✓" : (c.ok === false ? "!" : "·")}</span>
       <div style="flex:1"><div class="row"><span>${esc(c.nimi)}</span><span class="spacer"></span><b>${esc(c.arvo)}</b></div>${c.ohje ? `<div class="small muted">${esc(c.ohje)}</div>` : ""}</div></li>`).join("");
-    $("#aKv").innerHTML = `<dt>Varaus</dt><dd>${n(L.soc_ui)} %</dd><dt>Jännite</dt><dd>${n(L.pack_v)} V</dd><dt>Virta</dt><dd>${n(L.pack_i)} A</dd>
+    $("#aKv").innerHTML = `<dt>Varaus</dt><dd>${n(L.soc_ui)} %</dd><dt>Jännite</dt><dd>${n(L.pack_v)} V</dd><dt>${L.pack_i != null && L.pack_i < -0.5 ? "Latausvirta" : "Virta"}</dt><dd>${n(L.pack_i != null && L.pack_i < -0.5 ? -L.pack_i : L.pack_i)} A</dd>
       <dt>Energia akkuun</dt><dd>${n(m.e_in_kwh, 2)} kWh</dd><dt>Energia akusta</dt><dd>${n(m.e_out_kwh, 2)} kWh</dd>
       <dt>Kennoryhmien ero</dt><dd>${L.brick_delta_mv != null ? `${n(L.brick_delta_mv, 0)} mV` : (L.bricks_seen ? "Näkyy tuloksessa" : "–")}</dd>`;
     $("#aNotes").innerHTML = m.huomiot.length ? m.huomiot.map(esc).join("<br>") : "Ei huomioita.";
@@ -1068,6 +1070,27 @@ views.mittaukset = {
       if (!(await kysy("Poistetaanko mittaus ja sen raakadata pysyvästi?", { ok: "Poista mittaus", vaara: true }))) return;
       act(() => api(`/api/mittaukset/${id}`, { method: "DELETE" }), "Mittaus poistettu").then(() => (location.hash = bk.target));
     };
+    // Rekisteröinti tehdään taustalla mittauksen päätyttyä: näkymä päivittyy itsestään, kun tila muuttuu.
+    clearTimeout(rekisterointiSeuranta);
+    const odottaa = x => !!x.tulos_odottaa || (x.tila === "valmis" && ["varattu", "peru_odottaa", "tarkistus_odottaa"].includes((x.lupa || {}).tila));
+    if (odottaa(t)) {
+      const hash = location.hash, alku = Date.now();
+      const tarkista = async () => {
+        if (location.hash !== hash) return;
+        try {
+          const u = await api(`/api/mittaukset/${id}`);
+          if (location.hash !== hash) return;
+          if (!!u.tulos_odottaa !== !!t.tulos_odottaa || (u.lupa || {}).tila !== (t.lupa || {}).tila || u.tila !== t.tila) {
+            const y0 = window.scrollY;
+            await this.renderOne(id);
+            window.scrollTo(0, y0);
+            return;
+          }
+        } catch (e) { /* yhteys palaa myöhemmin */ }
+        if (Date.now() - alku < 30 * 60000) rekisterointiSeuranta = setTimeout(tarkista, Date.now() - alku < 60000 ? 2000 : 15000);
+      };
+      rekisterointiSeuranta = setTimeout(tarkista, 2000);
+    }
   },
 };
 

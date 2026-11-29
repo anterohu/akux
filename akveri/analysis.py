@@ -466,7 +466,10 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
         bol_syy = bol_tarkistus(bol, model, nfp_now, brick_count)
     if bol_syy and ref_src != "Auton akunhallinta":
         bol_hylatty = bol_ilmoitettu
-    odo = test.get("mittarilukema") or last.get("odometer_km")
+    # Autosta luettu lukema hylätään, jos se ei sovi elinkaaren purkuenergiaan (rikkinäinen viesti).
+    from .decoder import mittarilukema_uskottava  # noqa: PLC0415
+    auto_odo = last.get("odometer_km") if mittarilukema_uskottava(last.get("odometer_km"), last.get("total_discharge_kwh")) else None
+    odo = test.get("mittarilukema") or auto_odo
 
     res: dict = {
         "tyyppi": test["tyyppi"],
@@ -486,7 +489,7 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
             "tunnistus": reasons,
             "mittarilukema_km": odo,
             "mittarilukema_lahde": "Käyttäjän ilmoittama" if test.get("mittarilukema") else (
-                "Auton väylä" if last.get("odometer_km") else None),
+                "Auton väylä" if auto_odo else None),
             "akun_massa_kg": last.get("pack_mass_kg"),
             "alusta": platform,
             "alusta_nimi": last.get("platform_name"),
@@ -1168,6 +1171,42 @@ def interpretation(soh, cs, cap) -> str:
 
 
 # ----------------------------------------------------------------------
+def _kennoerot_raakadatasta(polku, kayra: list) -> list:
+    """Pikalatauskäyrän kennoryhmien jännite-erot puretaan uudelleen raakadatasta nykyisellä purulla. Vanhemmat versiot
+    hyväksyivät katkenneita viestejä, jolloin yksittäinen väärä kennoarvo saattoi näkyä suurena jännite-erona."""
+    import gzip  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+    from .decoder import TeslaDecoder  # noqa: PLC0415
+    if not polku or not Path(polku).exists() or not kayra:
+        return kayra
+    try:
+        dec, out, k = TeslaDecoder(), [list(c) for c in kayra], 0
+        with gzip.open(polku, "rt", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("#"):
+                    continue
+                osat = line.strip().split(";")
+                if len(osat) != 3:
+                    continue
+                t = float(osat[0])
+                while k < len(out) and t > out[k][0]:
+                    st = dec.state
+                    br = [v for n, v in st.bricks.items() if v and n <= (st.brick_count or 999)]
+                    out[k][4] = round((max(br) - min(br)) * 1000, 1) if br else None
+                    k += 1
+                if k >= len(out):
+                    break
+                dec.feed(t, int(osat[1], 16), bytes.fromhex(osat[2]))
+        if k < len(out) - 1:
+            return kayra                      # raakadata ei kata käyrää
+        for c in out[k:]:
+            br = [v for n, v in dec.state.bricks.items() if v and n <= (dec.state.brick_count or 999)]
+            c[4] = round((max(br) - min(br)) * 1000, 1) if br else None
+        return out
+    except (OSError, ValueError, EOFError):
+        return kayra
+
+
 def reanalyze(storage, tid: int) -> dict:
     """Laskee valmiin mittauksen tuloksen uudelleen tämän version laskennalla samasta tallennetusta datasta.
     Mittausdata ei muutu; aiemman laskennan versio ja kunto jäävät talteen raporttia varten."""
@@ -1176,6 +1215,8 @@ def reanalyze(storage, tid: int) -> dict:
     meta = old.get("meta")
     if not t or t.get("tila") != "valmis" or not meta:
         raise ValueError("Mittauksesta ei ole valmista tulosta, jota voisi laskea uudelleen.")
+    if meta.get("kayra") and (old.get("ajoneuvo") or {}).get("alusta") in ("m3", "sx"):
+        meta = {**meta, "kayra": _kennoerot_raakadatasta(t.get("raakadata"), meta["kayra"])}
     res = analyze_test(storage, tid, meta)
     res["mittausversio"] = old.get("mittausversio") or old.get("versio")
     if old.get("versio") != VERSIO or old.get("aiempi_laskenta"):

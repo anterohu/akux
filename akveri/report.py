@@ -1330,8 +1330,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
 
         def addd(n, v, p=""):
             rows.append([P(n, "cell"), P(v, "cellb"), P(p, "small")])
-        addd("Huipputeho", f"{fmt(dc['huipputeho_kw'], 0)} kW", f"Varaustilassa {fmt(dc['huippu_soc'], 0)} %")
-        addd("Varaustila alussa ja lopussa", f"{fmt(dc['soc_alku'])} % → {fmt(dc['soc_loppu'])} %", "")
+        addd("Huipputeho akkuun", f"{fmt(dc['huipputeho_kw'], 0)} kW", f"Varaustilassa {fmt(dc['huippu_soc'], 0)} %")
+        addd("Varaustila alussa ja lopussa", f"{fmt(dc['soc_alku'])} % → {fmt(dc['soc_loppu'])} %", "Akunhallinnan keskiarvo")
         addd("Ladattu energia akkuun", f"{fmt(dc['energia_kwh'], 1)} kWh", dc.get("energia_lahde") or "")
         addd("Kesto ja keskiteho", f"{fmt(dc['kesto_min'], 0)} min, {fmt(dc.get('keskiteho_kw'), 0)} kW", "")
         if dc.get("aika_20_80_min"):
