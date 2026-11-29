@@ -719,23 +719,31 @@ def _analyze_cells_other(res, snaps, meta, tyyppi):
     """Kennoryhmien jännitteet ajo-, kuormitus-, pikalataus- ja itsepurkaustesteissä."""
     m = meta.get("merkinnat", {})
     if tyyppi in ("ajotesti", "pika_ajo"):
+        from .recorder import LEPO_VAHIMMAIS_MIN  # noqa: PLC0415
         s_hi = _snap(snaps, "ajo_alku")
         # Täydestä akkutestistä erotetussa ajotestissä ajon jälkeinen lepo on ennen latausta
         s_lo = _snap(snaps, "lepo_alku", "loppu")
-        if s_hi:
-            res["kennot"] = cs = cell_stats(s_hi["data"].get("kennot"), s_hi["data"].get("soc_avg"),
-                                            s_hi["data"].get("pack_i"))
-            res["kennot_otsikko"] = "Kennoryhmien jännitteet levossa ennen ajoa"
-            a = m.get("ajo_alku") or {}
-            if cs and a.get("lepo_min") is not None:
-                cs["lepo_min"] = a["lepo_min"]
-                cs["lepo_riittava"] = bool(a["lepo_min"] >= 0.9 * (a.get("vaadittu_min") or 30) and not a.get("ohitettu"))
+        a, b = m.get("ajo_alku") or {}, m.get("ajo_loppu") or {}
+        lepo_ennen, lepo_jalkeen = a.get("lepo_min"), b.get("lepo_min")
+        # Kennoryhmät arvioidaan levossa luetuista jännitteistä. Jos ennen ajoa ei levätty (esimerkiksi mittaus
+        # aloitettiin heti latauksen jälkeen) mutta ajon jälkeen levättiin pidempään, käytetään ajon jälkeisiä arvoja:
+        # virran muuttuessa kennoryhmät luetaan eri hetkinä, jolloin ero näkyisi todellista suurempana.
+        kaanna = bool(s_hi and s_lo and lepo_ennen is not None and lepo_ennen < LEPO_VAHIMMAIS_MIN
+                      and (lepo_jalkeen or 0) > lepo_ennen)
+        paa, lepo, aika = (s_lo, lepo_jalkeen, "ajon jälkeen") if kaanna else (s_hi, lepo_ennen, "ennen ajoa")
+        if paa:
+            res["kennot"] = cs = cell_stats(paa["data"].get("kennot"), paa["data"].get("soc_avg"),
+                                            paa["data"].get("pack_i"))
+            res["kennot_otsikko"] = f"Kennoryhmien jännitteet levossa {aika}"
+            if cs and lepo is not None:
+                cs["lepo_min"] = lepo
+                cs["lepo_riittava"] = bool(lepo >= LEPO_VAHIMMAIS_MIN)
                 if not cs["lepo_riittava"]:
-                    res["kennot_otsikko"] = f"Kennoryhmien jännitteet ennen ajoa (lepo {fmt(a['lepo_min'], 0)} min)"
-                    res["huomiot"].append(f"Kennoryhmien jännitteet ennen ajoa on luettu {fmt(a['lepo_min'], 0)} minuutin "
+                    res["kennot_otsikko"] = f"Kennoryhmien jännitteet {aika} (lepo {fmt(lepo, 0)} min)"
+                    res["huomiot"].append(f"Kennoryhmien jännitteet {aika} on luettu {fmt(lepo, 0)} minuutin "
                                           "levon jälkeen, joten ne eivät ole ehtineet täysin tasaantua. Jännite-ero voi "
                                           "näkyä todellista suurempana.")
-        if s_lo:
+        if s_lo and not kaanna:
             res["kennot_matala"] = cell_stats(s_lo["data"].get("kennot"), s_lo["data"].get("soc_avg"),
                                               s_lo["data"].get("pack_i"))
         return

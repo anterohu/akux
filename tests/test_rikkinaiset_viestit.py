@@ -86,3 +86,23 @@ def test_mittarilukeman_uskottavuus():
     assert mittarilukema_uskottava(150000, None)
     assert not mittarilukema_uskottava(None, 25000)
     assert not mittarilukema_uskottava(4294967.295, None)    # puuttuva arvo (FFFFFFFF)
+
+
+def test_ajotesti_kayttaa_levossa_luettuja_kennoarvoja():
+    """Mittaus aloitettiin heti pikalatauksen jälkeen (lepo 0 min): kennoryhmät luettiin virran muuttuessa eri
+    hetkinä ja ero näytti 93 mV:lta. Ajon jälkeen levossa ero oli 13 mV. Arvio tehdään levossa luetuista arvoista."""
+    from akveri.analysis import _analyze_cells_other
+    sekava = [3.34 + (0.09 if k in (7, 8, 9, 34, 35, 36) else 0.0) for k in range(106)]
+    levossa = [3.25 + (k % 3) * 0.006 for k in range(106)]
+    snaps = [{"nimi": "ajo_alku", "data": {"kennot": sekava, "soc_avg": 62.1, "pack_i": 6.8}},
+             {"nimi": "loppu", "data": {"kennot": levossa, "soc_avg": 27.7, "pack_i": 1.3}}]
+    meta = {"merkinnat": {"ajo_alku": {"lepo_min": 0.0, "ohitettu": True}, "ajo_loppu": {"lepo_min": 1.3}}}
+    res = {"huomiot": []}
+    _analyze_cells_other(res, snaps, meta, "ajotesti")
+    assert res["kennot"]["ero_mv"] < 15 and "ajon jälkeen" in res["kennot_otsikko"]
+    assert not res["kennot"]["poikkeavat"]
+    # Kun ennen ajoa levättiin riittävästi, käytetään ennen ajoa luettuja arvoja kuten ennenkin
+    meta["merkinnat"]["ajo_alku"] = {"lepo_min": 15.0, "ohitettu": False}
+    res = {"huomiot": []}
+    _analyze_cells_other(res, snaps, meta, "ajotesti")
+    assert "ennen ajoa" in res["kennot_otsikko"] and res.get("kennot_matala")

@@ -525,7 +525,7 @@ const PHASE_TEXT_KYSELY = {
 const PHASE_TEXT = {
   mittarilukema: ["Mittarilukema", "Auto ei ilmoittanut mittarilukemaa. Kirjoita lukema mittaristosta, niin se tulee raporttiin."],
   keruu: ["Tietoja luetaan", "Ohjelma lukee akunhallinnan tiedot ja kaikkien kennoryhmien jännitteet. Pidä auto paikallaan. Tarkastus kestää yleensä 1–3 minuuttia."],
-  lepo_alku: ["Akku lepää ennen latausta", "Pidä auto pysäköitynä ja hereillä, esimerkiksi ilmastointi päällä tai Leiriytymistila käytössä, jotta sovitin saa virtaa. Lepo tasaa kennojännitteet ja antaa tarkan lähtötason. Jos kytket latauksen jo nyt, mittaus siirtyy suoraan lataukseen."],
+  lepo_alku: ["Akku lepää ennen latausta", "Pidä auto pysäköitynä ja hereillä, mutta sammuta ilmastointi, jotta akun virta laskee alle 3 A. Lepo tasaa kennojännitteet ja antaa tarkan lähtötason. Jos kytket latauksen jo nyt, mittaus siirtyy suoraan lataukseen."],
   odota_lataus: ["Aloita lataus", "Aseta latausrajaksi 100 % Tesla-sovelluksessa tai auton näytöllä. Kytke latauskaapeli ja aloita lataus. Käytä tavallista vaihtovirtalatausta, enintään 11 kW. Pikalatausta ei käytetä, koska suuri virta lisää häviöitä ja lämpenemistä. Ohjelma tunnistaa latauksen alkamisen itse."],
   lataus: ["Lataus käynnissä", "Mittaus jatkuu itsestään, kunnes akunhallinta ilmoittaa akun täydeksi. Älä irrota sovitinta. " + (ANDROID
     ? "Puhelin saa jäädä autoon. Pidä se laturissa, jos lataus kestää pitkään."

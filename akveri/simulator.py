@@ -300,8 +300,9 @@ class BatterySimulator(Source):
         soc_avg = sum(socs) / self.n * 100
         b = bytearray(8)
         encode(b, 0, 10, min(socs) * 100, 0.1)
-        ui = (soc_avg / 100 * self.nfp - self.buffer) / (self.nfp - self.buffer) * 100
-        encode(b, 10, 10, max(0.0, ui), 0.1)
+        # Oikeassa Model 3:ssa akunhallinnan "UI"-kenttä on noin 0,8 %-yksikköä keskiarvoa pienempi ja sisältää
+        # suojavaran; auton näytön arvo lasketaan siitä (decoder._naytto_soc).
+        encode(b, 10, 10, max(0.0, soc_avg - 0.8), 0.1)
         encode(b, 20, 10, max(socs) * 100, 0.1)
         encode(b, 30, 10, soc_avg, 0.1)
         # Osa ohjelmistoversioista ei täytä alkuperäisen energian kenttää (raaka-arvo 1 = 0,1 kWh)

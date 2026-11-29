@@ -58,6 +58,10 @@ KUORMA_A = 80.0           # kuormitustapahtuman virtaraja (A)
 
 REG_WINDOW_S = 60.0       # resistanssin laskennan aikaikkuna (s)
 LEPO_VIRTA_A = 3.0        # tätä pienempi virta = auto levossa
+# Ajotesteissä lepo tasaa kennoryhmien jännitteet vertailukelpoisiksi. Oikean auton (Model 3 LFP) mittauksissa ero
+# tasaantui noin minuutissa virran laskettua, kun kaikki kennoryhmät oli luettu uudelleen. Tavoite on pidempi, mutta
+# tätä lyhyemmästä levosta kirjataan huomio vasta, kun lepo jäi alle vähimmäisajan.
+LEPO_VAHIMMAIS_MIN = 5.0
 LATAUS_VIRTA_A = 2.0      # latausvirran tunnistusraja
 SAMPLE_INTERVAL = 5.0     # näytteenottoväli (s, mittausaikaa)
 SNAPSHOT_INTERVAL = 600.0
@@ -681,7 +685,7 @@ class Recorder:
         self._snapshot(t, "ajo_alku")
         self.marks["ajo_alku"] = self._state_mark(t, {"lepo_min": rest_min, "ohitettu": skipped,
                                                       "vaadittu_min": self.app.settings.get("ajo_lepo_min")})
-        if skipped:
+        if skipped and rest_min < LEPO_VAHIMMAIS_MIN:
             self.notes.append(f"Lepojakso ennen ajoa jäi {rest_min:.0f} minuuttiin.")
         self.rest_since = None
         self._set_phase("ajo", t)
@@ -901,7 +905,8 @@ class Recorder:
                 self._end_drive(t, skipped=False)
             elif self.vaihe == "lepo_ajo_loppu":
                 rest_min = ((t - self.rest_since) / 60) if self.rest_since else 0
-                self.notes.append(f"Lepojakso ajon jälkeen jäi {rest_min:.0f} minuuttiin.")
+                if rest_min < LEPO_VAHIMMAIS_MIN:
+                    self.notes.append(f"Lepojakso ajon jälkeen jäi {rest_min:.0f} minuuttiin.")
                 self._finish(t)
             elif self.vaihe in ("kuormitus", "pikalataus"):
                 self._finish(t)
@@ -1174,7 +1179,8 @@ class Recorder:
         if st.pack_i is not None:
             # Latauksessa virta näytetään positiivisena ja nimetään latausvirraksi (sisäisesti lataus on negatiivinen).
             lataa = st.pack_i < -0.5
-            add("Latausvirta" if lataa else "Akun virta", abs(st.pack_i) < LEPO_VIRTA_A if self.vaihe in (
-                "lepo_alku", "lepo_loppu", "keruu", "lepo_ajo_alku", "lepo_ajo_loppu", "lepo_itse_alku") else None,
-                f"{fmt(-st.pack_i if lataa else st.pack_i)} A")
+            lepo = self.vaihe in ("lepo_alku", "lepo_loppu", "keruu", "lepo_ajo_alku", "lepo_ajo_loppu", "lepo_itse_alku")
+            add("Latausvirta" if lataa else "Akun virta", abs(st.pack_i) < LEPO_VIRTA_A if lepo else None,
+                f"{fmt(-st.pack_i if lataa else st.pack_i)} A",
+                "Sammuta ilmastointi ja muut sähkölaitteet, niin akun virta laskee ja lepoaika alkaa." if lepo and st.pack_i >= LEPO_VIRTA_A else "")
         return out

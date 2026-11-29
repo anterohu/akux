@@ -123,7 +123,8 @@ def mittarilukema_uskottava(km, purku_kwh) -> bool:
 class BatteryState:
     pack_v: float | None = None
     pack_i: float | None = None            # A, positiivinen = purku, negatiivinen = lataus
-    soc_ui: float | None = None
+    soc_ui: float | None = None            # auton näytön varaustila (Teslassa laskettu, ks. _naytto_soc)
+    soc_ui_bms: float | None = None        # Teslan akunhallinnan ilmoittama "UI"-varaustila sellaisenaan
     soc_min: float | None = None
     soc_max: float | None = None
     soc_avg: float | None = None
@@ -378,9 +379,10 @@ class TeslaDecoder:
             return None if raw == 1023 else raw * 0.1
 
         st.soc_min = pct(0)
-        st.soc_ui = pct(10)
+        st.soc_ui_bms = pct(10)
         st.soc_max = pct(20)
         st.soc_avg = pct(30)
+        st.soc_ui = self._naytto_soc()
         # Alkuperäinen energia: kaikki ohjelmistoversiot eivät täytä kenttää (arvo voi olla 0,1 kWh tai muu
         # mahdoton). Arvo hyväksytään vain Teslojen akkukokojen vaihteluvälillä.
         bol = get_bits(d, 40, 10) * 0.1
@@ -436,6 +438,20 @@ class TeslaDecoder:
                 st.buffer_kwh = get_bits(d, 16, 16) * 0.01
                 st.expected_remaining_kwh = get_bits(d, 32, 16) * 0.02
                 st.to_charge_complete_kwh = get_bits(d, 48, 16) * 0.02
+
+        if st.soc_ui_bms is not None:
+            st.soc_ui = self._naytto_soc()
+
+    def _naytto_soc(self):
+        """Auton näyttämä varaustila ei sisällä suojavaraa: näyttö = (energia − suojavara) / (täysi − suojavara).
+        Akunhallinnan "UI"-kenttä sisältää suojavaran ja on oikeassa Model 3:ssa 2–3 %-yksikköä näyttöä suurempi
+        (44,5 % → näyttö 42 %, 33 % → näyttö 30 %), joten näytön arvo lasketaan, kun täyden akun energia ja suojavara
+        ovat tiedossa."""
+        st = self.state
+        nfp, buf = st.nfp_kwh, st.buffer_kwh
+        if st.soc_ui_bms is not None and nfp and buf is not None and 0 <= buf < nfp * 0.15:
+            return max(0.0, min(100.0, (st.soc_ui_bms / 100 * nfp - buf) / (nfp - buf) * 100))
+        return st.soc_ui_bms
 
     def _minmax(self, t, d):
         if len(d) < 4:
