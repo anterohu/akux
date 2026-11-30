@@ -223,7 +223,7 @@ OHJE = [
                 "Tarkista mittarilukema ja paina <b>Aloita mittaus</b>.",
                 "Pidä auto paikallaan, kunnes raportti on valmis.",
             ]),
-            ("note", "Kennoryhmien jännite-ero on luotettavin, kun auto on seissyt vähintään 15 minuuttia ilman ajoa tai latausta."),
+            ("note", "Jos auto on juuri ajettu tai ladattu, ohjelma odottaa ennen kennoryhmien vertailua, kunnes niiden jännitteet ovat tasaantuneet."),
         ],
     },
     {
@@ -282,7 +282,7 @@ OHJE = [
                   "akkutestissä ajoa seuraa lataus täyteen, ja tulos yhdistetään kahdesta riippumattomasta mittauksesta."),
             ("ol", [
                 "<b>Lataa akku täyteen</b> edellisenä päivänä. Ajo aloitetaan vähintään 80 %:n varauksesta.",
-                "<b>Aloita mittaus</b> pysäköitynä ja pidä auto hereillä lepojakson ajan (15 min).",
+                "<b>Aloita mittaus</b> pysäköitynä ja pidä auto hereillä, kunnes ohjelma ilmoittaa kennoryhmien jännitteiden tasaantuneen.",
                 "<b>Aja tavalliseen tapaan.</b> Ajotestissä ajetaan enintään 10 %:n ja täydessä akkutestissä enintään 15 %:n varaukseen. Ohjelma ilmoittaa, kun tavoite on saavutettu.",
                 "<b>Ajon voi jakaa useaan kertaan.</b> Kun pysäköit, valitse <b>Jatka myöhemmin</b> ja sulje ohjelma. Seuraavalla ajokerralla kytke sovitin ja valitse Mittaus-sivulla <b>Jatka</b>. Älä lataa autoa välillä.",
                 "<b>Pysäköi lopuksi</b> ja anna akun levätä. Täydessä akkutestissä aloita sen jälkeen lataus täyteen kuten kapasiteettimittauksessa.",

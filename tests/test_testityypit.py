@@ -69,7 +69,7 @@ def test_ajotesti_kahdessa_osassa(tmp):
     tid = _start(app, src, "ajotesti")
     _phase(app, "lepo_ajo_alku")
     p = app.recorder.progress()
-    assert p["voi_tauottaa"] and p.get("lepo_tavoite_s") == 600
+    assert p["voi_tauottaa"] and "tasaantuminen" in p
     _phase(app, "ajo", 60)
     src.set_mode("drive", 18.0)
     assert wait_until(lambda: (app.decoder.state.soc_avg or 100) < 55, 120)

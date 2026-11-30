@@ -58,10 +58,85 @@ KUORMA_A = 80.0           # kuormitustapahtuman virtaraja (A)
 
 REG_WINDOW_S = 60.0       # resistanssin laskennan aikaikkuna (s)
 LEPO_VIRTA_A = 3.0        # tätä pienempi virta = auto levossa
-# Ajotesteissä lepo tasaa kennoryhmien jännitteet vertailukelpoisiksi. Oikean auton (Model 3 LFP) mittauksissa ero
-# tasaantui noin minuutissa virran laskettua, kun kaikki kennoryhmät oli luettu uudelleen. Tavoite on pidempi, mutta
-# tätä lyhyemmästä levosta kirjataan huomio vasta, kun lepo jäi alle vähimmäisajan.
-LEPO_VAHIMMAIS_MIN = 5.0
+# Lepojakso ennen kennoryhmien vertailua: sama periaate kaikille merkeille ja mittauksille. Lepo päättyy, kun
+# kennoryhmien keskinäiset erot ovat tasaantuneet, ei kiinteän ajan jälkeen. Akun kokonaisjännite asettuu tunneissa
+# (NMC ja LFP noin 3 h), mutta keskinäiset erot tasaantuvat minuuteissa: Model 3 (LFP) noin minuutissa ajon jälkeen,
+# ja levossa Volkswagen ID.4:n (NMC) erot pysyivät 1,4 mV:n hajonnassa, vaikka kokonaisjännite laski 1 mV/min.
+# Kapasiteettimittauksen ja itsepurkaustestin levot perustuvat kokonaisjännitteeseen, joten ne ovat ajallisia.
+LEPO_MIN_S = 60.0          # lepo vähintään (s), vaikka erot näyttäisivät heti vakailta (karkea lukutarkkuus)
+LEPO_MAX_S = 600.0         # tämän jälkeen lepo riittää, vaikka lukemat vaihtelisivat (kohina)
+TASAANTUMINEN_IKKUNA_S = 30.0
+LEPO_VAHIMMAIS_MIN = 5.0   # vanhojen mittausten (ilman tasaantumistietoa) tulkinta
+
+
+class Tasaantuminen:
+    """Seuraa levossa, ovatko kennoryhmien keskinäiset erot (kunkin ryhmän poikkeama keskiarvosta) tasaantuneet.
+
+    Tasaantunut, kun lepoa on kestänyt vähintään LEPO_MIN_S ja jokaisen kennoryhmän poikkeama on muuttunut alle rajan
+    vähintään TASAANTUMINEN_IKKUNA_S:n aikana, jona kaikki kennoryhmät on luettu uudelleen. Raja on 4 mV tai kolme
+    lukutarkkuuden askelta. Ilman kennotietoja riittää vähimmäisaika; LEPO_MAX_S:n jälkeen lepo riittää aina."""
+
+    def __init__(self, resoluutio_mv: float | None = None):
+        self.raja_mv = max(4.0, 3.0 * (resoluutio_mv or 0.0))
+        self.alku = None
+        self.historia: list[tuple[float, list[float]]] = []
+        self.muutos_mv: float | None = None
+        self.valmis = False
+        self.syy = ""
+        self._viim = -1e18
+
+    def aloita(self, t):
+        self.alku, self.historia, self.muutos_mv, self.valmis, self.syy, self._viim = t, [], None, False, "", -1e18
+
+    def keskeyta(self):
+        self.alku, self.historia, self.muutos_mv, self.valmis, self.syy = None, [], None, False, ""
+
+    def paivita(self, t, decoder, ika_kerroin: float = 1.0) -> bool:
+        if self.alku is None:
+            return False
+        if self.valmis:
+            return True
+        kesto = t - self.alku
+        # Lepoajat ovat akun fysiikkaa (mittausaikaa); vain lukukierroksiin liittyvät ajat venyvät simulaattorin
+        # nopeutetussa ajassa (ika_kerroin).
+        if kesto >= LEPO_MAX_S:
+            self.valmis, self.syy = True, "enimmaisaika"
+            return True
+        if t - self._viim < 2.0 * ika_kerroin:
+            return False
+        self._viim = t
+        st = decoder.state
+        n = st.brick_count or (max(st.bricks) if st.bricks else 0)
+        if not n:
+            if kesto >= LEPO_MIN_S:
+                self.valmis, self.syy = True, "ei_kennotietoja"
+            return self.valmis
+        ajat = decoder._kenno_ajat
+        # Vain levon aikana luetut arvot: ennen lepoa (kuormassa) luettuja ei verrata
+        arvot = [st.bricks.get(k) if ajat.get(k, -1e18) >= self.alku else None for k in range(1, n + 1)]
+        luettu = [ajat.get(k, -1e18) for k in range(1, n + 1)]
+        # Vertailukohta: uusin tila, joka on vähintään ikkunan verran vanha
+        vert = next((h for h in reversed(self.historia) if t - h[0] >= TASAANTUMINEN_IKKUNA_S), None)
+        self.historia.append((t, arvot))
+        if len(self.historia) > 400:
+            self.historia = self.historia[-400:]
+        if vert is None:
+            return False
+        tv, va = vert
+        # Kennoryhmät, jotka on luettu levossa sekä ennen vertailukohtaa että sen jälkeen uudelleen
+        yht = [k for k in range(n) if arvot[k] is not None and va[k] is not None and luettu[k] > tv]
+        if len(yht) < 0.9 * n:
+            return False
+        ka_nyt = sum(arvot[k] for k in yht) / len(yht)
+        ka_vert = sum(va[k] for k in yht) / len(yht)
+        self.muutos_mv = max(abs((arvot[k] - ka_nyt) - (va[k] - ka_vert)) for k in yht) * 1000
+        if self.muutos_mv < self.raja_mv and kesto >= LEPO_MIN_S:
+            self.valmis, self.syy = True, "tasaantunut"
+        return self.valmis
+
+    def tila(self, t) -> dict:
+        return {"lepo_s": (t - self.alku) if self.alku is not None else 0, "valmis": self.valmis,
+                "muutos_mv": self.muutos_mv, "raja_mv": self.raja_mv, "syy": self.syy}
 LATAUS_VIRTA_A = 2.0      # latausvirran tunnistusraja
 SAMPLE_INTERVAL = 5.0     # näytteenottoväli (s, mittausaikaa)
 SNAPSHOT_INTERVAL = 600.0
@@ -122,6 +197,7 @@ class Recorder:
         self.ch_i2 = 0.0
         self.ch_seconds = 0.0
         self.rest_since = None
+        self.tas = None              # Tasaantuminen (luodaan mittauksen alussa)
         self.charge_since = None
         self.idle_since = None
         self.last_rest = None        # (t, v, i) viimeisin lepotilan lukema
@@ -602,12 +678,40 @@ class Recorder:
         enough_energy = st.nfp_kwh is not None and st.soc_avg is not None
         # Jos auto ei ilmoita akun kuntoa lainkaan, sitä ei jäädä odottamaan (tulos hylätään ja krediitit palautetaan).
         kunto_puuttuu = getattr(self.app, "kunto_puuttuu", lambda: False)()
-        if (elapsed >= 60 and enough_cells and (enough_energy or kunto_puuttuu)) or elapsed >= 300:
+        # Kennoryhmät verrataan vasta, kun erot ovat tasaantuneet (esim. heti ajon jälkeen aloitettu tarkastus).
+        # Pieni kulutus (ilmastointi) ei estä tasaantumista; ajo tai lataus aloittaa seurannan alusta.
+        tasaantunut = self._lepo_paivita(t, abs(i) < 20)
+        self.marks["pika_tasaantunut"] = bool(tasaantunut)
+        tiedot = enough_cells and (enough_energy or kunto_puuttuu)
+        if (elapsed >= 60 and tiedot and tasaantunut) or (elapsed >= 300 and not tiedot) \
+                or elapsed >= LEPO_MAX_S + 60:
             if not enough_cells:
                 self.notes.append("Kaikkien kennoryhmien jännitteitä ei saatu luettua mittausaikana.")
             if not enough_energy:
                 self.notes.append("Akunhallinnan energiatietoja ei saatu luettua mittausaikana.")
             self._finish(t)
+
+    # -- tasaantuminen ---------------------------------------------------
+    def _ika_kerroin(self) -> float:
+        return max(1.0, float(getattr(self.app.source, "accel", 1.0) or 1.0))
+
+    def _tasaantuminen(self) -> Tasaantuminen:
+        if self.tas is None:
+            from .analysis import _resolution  # noqa: PLC0415
+            self.tas = Tasaantuminen(_resolution(self.app.decoder.state.platform))
+        return self.tas
+
+    def _lepo_paivita(self, t, resting: bool) -> bool:
+        """Päivittää levon ja tasaantumisen. Palauttaa True, kun lepo on riittävä (erot tasaantuneet)."""
+        tas = self._tasaantuminen()
+        if not resting:
+            self.rest_since = None
+            tas.keskeyta()
+            return False
+        if self.rest_since is None or tas.alku is None:
+            self.rest_since = self.rest_since or t
+            tas.aloita(self.rest_since)
+        return tas.paivita(t, self.app.decoder, self._ika_kerroin())
 
     # -- ajotestit -------------------------------------------------------
     def _state_mark(self, t, extra=None) -> dict:
@@ -637,18 +741,17 @@ class Recorder:
         return soc <= s["ajo_loppu_soc"]
 
     def _drive_logic(self, t, v, i):
-        s = self.app.settings
         resting = abs(i) < LEPO_VIRTA_A
         if self.vaihe == "lepo_ajo_alku":
             if resting:
-                self.rest_since = self.rest_since or t
-                if t - self.rest_since >= s["ajo_lepo_min"] * 60:
+                if self._lepo_paivita(t, True):
                     self._begin_drive(t, skipped=False)
+            elif not self._ajo_odottaa_lepoa(t):
+                # Auto lähti liikkeelle: kapasiteetin mittaus ei riipu levosta, kennoryhmät verrataan ajon jälkeen
+                self._event(t, "Auto lähti liikkeelle ennen lepojakson loppua")
+                self._begin_drive(t, skipped=True)
             else:
-                if self.rest_since:
-                    self._event(t, "Auto lähti liikkeelle ennen lepojakson loppua")
-                    self._begin_drive(t, skipped=True)
-                self.rest_since = None
+                self._lepo_paivita(t, False)      # pieni kulutus (esim. ilmastointi): lepo alkaa alusta
             return
         if self.vaihe == "ajo":
             charging = i < -LATAUS_VIRTA_A
@@ -677,21 +780,23 @@ class Recorder:
                     self.rest_since = None
             return
         if self.vaihe == "lepo_ajo_loppu":
-            if resting:
-                self.rest_since = self.rest_since or t
-                if t - self.rest_since >= s["ajo_lepo_min"] * 60:
-                    self._finish(t)
-            else:
-                self.rest_since = None
+            if self._lepo_paivita(t, resting):
+                self._finish(t)
+
+    def _ajo_odottaa_lepoa(self, t) -> bool:
+        """Ennen ajoa virta voi olla hetken yli 3 A (esim. ilmastointi). Ajo alkaa vasta, kun virta on selvästi ajoa."""
+        st = self.app.decoder.state
+        return st.pack_i is not None and abs(st.pack_i) < 20
 
     def _begin_drive(self, t, skipped: bool):
         rest_min = ((t - self.rest_since) / 60) if self.rest_since else 0.0
+        tas = self._tasaantuminen()
         self._snapshot(t, "ajo_alku")
         self.marks["ajo_alku"] = self._state_mark(t, {"lepo_min": rest_min, "ohitettu": skipped,
-                                                      "vaadittu_min": self.app.settings.get("ajo_lepo_min")})
-        if skipped and rest_min < LEPO_VAHIMMAIS_MIN:
-            self.notes.append(f"Lepojakso ennen ajoa jäi {rest_min:.0f} minuuttiin.")
+                                                      "tasaantunut": bool(tas.valmis and not skipped),
+                                                      "tasaantuminen": tas.tila(t)})
         self.rest_since = None
+        tas.keskeyta()
         self._set_phase("ajo", t)
 
     def _end_drive(self, t, skipped: bool):
@@ -908,9 +1013,7 @@ class Recorder:
             elif self.vaihe == "ajo":
                 self._end_drive(t, skipped=False)
             elif self.vaihe == "lepo_ajo_loppu":
-                rest_min = ((t - self.rest_since) / 60) if self.rest_since else 0
-                if rest_min < LEPO_VAHIMMAIS_MIN:
-                    self.notes.append(f"Lepojakso ajon jälkeen jäi {rest_min:.0f} minuuttiin.")
+                # Raportti tehdään heti; jos erot eivät ole tasaantuneet, kennoryhmiä ei arvioida
                 self._finish(t)
             elif self.vaihe in ("kuormitus", "pikalataus"):
                 self._finish(t)
@@ -992,7 +1095,9 @@ class Recorder:
         snap = self._snapshot(t, snap_name)
         if self.tyyppi in (AJO, PIKA_AJO):
             rest_min = ((t - self.rest_since) / 60) if self.rest_since else 0.0
-            self.marks["ajo_loppu"] = self._state_mark(t, {"lepo_min": rest_min})
+            tas = self._tasaantuminen()
+            self.marks["ajo_loppu"] = self._state_mark(t, {"lepo_min": rest_min, "tasaantunut": bool(tas.valmis),
+                                                          "tasaantuminen": tas.tila(t)})
         if self.tyyppi == PIKALATAUS:
             self.marks["pikalataus_loppu"] = self._state_mark(t)
         if self.tyyppi == PIKA and self.brick_acc:
@@ -1071,10 +1176,11 @@ class Recorder:
                     out["arvio_taysi_kwh"] = ah_full * n * profiles.mean_ocv(chem, 0, 100) / 1000
             out["voi_tauottaa"] = self.can_pause()
             out["osat"] = self.osat
-            if self.vaihe in ("lepo_ajo_alku", "lepo_ajo_loppu", "lepo_itse_alku"):
-                key = "itsepurkaus_lepo_min" if self.vaihe == "lepo_itse_alku" else "ajo_lepo_min"
+            if self.vaihe == "lepo_itse_alku":
                 out["lepo_s"] = (t - self.rest_since) if self.rest_since else 0
-                out["lepo_tavoite_s"] = s[key] * 60
+                out["lepo_tavoite_s"] = s["itsepurkaus_lepo_min"] * 60
+            if self.vaihe in ("lepo_ajo_alku", "lepo_ajo_loppu") or (self.tyyppi == PIKA and self.vaihe == "keruu"):
+                out["tasaantuminen"] = self._tasaantuminen().tila(t)
             if self.vaihe == "ajo":
                 a = self.marks.get("ajo_alku") or {}
                 a_soc = a.get("soc_ui") if a.get("soc_ui") is not None else a.get("soc_avg")

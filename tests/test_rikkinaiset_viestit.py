@@ -132,3 +132,45 @@ def test_ajotesti_ilman_lepoa_ei_arvioi_kennoja():
     res = {"huomiot": []}
     _analyze_cells_other(res, snaps, meta, "pika_ajo")
     assert not res.get("kennot") and res["kennot_ei_arvioitu"] == "lepo" and not res.get("kennot_matala")
+
+
+def _syota_kierros(d, t, arvo):
+    for mux in range(36):
+        d.feed(t + mux * 0.7, ID_BRICKS, _bricks(mux, arvo(3 * mux + 1), arvo(3 * mux + 2), arvo(3 * mux + 3)))
+    return t + 36 * 0.7
+
+
+def test_lepo_paattyy_kun_kennoryhmien_erot_tasaantuvat():
+    """Lepo päättyy tasaantumiseen, ei kiinteään aikaan: erot vaimenevat ajon jälkeen, kokonaisjännite saa
+    jatkaa nousuaan (todettu oikeissa autoissa)."""
+    import math
+    from akveri.recorder import LEPO_MIN_S, Tasaantuminen
+    d = TeslaDecoder()
+    t = _syota_kierros(d, 0.0, lambda k: 3.30)
+    t = _syota_kierros(d, t, lambda k: 3.30)
+    tas = Tasaantuminen(None)
+    alku = t
+    tas.aloita(alku)
+    valmis_t = None
+    while t - alku < 600 and valmis_t is None:
+        lepo_s = t - alku
+        # ryhmä 40 palautuu muita hitaammin (30 mV → 0, aikavakio 40 s); kaikki nousevat yhdessä 2 mV/min
+        t = _syota_kierros(d, t, lambda k: 3.30 + lepo_s / 30000 - (0.03 * math.exp(-lepo_s / 40) if k == 40 else 0))
+        if tas.paivita(t, d):
+            valmis_t = t - alku
+    assert valmis_t is not None and LEPO_MIN_S <= valmis_t < 240, valmis_t
+    assert tas.syy == "tasaantunut" and tas.muutos_mv < tas.raja_mv
+
+
+def test_karkealla_tarkkuudella_lepo_on_vahimmaisaika():
+    from akveri.recorder import LEPO_MIN_S, Tasaantuminen
+    assert Tasaantuminen(20.0).raja_mv == 60.0 and Tasaantuminen(None).raja_mv == 4.0
+    d = TeslaDecoder()
+    t = _syota_kierros(d, 0.0, lambda k: 3.62)
+    tas = Tasaantuminen(20.0)
+    tas.aloita(t)
+    alku = t
+    while not tas.paivita(t, d):
+        t = _syota_kierros(d, t, lambda k: 3.62)
+        assert t - alku < 300
+    assert LEPO_MIN_S <= t - alku < 150

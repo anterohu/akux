@@ -518,9 +518,9 @@ const PIDA_PAALLA = "Pidä auto käynnistettynä (READY tai virta päällä) tä
 const PHASE_TEXT_KYSELY = {
   lepo_alku: "Pidä auto pysäköitynä. Lepo tasaa kennojännitteet ja antaa tarkan lähtötason. Jos kytket latauksen jo nyt, mittaus siirtyy suoraan lataukseen.",
   odota_lataus: "Aseta latausrajaksi 100 % auton näytöllä tai sovelluksessa. Kytke latauskaapeli ja aloita lataus. Käytä tavallista vaihtovirtalatausta, enintään 11 kW. Pikalatausta ei käytetä, koska suuri virta lisää häviöitä ja lämpenemistä. Ohjelma tunnistaa latauksen alkamisen itse.",
-  lepo_ajo_alku: "Pidä auto pysäköitynä. Lepo antaa tarkan lähtövarauksen. Jos lähdet ajamaan ennen lepojakson loppua, mittaus jatkuu, mutta tulos on epätarkempi.",
+  lepo_ajo_alku: "Pidä auto pysäköitynä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Se kestää yleensä 1–3 minuuttia. Jos lähdet ajamaan aiemmin, mittaus jatkuu normaalisti ja kennoryhmät verrataan ajon jälkeen.",
   lepo_itse_alku: "Pysäköi auto lepojakson ajaksi. Lopuksi ohjelma lukee kaikkien kennoryhmien lähtöjännitteet.",
-  lepo_ajo_loppu: "Pysäköi auto lepojakson ajaksi. Lepo antaa tarkan loppuvarauksen. Älä kytke latausta ennen kuin mittaus on valmis.",
+  lepo_ajo_loppu: "Pysäköi auto, kunnes kennoryhmien jännitteet ovat tasaantuneet. Se kestää yleensä 1–3 minuuttia, minkä jälkeen raportti tehdään. Älä kytke latausta ennen kuin mittaus on valmis.",
 };
 const PHASE_TEXT = {
   mittarilukema: ["Mittarilukema", "Auto ei ilmoittanut mittarilukemaa. Kirjoita lukema mittaristosta, niin se tulee raporttiin."],
@@ -531,9 +531,9 @@ const PHASE_TEXT = {
     ? "Puhelin saa jäädä autoon. Pidä se laturissa, jos lataus kestää pitkään."
     : "Tietokone saa jäädä autoon, kunhan se ei mene lepotilaan.")],
   lepo_loppu: ["Akku lepää latauksen jälkeen", "Lataus on valmis. Älä käytä autoa lepojakson aikana. Kennojännitteet tasaantuvat, ja lopulliset arvot tallennetaan raporttia varten."],
-  lepo_ajo_alku: ["Akku lepää ennen ajoa", "Pidä auto pysäköitynä ja hereillä. Lepo antaa tarkan lähtövarauksen. Jos lähdet ajamaan ennen lepojakson loppua, mittaus jatkuu, mutta tulos on epätarkempi."],
+  lepo_ajo_alku: ["Akku lepää ennen ajoa", "Pidä auto pysäköitynä ja hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Se kestää yleensä 1–3 minuuttia. Jos lähdet ajamaan aiemmin, mittaus jatkuu normaalisti ja kennoryhmät verrataan ajon jälkeen."],
   ajo: ["Aja autoa", "Aja tavalliseen tapaan, kunnes tavoite on saavutettu. Ajon voi jakaa useaan kertaan: valitse Jatka myöhemmin, kun pysäköit, ja jatka mittausta seuraavalla ajokerralla. Älä lataa autoa ennen kuin tavoite on saavutettu. " + AJO_TURVA],
-  lepo_ajo_loppu: ["Akku lepää ajon jälkeen", "Pysäköi auto ja pidä se hereillä lepojakson ajan. Lepo antaa tarkan loppuvarauksen. Älä kytke latausta ennen kuin mittaus on valmis."],
+  lepo_ajo_loppu: ["Akku lepää ajon jälkeen", "Pysäköi auto ja pidä se hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Se kestää yleensä 1–3 minuuttia, minkä jälkeen raportti tehdään. Älä kytke latausta ennen kuin mittaus on valmis."],
   kuorma_lepo: ["Lepoarvot", "Pidä auto paikallaan. Ohjelma lukee kennoryhmien lepojännitteet ennen kiihdytyksiä."],
   kuormitus: ["Tee kiihdytykset", "Tee turvallisessa paikassa reippaita kiihdytyksiä, esimerkiksi 30–80 km/h, ja noudata liikennesääntöjä. Ohjelma laskee kiihdytykset itse. Pysäköi auto lopuksi, niin mittaus päättyy. " + AJO_TURVA],
   odota_pikalataus: ["Aloita pikalataus", "Jos autossa on akun esilämmitys, navigoi pikalaturille auton navigaattorilla, jotta akku lämpenee ja teho on vertailukelpoinen. Kytke laturi. Ohjelma tunnistaa latauksen alkamisen itse."],
@@ -563,9 +563,9 @@ const SKIP = {
   lepo_alku: ["Lyhennä lepoa", "Lyhennetäänkö lepojakso? Lyhyt lepo heikentää tuloksen tarkkuutta.", "Lyhennä lepoa"],
   lataus: ["Lopeta lataus tähän", "Lopetetaanko lataus tähän? Kapasiteetti lasketaan siihen asti mitatusta osuudesta.", "Lopeta lataus"],
   lepo_loppu: ["Valmis nyt", "Lopetetaanko lepojakso ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
-  lepo_ajo_alku: ["Lyhennä lepoa", "Lyhennetäänkö lepojakso? Lyhyt lepo heikentää tuloksen tarkkuutta.", "Lyhennä lepoa"],
+  lepo_ajo_alku: ["Lyhennä lepoa", "Lyhennetäänkö lepojakso? Kapasiteetin mittaus ei muutu, ja kennoryhmät verrataan ajon jälkeen.", "Lyhennä lepoa"],
   ajo: ["Lopeta ajo tähän", "Lopetetaanko ajo-osuus tähän? Tulos lasketaan siihen asti ajetusta osuudesta, ja lyhyt ajo heikentää tarkkuutta.", "Lopeta ajo"],
-  lepo_ajo_loppu: ["Valmis nyt", "Lopetetaanko lepojakso ja tehdäänkö raportti nyt? Lyhyt lepo heikentää tuloksen tarkkuutta.", "Tee raportti nyt"],
+  lepo_ajo_loppu: ["Valmis nyt", "Tehdäänkö raportti nyt? Jos kennoryhmien jännitteet eivät ole vielä tasaantuneet, niitä ei arvioida raportissa.", "Tee raportti nyt"],
   kuorma_lepo: ["Ohita lepoarvot", "Ohitetaanko lepoarvojen lukeminen?", "Ohita lepoarvot"],
   kuormitus: ["Valmis nyt", "Lopetetaanko kuormitustesti ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
   pikalataus: ["Valmis nyt", "Lopetetaanko pikalataustesti ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
@@ -756,6 +756,14 @@ views.mittaus = {
       const p = Math.min(100, m.lepo_s / m.lepo_tavoite_s * 100);
       prog = `<div class="row small"><span>Lepoaika ${dur(m.lepo_s)}</span><span class="spacer"></span><span class="muted">tavoite ${dur(m.lepo_tavoite_s)}</span></div><div class="bar"><i style="width:${p}%"></i></div>
         ${m.lepo_s === 0 ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
+    } else if (m.tasaantuminen) {
+      const z = m.tasaantuminen;
+      const p = z.valmis ? 100 : Math.min(90, z.lepo_s / 180 * 100);
+      const tila = z.valmis ? "Kennoryhmien jännitteet ovat tasaantuneet."
+        : (z.lepo_s > 0 ? "Odotetaan kennoryhmien jännitteiden tasaantumista." : "");
+      prog = `<div class="row small"><span>Lepoaika ${dur(z.lepo_s)}</span><span class="spacer"></span><span class="muted">${z.muutos_mv != null && !z.valmis ? `muutos ${n(z.muutos_mv, 1)} mV, raja ${n(z.raja_mv, 0)} mV` : ""}</span></div><div class="bar"><i style="width:${p}%"></i></div>
+        ${tila ? `<p class="small muted" style="margin-top:8px">${tila}</p>` : ""}
+        ${z.lepo_s === 0 && m.vaihe !== "keruu" ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
     } else if (m.vaihe === "lataus") {
       const p = L.soc_avg || 0;
       prog = `<div class="row small"><span>Varaus ${n(L.soc_ui)} %</span><span class="spacer"></span><span class="muted">alussa ${n(m.lataus_alku_soc)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>

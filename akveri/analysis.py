@@ -562,7 +562,7 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     if isinstance(n_bricks, list):
         n_bricks = n_bricks[-1]
     if tyyppi == "pikatarkastus":
-        _analyze_quick(res, snaps, samples)
+        _analyze_quick(res, snaps, samples, meta)
         res["huomiot"].append("Pikatarkastus ei mittaa kapasiteettia. Akun kunto ja kapasiteetti ovat akunhallinnan "
                               "ilmoittamia arvoja. Mitattu kapasiteetti saadaan ajotestillä tai kapasiteettimittauksella.")
     elif tyyppi in ("kapasiteetti", "taysi"):
@@ -703,16 +703,22 @@ def _gross_net(res, ref_kwh, buffer) -> dict:
     return out
 
 
-def _analyze_quick(res, snaps, samples):
+def _analyze_quick(res, snaps, samples, meta=None):
     s = _snap(snaps, "pikatarkastus_ka", "pikatarkastus")
     d = s["data"] if s else {}
-    cs = cell_stats(d.get("kennot"), d.get("soc_avg"), d.get("pack_i"))
-    res["kennot"] = cs
-    res["kennot_otsikko"] = "Kennoryhmien jännitteet mittaushetkellä"
-    if cs and not cs["levossa"]:
-        res["huomiot"].append("Akun virta oli mittaushetkellä yli 3 A. Kennojännitteiden ero on luotettavin levossa mitattuna.")
-    if d.get("kennot_naytteita") and res["kennot"]:
-        res["kennot"]["naytteita"] = d["kennot_naytteita"]
+    if ((meta or {}).get("merkinnat") or {}).get("pika_tasaantunut") is False:
+        # Kennoryhmien erot eivät tasaantuneet (esim. tarkastus heti ajon tai latauksen jälkeen)
+        res["kennot"] = None
+        res["kennot_ei_arvioitu"] = "tasaantuminen"
+    else:
+        cs = cell_stats(d.get("kennot"), d.get("soc_avg"), d.get("pack_i"))
+        res["kennot"] = cs
+        res["kennot_otsikko"] = "Kennoryhmien jännitteet mittaushetkellä"
+        if cs and not cs["levossa"] and "pika_tasaantunut" not in ((meta or {}).get("merkinnat") or {}):
+            res["huomiot"].append("Akun virta oli mittaushetkellä yli 3 A. Kennojännitteiden ero on luotettavin "
+                                  "levossa mitattuna.")
+        if d.get("kennot_naytteita") and res["kennot"]:
+            res["kennot"]["naytteita"] = d["kennot_naytteita"]
     if res["ajoneuvo"].get("kemia") == "LFP":
         res["huomiot"].append("LFP-akun akunhallinta arvioi kapasiteetin luotettavimmin, kun akku on ladattu täyteen "
                               "viime päivinä. Tesla suosittelee LFP-akun lataamista täyteen vähintään kerran viikossa. "
@@ -729,25 +735,37 @@ def _analyze_cells_other(res, snaps, meta, tyyppi):
         s_lo = _snap(snaps, "lepo_alku", "loppu")
         a, b = m.get("ajo_alku") or {}, m.get("ajo_loppu") or {}
         lepo_ennen, lepo_jalkeen = a.get("lepo_min"), b.get("lepo_min")
+
+        def kelpaa(merk, lepo):
+            # Uudet mittaukset: kennoryhmien erot tasaantuivat levossa (recorder.Tasaantuminen).
+            # Vanhemmat mittaukset: vähintään minuutin lepo.
+            if "tasaantunut" in merk:
+                return bool(merk["tasaantunut"])
+            return lepo is not None and lepo >= LEPO_ARVIO_MIN
+
         # Kennoryhmät verrataan vain levossa luetuista jännitteistä. Virran muuttuessa kennoryhmät luetaan eri
         # hetkinä ja eri kuormassa, jolloin ero näkyy todellista suurempana (todettu Model 3:lla: 93 ja 294 mV
-        # ilman lepoa, 13 mV levossa). Oikean auton datassa ero tasaantui noin minuutissa.
-        ehdokkaat = [(lepo, s, aika) for lepo, s, aika in ((lepo_ennen, s_hi, "ennen ajoa"),
-                                                             (lepo_jalkeen, s_lo, "ajon jälkeen"))
-                     if s and lepo is not None and lepo >= LEPO_ARVIO_MIN]
+        # ilman lepoa, 13 mV levossa).
+        ehdokkaat = [(lepo, s, aika, merk) for lepo, s, aika, merk in (
+            (lepo_ennen, s_hi, "ennen ajoa", a), (lepo_jalkeen, s_lo, "ajon jälkeen", b)) if s and kelpaa(merk, lepo)]
         if not ehdokkaat:
             # Vanhoissa mittauksissa lepoaikaa ei ole kirjattu: käytetään ennen ajoa luettuja arvoja kuten ennenkin
-            ehdokkaat = [(None, s_hi, "ennen ajoa")] if s_hi and lepo_ennen is None else []
+            ehdokkaat = [(None, s_hi, "ennen ajoa", a)] if s_hi and lepo_ennen is None else []
         if not ehdokkaat:
             if s_hi or s_lo:
                 res["kennot_ei_arvioitu"] = "lepo"
             return
         # Ensisijaisesti ennen ajoa luetut arvot (korkeampi varaus), jos niitä edelsi riittävä lepo
-        lepo, paa, aika = next((e for e in ehdokkaat if e[2] == "ennen ajoa" and (e[0] is None or e[0] >= LEPO_VAHIMMAIS_MIN)),
-                               max(ehdokkaat, key=lambda e: e[0] or 0))
+        lepo, paa, aika, merk = next(
+            (e for e in ehdokkaat if e[2] == "ennen ajoa" and (e[0] is None or "tasaantunut" in e[3]
+                                                                or e[0] >= LEPO_VAHIMMAIS_MIN)),
+            max(ehdokkaat, key=lambda e: (e[0] or 0)))
         res["kennot"] = cs = cell_stats(paa["data"].get("kennot"), paa["data"].get("soc_avg"), paa["data"].get("pack_i"))
         res["kennot_otsikko"] = f"Kennoryhmien jännitteet levossa {aika}"
-        if cs and lepo is not None:
+        if cs and "tasaantunut" in merk:
+            cs["lepo_min"] = lepo
+            cs["lepo_riittava"] = True
+        elif cs and lepo is not None:
             cs["lepo_min"] = lepo
             cs["lepo_riittava"] = bool(lepo >= LEPO_VAHIMMAIS_MIN)
             if not cs["lepo_riittava"]:
@@ -756,7 +774,7 @@ def _analyze_cells_other(res, snaps, meta, tyyppi):
                                       "levon jälkeen, joten ne eivät ole ehtineet täysin tasaantua. Jännite-ero voi "
                                       "näkyä todellista suurempana.")
         # Matalan varauksen vertailu vain, kun ajon jälkeen levättiin ja varaus on oikeasti matala
-        if paa is s_hi and s_lo and (lepo_jalkeen is None or lepo_jalkeen >= LEPO_ARVIO_MIN) \
+        if paa is s_hi and s_lo and (lepo_jalkeen is None or kelpaa(b, lepo_jalkeen)) \
                 and (s_lo["data"].get("soc_avg") or 100) <= MATALA_SOC_RAJA:
             res["kennot_matala"] = cell_stats(s_lo["data"].get("kennot"), s_lo["data"].get("soc_avg"),
                                               s_lo["data"].get("pack_i"))
@@ -1062,6 +1080,10 @@ def _summarize(res):
                    "kuvaus": "Akku ei ollut levossa ennen ajoa eikä ajon jälkeen, joten kennoryhmien jännitteitä ei "
                              "voitu verrata luotettavasti. Vertailuun tarvitaan vähintään minuutin lepo, jonka aikana "
                              "auto on paikallaan ja ilmastointi pois päältä."})
+    elif not cs and res.get("kennot_ei_arvioitu") == "tasaantuminen":
+        ar.append({"nimi": "Kennoryhmien jännite-ero", "arvo": "Ei arvioitu", "luokka": None,
+                   "kuvaus": "Kennoryhmien jännitteet eivät ehtineet tasaantua mittauksen aikana, joten niitä ei voitu "
+                             "verrata luotettavasti. Toista tarkastus, kun auto on seissyt muutaman minuutin."})
     elif not cs and res.get("tyyppi") in ("pikatarkastus", "kapasiteetti", "taysi", "ajotesti", "pika_ajo", "kuormitus",
                                           "itsepurkaus"):
         ar.append({"nimi": "Kennoryhmien jännite-ero", "arvo": "Ei luettu", "luokka": None,

@@ -176,6 +176,7 @@ class TeslaDecoder:
         self._brick_max_mux = -1
         self._brick_seen_mux: set[int] = set()
         self._pituudet: dict[int, dict[int, int]] = {}   # tunniste -> {pituus: määrä}
+        self._pisimmat: dict[int, int] = {}              # kyselyalustat: vastauksen pisin pituus
         self._kenno_ajat: dict[int, float] = {}          # kennoryhmä -> viimeisimmän lukeman aika
         self._viim_t = 0.0
         self._hv_ehdokas = None                          # (v, i) odottaa vahvistusta
@@ -232,6 +233,7 @@ class TeslaDecoder:
             self._vin_parts.clear()
             self._energy_votes = {"vanha": 0, "uusi": 0}
             self._pituudet = {}
+            self._pisimmat = {}
             self._kenno_ajat = {}
             self._hv_ehdokas = None
             self._odo_ehdokas = None
@@ -305,12 +307,22 @@ class TeslaDecoder:
                 return
             if not pm and not self._pituus_kelpaa(can_id, len(data)):
                 return
+            if pm:
+                # Kyselyn vastaus on aina saman pituinen. Lyhyempi vastaus on katkennut (osa ISO-TP-kehyksistä
+                # hukkui), jolloin tavut siirtyvät ja arvot tulkittaisiin väärin (todettu Hyundailla).
+                pisin = self._pisimmat.get(can_id, 0)
+                if len(data) < pisin:
+                    return
+                self._pisimmat[can_id] = max(pisin, len(data))
+            v0, i0 = self.state.pack_v, self.state.pack_i
             try:
                 handler(self, t, data)
                 self.state.last_update = t
             except Exception:
                 # Viallinen tai lyhyt kehys ohitetaan
                 pass
+            if pm and v0 is not None and self.state.pack_v is not None and self.state.pack_v != v0:
+                self._kysely_jannite_kelpaa(v0, i0)
             pending, self._pending = self._pending, []
         for fn, args in pending:
             try:
@@ -332,6 +344,24 @@ class TeslaDecoder:
                 c[k] = c[k] // 2 + (1 if c[k] % 2 else 0)
             yht = sum(c.values())
         return c[n] >= 2 and c[n] * 5 >= yht
+
+    def _kysely_jannite_kelpaa(self, v0, i0):
+        """Kyselyalustoilla jännite ja virta tulevat usein eri vastauksissa sekunnin välein, joten virran ja jännitteen
+        yhteistarkistusta ei voi käyttää. Väärin tulkittu vastaus näkyy karkeana jännitehyppynä (todettu Hyundailla:
+        320 V → 102,8 V yhden vastauksen ajan). Yli 15 %:n hyppy hyväksytään vasta, kun seuraava vastaus vahvistaa sen;
+        siihen asti jännite ja virta pidetään ennallaan eikä energiaa lasketa."""
+        st = self.state
+        v1 = st.pack_v
+        if abs(v1 - v0) <= 0.15 * v0:
+            self._hv_ehdokas = None
+            return
+        e = self._hv_ehdokas
+        self._hv_ehdokas = (v1, st.pack_i)
+        if e is not None and abs(v1 - e[0]) <= 0.05 * abs(e[0]):
+            self._hv_ehdokas = None
+            return
+        st.pack_v, st.pack_i = v0, i0
+        self._pending = [p for p in self._pending if p[0] not in self._hv_listeners]
 
     def _hv_vahvistettu(self, v, i) -> bool:
         """Yksittäinen äkillinen hyppy jännitteessä tai virrassa hyväksytään vasta, kun seuraava viesti vahvistaa sen.

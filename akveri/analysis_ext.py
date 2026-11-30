@@ -180,8 +180,9 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
     q = []
     need = 15 if tyyppi == "pika_ajo" else 50
     q.append(("Varaustilan muutos", dsoc >= need, f"{fmt(dsoc)} %-yks."))
-    q.append(("Lepo ennen ajoa", (A.get("lepo_min") or 0) >= 10, f"{fmt(A.get('lepo_min'), 0)} min"))
-    q.append(("Lepo ajon jälkeen", (L.get("lepo_min") or 0) >= 10, f"{fmt(L.get('lepo_min'), 0)} min"))
+    # Lepo ei kuulu laatuehtoihin: kapasiteetti lasketaan energiasta ja akunhallinnan varaustilasta, joihin lepo ei
+    # vaikuta (oikean auton mittauksessa varaustila ei muuttunut levon aikana). Kennoryhmien vertailu vaatii levon,
+    # ja se arvioidaan erikseen (analysis._analyze_cells_other).
     q.append(("Ei latausta ajon aikana", "ladattu_ajossa" not in m, "kyllä" if "ladattu_ajossa" not in m else "ladattiin"))
     q.append(("Teslan energialaskurit käytössä", bool(cd), "kyllä" if cd else "ei"))
     tl = [x for x in (A.get("t_min"), A.get("t_max"), L.get("t_min"), L.get("t_max")) if x is not None]
