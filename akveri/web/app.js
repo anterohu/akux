@@ -1266,6 +1266,7 @@ views.asetukset = {
       </div>
     </div>
     <div class="card"><h2>Tietosuoja</h2>
+      ${E ? `<div class="notice">Testitilin mittaukset lähetetään aina kehitykseen ilman tunnisteita. Valinta koskee muita tilejä.</div>` : ""}
       <div class="valinta"><label class="check"><input type="checkbox" id="sKehitys" ${su.kehitysdata ? "checked" : ""}><span><b>Lähetä mittaustiedostot kehitykseen</b><span class="small muted">${KEHITYSDATA_SELITE}</span></span></label></div>
       <p class="small muted" style="margin-top:10px">${ehtolinkki("ehdot", "Käyttöehdot")} · ${ehtolinkki("tietosuoja", "Tietosuojaseloste")}</p></div>
     <div class="card"><h2>Varmuuskopio</h2>
