@@ -74,7 +74,23 @@ def call(base, path, body=None):
 
 
 def test_android_silta():
-    from akveri import android
+    from akveri import android, mittaustiedosto, sources
+    # android.start vaihtaa sarjaportin, porttilistan, tallennuksen ja ympäristön koko prosessiin: ne palautetaan,
+    # jotta myöhemmät testit eivät käytä Android-yhteyttä.
+    vanhat = (sources.SERIAL_FACTORY, sources.PORT_LISTER, mittaustiedosto.SAVE_HOOK, android._bridge)
+    ymp = {k: os.environ.get(k) for k in ("AKVERI_DATA", "AKVERI_ALUSTA", "MPLCONFIGDIR", "HOME")}
+    try:
+        _android_silta(android)
+    finally:
+        sources.SERIAL_FACTORY, sources.PORT_LISTER, mittaustiedosto.SAVE_HOOK, android._bridge = vanhat
+        for k, v in ymp.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _android_silta(android):
     with tempfile.TemporaryDirectory() as tmp:
         bridge = FakeBridge()
         port = free_port()

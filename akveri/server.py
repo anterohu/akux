@@ -262,6 +262,8 @@ class Api:
             "auto_tunnettu": known,
             "mittaus": a.recorder.progress(),
             "vaylatesti": self._bus_verdict(),
+            # Sekuntia viimeisimmästä autosta saadusta tiedosta (None, jos tietoa ei ole saatu)
+            "tiedot_ika_s": a.decoder.tiedon_ika(src.now()) if src else None,
         }
 
     def _live_reference(self, snap, vehicle):

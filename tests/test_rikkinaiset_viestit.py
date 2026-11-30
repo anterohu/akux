@@ -174,3 +174,84 @@ def test_karkealla_tarkkuudella_lepo_on_vahimmaisaika():
         t = _syota_kierros(d, t, lambda k: 3.62)
         assert t - alku < 300
     assert LEPO_MIN_S <= t - alku < 150
+
+
+def test_lepo_tasaantuu_vaikka_ryhmien_maara_tarkentuu_ja_osa_ei_paivity():
+    """Oikea Model 3 -mittaus (LFP, 5 °C): ryhmien määrä (106) selvisi vasta levon aikana ja auto ei lähettänyt
+    levossa kahta multipleksiä lainkaan. Tunnistus ei saa kaatua eikä jäädä odottamaan ryhmiä, joita ei lähetetä."""
+    from akveri.recorder import LEPO_MAX_S, LEPO_MIN_S, Tasaantuminen
+    d = TeslaDecoder()
+    tas = Tasaantuminen(None)
+    tas.aloita(0.0)
+    t, valmis_t, kierros = 0.0, None, 0
+    while t < LEPO_MAX_S and valmis_t is None:
+        for mux in range(34):
+            if mux == 1:
+                continue
+            d.feed(t, ID_BRICKS, _bricks(mux, 3.3081, 3.3082, 3.3083))
+            if tas.paivita(t, d):
+                valmis_t = t
+                break
+            t += 0.7
+        if kierros == 1:
+            d.feed(t, ID_BRICKS, bytes([35, 0x02, 0x29, 0x81, 0, 0, 0, 0]))   # kertoo ryhmiä olevan 106
+            assert d.state.brick_count == 106
+        kierros += 1
+    assert valmis_t is not None and LEPO_MIN_S <= valmis_t < 150, valmis_t
+    assert tas.syy == "tasaantunut"
+
+
+def test_katkennut_tiedonsiirto_ei_nayta_tasaantumiselta():
+    from akveri.recorder import LEPO_MAX_S, Tasaantuminen
+    d = TeslaDecoder()
+    t = _syota_kierros(d, 0.0, lambda k: 3.30)
+    tas = Tasaantuminen(None)
+    tas.aloita(t)
+    alku = t
+    t = _syota_kierros(d, t, lambda k: 3.30)
+    # Kennoviestejä ei enää tule: lepo päättyy vasta enimmäisaikaan
+    while not tas.paivita(t, d):
+        t += 2.0
+    assert tas.syy == "enimmaisaika" and t - alku >= LEPO_MAX_S
+
+
+def test_vanha_tieto_ei_nay_yhdistettyna():
+    """Irrotettu sovitin tai nukahtanut auto: viestit eivät enää näy, vaikka ne olisi nähty aiemmin."""
+    from akveri.decoder import TUORE_S
+    d = TeslaDecoder()
+    for k in range(20):
+        d.feed(100.0 + k * 0.1, ID_HV, _hv(350.0, -2.0))
+    hv = lambda r: next(x for x in r if x["tunniste"] == f"0x{ID_HV:03X}")
+    assert hv(d.bus_report(102.0))["nakyy"] and hv(d.bus_report())["nakyy"]
+    assert not hv(d.bus_report(102.0 + TUORE_S + 1))["nakyy"]
+    assert abs(d.tiedon_ika(102.0 + TUORE_S + 1) - (TUORE_S + 1.1)) < 0.01 and TeslaDecoder().tiedon_ika(5.0) is None
+
+
+def test_tasaantumista_ei_todeta_ennen_kuin_ryhmien_maara_tiedossa():
+    """Suurin luettu ryhmänumero ei ole ryhmien määrä: ilman auton ilmoittamaa määrää lepo kestää enimmäisajan."""
+    from akveri.recorder import LEPO_MAX_S, Tasaantuminen
+    d = TeslaDecoder()
+    tas = Tasaantuminen(None)
+    tas.aloita(0.0)
+    t = 0.0
+    while not tas.paivita(t, d):
+        for mux in range(34):
+            if mux != 1:
+                d.feed(t, ID_BRICKS, _bricks(mux, 3.3081, 3.3082, 3.3083))
+        t += 2.0
+    assert d.state.brick_count is None and tas.syy == "enimmaisaika" and t >= LEPO_MAX_S
+
+
+def test_harvoin_kysytty_tieto_ei_katkaise_yhteytta():
+    """Minuutin välein kysytty tieto (esim. MG:n kuntoarvio) näkyy, kun muuta tietoa tulee jatkuvasti."""
+    d = TeslaDecoder()
+    t = 0.0
+    while t < 200:
+        d.feed(t, ID_HV, _hv(350.0, -2.0))
+        if t % 60 == 0:
+            d.feed(t, ID_BRICKS, _bricks(0, 3.3, 3.3, 3.3))
+        t += 1.0
+    r = {x["tunniste"]: x for x in d.bus_report(t + 5)}
+    assert r[f"0x{ID_BRICKS:03X}"]["nakyy"] and r[f"0x{ID_HV:03X}"]["nakyy"]
+    r = {x["tunniste"]: x for x in d.bus_report(t + 200)}
+    assert not r[f"0x{ID_BRICKS:03X}"]["nakyy"] and not r[f"0x{ID_HV:03X}"]["nakyy"]

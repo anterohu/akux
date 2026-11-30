@@ -178,6 +178,14 @@ async function poll() {
     $(".conn .dot").className = "dot";
   }
 }
+// Autosta ei ole saatu tietoja hetkeen (sovitin irrotettu tai auto lepotilassa): lukemat ovat viimeisimmät saadut.
+const TUORE_S = 30;
+function tiedotVanhoja() { return S && S.tiedot_ika_s != null && S.tiedot_ika_s > TUORE_S; }
+function ikaTeksti(s) {
+  if (s < 90) return `${Math.round(s)} s`;
+  if (s < 5400) return `${Math.round(s / 60)} min`;
+  return `${n(s / 3600, 1)} h`;
+}
 function renderConn() {
   const y = S.yhteys;
   const dot = $(".conn .dot");
@@ -185,6 +193,7 @@ function renderConn() {
   dot.className = "dot " + (y.kaynnissa ? (busOk ? "ok" : "wait") : "");
   let txt = y.kaynnissa ? (y.simuloitu ? "Esittelytila" : y.tila) : "Ei yhteyttä";
   if (y.kaynnissa && !y.simuloitu && busOk) txt = "Auto yhdistetty";
+  else if (y.kaynnissa && !y.simuloitu && tiedotVanhoja()) txt = "Ei yhteyttä autoon";
   if (S.mittaus) txt += " · mittaus käynnissä";
   $(".conn-txt").textContent = txt;
 }
@@ -344,7 +353,7 @@ views.yleiskuva = {
       if ($("#bDemo")) $("#bDemo").onclick = () => act(() => api("/api/yhdista", { method: "POST", body: { tyyppi: "demo", soc: 12, nopeutus: 60, auto: $("#demoCar").value } }), "Esittelytila käynnistetty").then(poll);
     } else {
       c.innerHTML = `
-        <div class="row"><div><h2 style="margin:0">${y.simuloitu ? "Esittelytila" : "Yhdistetty sovittimeen"}</h2>
+        <div class="row"><div><h2 style="margin:0" id="connOts">${y.simuloitu ? "Esittelytila" : "Yhdistetty sovittimeen"}</h2>
           <div class="small muted" id="connInfo"></div><div class="notice warn small" id="connErr" hidden style="margin:8px 0 0"></div></div><span class="spacer"></span>
           <button class="btn" id="bDisc">Katkaise yhteys</button></div>
         ${y.simuloitu ? demoControls() : ""}`;
@@ -375,11 +384,20 @@ views.yleiskuva = {
   updateConn() {
     const y = S.yhteys, el = $("#connInfo");
     if (!el) return;
+    const ots = $("#connOts");
+    if (ots && !y.simuloitu) {
+      const o = tiedotVanhoja() ? "Yhteys autoon on katkennut" : "Yhdistetty sovittimeen";
+      if (ots.dataset.o !== o) { ots.dataset.o = o; ots.textContent = o; }
+    }
     const t = y.tiedot || {};
-    el.textContent = [y.tila, t.sovitin, t.portti && t.portti !== "-" ? t.portti : null, S.vaylatesti ? `${n(S.vaylatesti.kehyksia, 0)} viestiä vastaanotettu` : null].filter(Boolean).join(" · ");
+    // Osat omina tekstisolmuinaan, jotta jokainen käännetään erikseen
+    const osat = [y.tila, t.sovitin, t.portti && t.portti !== "-" ? t.portti : null, S.vaylatesti ? `${n(S.vaylatesti.kehyksia, 0)} viestiä vastaanotettu` : null].filter(Boolean);
+    const html = osat.map(o => `<span>${esc(o)}</span>`).join(" · ");
+    if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
     const er = $("#connErr");
     if (er) {
-      const msg = y.virhe && !S.vaylatesti ? y.virhe : "";
+      // Virhe näytetään myös, kun yhteys on katkennut (esim. sovitin irrotettu tai lupa kysytään uudelleen)
+      const msg = y.virhe && (!S.vaylatesti || tiedotVanhoja()) ? y.virhe : "";
       er.textContent = msg;
       er.hidden = !msg;
     }
@@ -396,6 +414,12 @@ views.yleiskuva = {
       return;
     }
     const soh = L.nfp_kwh && L.viite_kwh ? L.nfp_kwh / L.viite_kwh * 100 : null;
+    const vanha = !S.yhteys.simuloitu && tiedotVanhoja();
+    st.classList.toggle("vanha", vanha);
+    let vh = $("#vanhaHuom");
+    if (!vh) { vh = document.createElement("div"); vh.id = "vanhaHuom"; vh.className = "notice warn"; vh.style.marginTop = "16px"; st.before(vh); }
+    vh.hidden = !vanha;
+    if (vanha) vh.textContent = `Viimeisin tieto autosta saatiin ${ikaTeksti(S.tiedot_ika_s)} sitten. Lukemat eivät ole ajantasaisia. Tarkista, että sovitin on kiinni ja auto hereillä.`;
     st.innerHTML = [
       stat("Varaustila", L.soc_ui != null ? n(L.soc_ui) : "–", "%", L.soc_avg != null ? `Kennojen keskiarvo ${n(L.soc_avg)} %` : ""),
       stat("Akun jännite", L.pack_v != null ? n(L.pack_v) : "–", "V", L.pack_i != null ? `Virta ${n(L.pack_i)} A` : ""),
@@ -436,7 +460,8 @@ views.yleiskuva = {
       api("/api/kennot").then(r => {
         const b = $("#cellBox");
         if (!b) return;
-        b.innerHTML = r.piilotettu
+        b.innerHTML = !S.yhteys.simuloitu && tiedotVanhoja() ? `<div class="empty small">Ei yhteyttä autoon.</div>`
+          : r.piilotettu
           ? `<div class="empty small">${r.luettu ? `${r.luettu} kennoryhmän jännitteet luettu.` : "Kennoryhmien jännitteitä luetaan."} Jännitteet, jännite-ero ja akun kunto näkyvät mittauksen aikana ja raportissa. Pikatarkastus kestää 1–3 minuuttia.</div>
              <div class="row" style="margin-top:10px;justify-content:center"><a class="btn primary sm" href="#/mittaus">Tee pikatarkastus</a></div>`
           : cellSvg(r.kennot);
@@ -450,7 +475,8 @@ views.yleiskuva = {
     const bmsHiljaa = vt && vt.kyselyt && !vt.kunnossa && !vt.viestit.some(r => r.pakollinen && r.nakyy && r.tunniste !== "–");
     if (vt) {
       $("#busBox").innerHTML = `
-        ${vt.kunnossa ? `<div class="notice good"><b>Yhteys toimii.</b> Kaikki mittauksessa tarvittavat tiedot vastaanotetaan.${L.platform_name ? ` Viestiarkkitehtuuri: ${esc(L.platform_name)}.` : ""}</div>` :
+        ${!vt.kunnossa && !S.yhteys.simuloitu && tiedotVanhoja() ? `<div class="notice warn"><b>Yhteys autoon on katkennut.</b> Yhteys palautuu itsestään, kun sovitin on kiinni ja auto hereillä.</div>` :
+          vt.kunnossa ? `<div class="notice good"><b>Yhteys toimii.</b> Kaikki mittauksessa tarvittavat tiedot vastaanotetaan.${L.platform_name ? ` Viestiarkkitehtuuri: ${esc(L.platform_name)}.` : ""}</div>` :
           (restricted ? `<div class="notice bad"><b>Tämä liitäntä ei välitä akun tietoja.</b> Autosta tulee viestejä, mutta vain muutama tieto, kuten nopeus ja virtatila. Kytke sovitin Teslan diagnostiikkaliittimeen välikaapelilla. Liitin on keskikonsolin takapäässä takamatkustajien puolella paneelin takana: vuosien 2019–2020 autoissa 20-pinninen ja 2021 alkaen 26-pinninen. <a href="#/ohjeet/yhdistaminen">Ohje</a></div>` :
           bmsHiljaa ? `<div class="notice warn"><b>Akunhallinta ei vielä vastaa.</b> Käynnistä auto (READY tai virta päällä) ja varmista, että yhdistettäessä on valittu auton oikea malli.</div>` :
           `<div class="notice warn"><b>Tietoja saatu ${vt.saatu}/${vt.tarvitaan}.</b> Odota hetki. Puuttuvat tiedot on merkitty alla. ${vt.kyselyt ? "Jos ne eivät ilmesty minuutin kuluessa, tarkista, että auto on käynnissä (READY) ja malli on oikea." : "Jos ne eivät ilmesty minuutin kuluessa, auto ei lähetä niitä tähän liitäntään."}</div>`)}

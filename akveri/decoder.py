@@ -92,6 +92,7 @@ KAIKKI_PAKOLLISET = PAKOLLISET + SX_PAKOLLISET
 M3_TUNNUS = {ID_HV, ID_SOC, ID_ENERGY, ID_BRICKS}
 SX_TUNNUS = {SX_ENERGY, SX_BRICKS, SX_SOC}
 MILE_KM = 1.609344
+TUORE_S = 30.0          # näin vanha tieto autosta katsotaan vielä ajantasaiseksi
 
 
 def kuvaus(cid: int, platform: str | None = None) -> str | None:
@@ -827,9 +828,20 @@ class TeslaDecoder:
             return [self.state.bricks.get(k) if self._kenno_ajat.get(k, -1e18) >= raja else None
                     for k in range(1, n + 1)]
 
+    def _uusin_pakollinen(self) -> float:
+        req = self.required_ids()
+        return max((self.seen[c]["last"] for c in req if c in self.seen),
+                   default=max((v["last"] for v in self.seen.values()), default=0.0))
+
+    def tiedon_ika(self, now: float) -> float | None:
+        """Sekuntia siitä, kun akunhallinnan pakollisia tietoja viimeksi saatiin (None, jos ei koskaan)."""
+        with self.lock:
+            if not self.seen:
+                return None
+            return max(0.0, now - self._uusin_pakollinen())
+
     def bus_report(self, now: float | None = None) -> list[dict]:
         """Yhteystestin tulos: mitkä tarvittavat viestit näkyvät ja millä taajuudella."""
-        now = now if now is not None else time.time()
         out = []
         with self.lock:
             plat = self.state.platform
@@ -839,6 +851,13 @@ class TeslaDecoder:
             else:
                 ids = SX_TUNNISTEET if plat == "sx" else M3_TUNNISTEET
             req = self.required_ids()
+            # Yhteys on poikki (sovitin irrotettu tai auto lepotilassa), kun akunhallinnan pakollisia tietoja ei ole
+            # tullut hetkeen. Yksittäisen viestin tauko ei riitä: ajossa sovitin pudottaa välillä jonkin viestityypin
+            # kymmeniksi sekunneiksi, ja osa tiedoista kysytään vain minuutin välein.
+            uusin = self._uusin_pakollinen()
+            if now is None:     # ilman kelloa verrataan uusimpaan viestiin (esim. tallennetun aineiston tarkistus)
+                now = uusin
+            tuoretta = now - uusin <= TUORE_S
             for cid in ids:
                 s = self.seen.get(cid)
                 rate = None
@@ -848,7 +867,7 @@ class TeslaDecoder:
                     "tunniste": f"0x{cid:03X}" if cid <= 0x7FF else (getattr(pm, "NAYTTO", {}).get(cid) or f"{cid:04X}"),
                     "kuvaus": kuvaus(cid, plat),
                     "pakollinen": cid in req,
-                    "nakyy": bool(s),
+                    "nakyy": bool(s) and tuoretta,
                     "kpl": s["count"] if s else 0,
                     "taajuus_hz": round(rate, 1) if rate else None,
                 })

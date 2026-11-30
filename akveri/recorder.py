@@ -73,13 +73,14 @@ class Tasaantuminen:
     """Seuraa levossa, ovatko kennoryhmien keskinäiset erot (kunkin ryhmän poikkeama keskiarvosta) tasaantuneet.
 
     Tasaantunut, kun lepoa on kestänyt vähintään LEPO_MIN_S ja jokaisen kennoryhmän poikkeama on muuttunut alle rajan
-    vähintään TASAANTUMINEN_IKKUNA_S:n aikana, jona kaikki kennoryhmät on luettu uudelleen. Raja on 4 mV tai kolme
+    vähintään TASAANTUMINEN_IKKUNA_S:n aikana. Vähintään 90 % ryhmistä on oltava luettu levossa ja neljännes
+    uudelleen ikkunan aikana, ja kennoryhmien määrän on oltava auton ilmoittama. Raja on 4 mV tai kolme
     lukutarkkuuden askelta. Ilman kennotietoja riittää vähimmäisaika; LEPO_MAX_S:n jälkeen lepo riittää aina."""
 
     def __init__(self, resoluutio_mv: float | None = None):
         self.raja_mv = max(4.0, 3.0 * (resoluutio_mv or 0.0))
         self.alku = None
-        self.historia: list[tuple[float, list[float]]] = []
+        self.historia: list[tuple[float, dict[int, float]]] = []
         self.muutos_mv: float | None = None
         self.valmis = False
         self.syy = ""
@@ -106,26 +107,35 @@ class Tasaantuminen:
             return False
         self._viim = t
         st = decoder.state
-        n = st.brick_count or (max(st.bricks) if st.bricks else 0)
-        if not n:
+        if not st.bricks:
             if kesto >= LEPO_MIN_S:
                 self.valmis, self.syy = True, "ei_kennotietoja"
             return self.valmis
+        # Kennoryhmien määrä on tiedossa vasta, kun auto on sen ilmoittanut (Model 3 kertoo sen harvoin lähetetyssä
+        # viimeisessä viestissä). Suurin tähän mennessä luettu ryhmänumero ei kelpaa määräksi: ennen kuin määrä on
+        # tiedossa, tasaantumista ei voida todeta, joten levon arvoja vain kerätään.
+        n = st.brick_count
         ajat = decoder._kenno_ajat
-        # Vain levon aikana luetut arvot: ennen lepoa (kuormassa) luettuja ei verrata
-        arvot = [st.bricks.get(k) if ajat.get(k, -1e18) >= self.alku else None for k in range(1, n + 1)]
-        luettu = [ajat.get(k, -1e18) for k in range(1, n + 1)]
+        # Vain levon aikana luetut arvot: ennen lepoa (kuormassa) luettuja ei verrata. Arvot tallennetaan ryhmän
+        # numeron mukaan, koska kennoryhmien määrä voi selvitä vasta kesken levon.
+        arvot = {k: v for k, v in st.bricks.items()
+                 if v is not None and (not n or k <= n) and ajat.get(k, -1e18) >= self.alku}
         # Vertailukohta: uusin tila, joka on vähintään ikkunan verran vanha
         vert = next((h for h in reversed(self.historia) if t - h[0] >= TASAANTUMINEN_IKKUNA_S), None)
         self.historia.append((t, arvot))
         if len(self.historia) > 400:
             self.historia = self.historia[-400:]
-        if vert is None:
+        if vert is None or not n:
             return False
         tv, va = vert
-        # Kennoryhmät, jotka on luettu levossa sekä ennen vertailukohtaa että sen jälkeen uudelleen
-        yht = [k for k in range(n) if arvot[k] is not None and va[k] is not None and luettu[k] > tv]
+        # Verrataan kennoryhmiä, joilla on levossa luettu arvo sekä nyt että vertailukohdassa. Auto ei välttämättä lähetä
+        # levossa kaikkia ryhmiä jokaisella kierroksella (esim. Model 3 lähettää ryhmiä harvakseltaan), joten ryhmää ei
+        # vaadita luetuksi uudelleen. Tietoa on kuitenkin pitänyt tulla ikkunan aikana vähintään neljännekseltä ryhmistä,
+        # jotta katkennut tiedonsiirto ei näytä tasaantumiselta.
+        yht = [k for k in arvot if k in va]
         if len(yht) < 0.9 * n:
+            return False
+        if sum(1 for k in yht if ajat.get(k, -1e18) > tv) < 0.25 * n:
             return False
         ka_nyt = sum(arvot[k] for k in yht) / len(yht)
         ka_vert = sum(va[k] for k in yht) / len(yht)
@@ -711,7 +721,13 @@ class Recorder:
         if self.rest_since is None or tas.alku is None:
             self.rest_since = self.rest_since or t
             tas.aloita(self.rest_since)
-        return tas.paivita(t, self.app.decoder, self._ika_kerroin())
+        try:
+            return tas.paivita(t, self.app.decoder, self._ika_kerroin())
+        except Exception:  # noqa: BLE001
+            # Tunnistuksen vika ei saa pysäyttää mittausta: lepo päättyy silloin enimmäisaikaan.
+            import traceback  # noqa: PLC0415
+            traceback.print_exc()
+            return t - tas.alku >= LEPO_MAX_S
 
     # -- ajotestit -------------------------------------------------------
     def _state_mark(self, t, extra=None) -> dict:

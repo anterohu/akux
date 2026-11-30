@@ -52,6 +52,12 @@ jobs:
         run: python tests/test_mallit.py
       - name: Kielet (suomi, englanti, ruotsi)
         run: python tests/test_kielet.py
+      - name: Lepo, vialliset viestit, asetukset ja kehitysaineisto
+        run: |
+          pip install pytest
+          python -m pytest -q -p no:cacheprovider tests/test_rikkinaiset_viestit.py tests/test_asetukset.py \
+            tests/test_kehitysaineisto.py tests/test_merkkien_muuttujat.py \
+            tests/test_mittarilukema_ja_kokemukset.py tests/test_uskottavuus.py
 
   palvelin:
     name: akveri.fi-palvelin ja krediitit

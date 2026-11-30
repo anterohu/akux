@@ -85,6 +85,7 @@ select { max-width: 100%; text-overflow: ellipsis; }
 
 .stat .lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
 .stat .val { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin-top: 2px; white-space: nowrap; }
+.vanha .stat { opacity: .5; }
 .stat .val small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 3px; }
 .stat .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
