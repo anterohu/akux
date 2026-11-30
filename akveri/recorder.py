@@ -360,7 +360,11 @@ class Recorder:
     def _snapshot(self, t, nimi):
         d = self.app.decoder
         snap = d.snapshot()
-        snap["kennot"] = d.bricks_list()
+        # Vain viimeisen kahden minuutin aikana luetut kennoarvot: kaikki kennoryhmät luetaan kaikilla alustoilla
+        # tätä tiheämmin, joten vanhemmat arvot ovat edelliseltä yhteydeltä tai pysähtyneestä viestistä.
+        # (Simulaattorin nopeutettu aika venyttää lukukierroksen samassa suhteessa.)
+        src = self.app.source
+        snap["kennot"] = d.bricks_list(max_ika=120.0 * max(1.0, float(getattr(src, "accel", 1.0) or 1.0)))
         self.app.storage.add_snapshot(self.test_id, t, nimi, snap)
         self.last_snapshot_t = t
         return snap

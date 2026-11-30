@@ -106,3 +106,29 @@ def test_ajotesti_kayttaa_levossa_luettuja_kennoarvoja():
     res = {"huomiot": []}
     _analyze_cells_other(res, snaps, meta, "ajotesti")
     assert "ennen ajoa" in res["kennot_otsikko"] and res.get("kennot_matala")
+
+
+def test_vanhat_kennoarvot_eivat_paady_mittaukseen():
+    """Ennen mittausta luetut kennoarvot (esim. edellisestä yhteydestä) jätetään pois, kun ne eivät ole päivittyneet."""
+    d = TeslaDecoder()
+    for _ in range(3):
+        for mux in range(36):
+            d.feed(0, ID_BRICKS, _bricks(mux, 3.01, 3.01, 3.01))
+    for mux in range(30):
+        d.feed(500 + mux, ID_BRICKS, _bricks(mux, 3.33, 3.33, 3.33))
+    kaikki = d.bricks_list()
+    tuoreet = d.bricks_list(max_ika=120.0)
+    assert min(v for v in kaikki if v) < 3.1
+    assert all(v is None or v > 3.3 for v in tuoreet) and sum(1 for v in tuoreet if v) == 90
+
+
+def test_ajotesti_ilman_lepoa_ei_arvioi_kennoja():
+    """Pika-ajotesti aloitettiin ja lopetettiin ilman lepoa: kennoryhmiä ei verrata (ennen 294 mV, Poikkeava)."""
+    from akveri.analysis import _analyze_cells_other
+    sekava = [3.27 - (0.26 if k in (84, 85) else 0.0) for k in range(106)]
+    snaps = [{"nimi": "ajo_alku", "data": {"kennot": sekava, "soc_avg": 97.4, "pack_i": 3.3}},
+             {"nimi": "loppu", "data": {"kennot": sekava, "soc_avg": 93.0, "pack_i": 6.6}}]
+    meta = {"merkinnat": {"ajo_alku": {"lepo_min": 0.0, "ohitettu": True}, "ajo_loppu": {"lepo_min": 0.0}}}
+    res = {"huomiot": []}
+    _analyze_cells_other(res, snaps, meta, "pika_ajo")
+    assert not res.get("kennot") and res["kennot_ei_arvioitu"] == "lepo" and not res.get("kennot_matala")

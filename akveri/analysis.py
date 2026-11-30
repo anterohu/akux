@@ -210,6 +210,10 @@ def cell_stats(volts: list, soc: float | None = None, current: float | None = No
     }
 
 
+LEPO_ARVIO_MIN = 1.0      # tätä lyhyemmän levon jälkeen luettuja kennojännitteitä ei verrata (min)
+MATALA_SOC_RAJA = 40.0    # "matalan varauksen" kennovertailu vain tätä pienemmällä varauksella (%)
+
+
 def _snap(snaps, *names):
     for name in names:
         for s in reversed(snaps):
@@ -725,25 +729,35 @@ def _analyze_cells_other(res, snaps, meta, tyyppi):
         s_lo = _snap(snaps, "lepo_alku", "loppu")
         a, b = m.get("ajo_alku") or {}, m.get("ajo_loppu") or {}
         lepo_ennen, lepo_jalkeen = a.get("lepo_min"), b.get("lepo_min")
-        # Kennoryhmät arvioidaan levossa luetuista jännitteistä. Jos ennen ajoa ei levätty (esimerkiksi mittaus
-        # aloitettiin heti latauksen jälkeen) mutta ajon jälkeen levättiin pidempään, käytetään ajon jälkeisiä arvoja:
-        # virran muuttuessa kennoryhmät luetaan eri hetkinä, jolloin ero näkyisi todellista suurempana.
-        kaanna = bool(s_hi and s_lo and lepo_ennen is not None and lepo_ennen < LEPO_VAHIMMAIS_MIN
-                      and (lepo_jalkeen or 0) > lepo_ennen)
-        paa, lepo, aika = (s_lo, lepo_jalkeen, "ajon jälkeen") if kaanna else (s_hi, lepo_ennen, "ennen ajoa")
-        if paa:
-            res["kennot"] = cs = cell_stats(paa["data"].get("kennot"), paa["data"].get("soc_avg"),
-                                            paa["data"].get("pack_i"))
-            res["kennot_otsikko"] = f"Kennoryhmien jännitteet levossa {aika}"
-            if cs and lepo is not None:
-                cs["lepo_min"] = lepo
-                cs["lepo_riittava"] = bool(lepo >= LEPO_VAHIMMAIS_MIN)
-                if not cs["lepo_riittava"]:
-                    res["kennot_otsikko"] = f"Kennoryhmien jännitteet {aika} (lepo {fmt(lepo, 0)} min)"
-                    res["huomiot"].append(f"Kennoryhmien jännitteet {aika} on luettu {fmt(lepo, 0)} minuutin "
-                                          "levon jälkeen, joten ne eivät ole ehtineet täysin tasaantua. Jännite-ero voi "
-                                          "näkyä todellista suurempana.")
-        if s_lo and not kaanna:
+        # Kennoryhmät verrataan vain levossa luetuista jännitteistä. Virran muuttuessa kennoryhmät luetaan eri
+        # hetkinä ja eri kuormassa, jolloin ero näkyy todellista suurempana (todettu Model 3:lla: 93 ja 294 mV
+        # ilman lepoa, 13 mV levossa). Oikean auton datassa ero tasaantui noin minuutissa.
+        ehdokkaat = [(lepo, s, aika) for lepo, s, aika in ((lepo_ennen, s_hi, "ennen ajoa"),
+                                                             (lepo_jalkeen, s_lo, "ajon jälkeen"))
+                     if s and lepo is not None and lepo >= LEPO_ARVIO_MIN]
+        if not ehdokkaat:
+            # Vanhoissa mittauksissa lepoaikaa ei ole kirjattu: käytetään ennen ajoa luettuja arvoja kuten ennenkin
+            ehdokkaat = [(None, s_hi, "ennen ajoa")] if s_hi and lepo_ennen is None else []
+        if not ehdokkaat:
+            if s_hi or s_lo:
+                res["kennot_ei_arvioitu"] = "lepo"
+            return
+        # Ensisijaisesti ennen ajoa luetut arvot (korkeampi varaus), jos niitä edelsi riittävä lepo
+        lepo, paa, aika = next((e for e in ehdokkaat if e[2] == "ennen ajoa" and (e[0] is None or e[0] >= LEPO_VAHIMMAIS_MIN)),
+                               max(ehdokkaat, key=lambda e: e[0] or 0))
+        res["kennot"] = cs = cell_stats(paa["data"].get("kennot"), paa["data"].get("soc_avg"), paa["data"].get("pack_i"))
+        res["kennot_otsikko"] = f"Kennoryhmien jännitteet levossa {aika}"
+        if cs and lepo is not None:
+            cs["lepo_min"] = lepo
+            cs["lepo_riittava"] = bool(lepo >= LEPO_VAHIMMAIS_MIN)
+            if not cs["lepo_riittava"]:
+                res["kennot_otsikko"] = f"Kennoryhmien jännitteet {aika} (lepo {fmt(lepo, 0)} min)"
+                res["huomiot"].append(f"Kennoryhmien jännitteet {aika} on luettu {fmt(lepo, 0)} minuutin "
+                                      "levon jälkeen, joten ne eivät ole ehtineet täysin tasaantua. Jännite-ero voi "
+                                      "näkyä todellista suurempana.")
+        # Matalan varauksen vertailu vain, kun ajon jälkeen levättiin ja varaus on oikeasti matala
+        if paa is s_hi and s_lo and (lepo_jalkeen is None or lepo_jalkeen >= LEPO_ARVIO_MIN) \
+                and (s_lo["data"].get("soc_avg") or 100) <= MATALA_SOC_RAJA:
             res["kennot_matala"] = cell_stats(s_lo["data"].get("kennot"), s_lo["data"].get("soc_avg"),
                                               s_lo["data"].get("pack_i"))
         return
@@ -1043,7 +1057,13 @@ def _summarize(res):
                                  + bms_lahde(res.get("ajoneuvo", {}).get("alusta"))})
 
     cs = res.get("kennot")
-    if not cs and res.get("tyyppi") in ("pikatarkastus", "kapasiteetti", "taysi", "ajotesti", "kuormitus", "itsepurkaus"):
+    if not cs and res.get("kennot_ei_arvioitu") == "lepo":
+        ar.append({"nimi": "Kennoryhmien jännite-ero", "arvo": "Ei arvioitu", "luokka": None,
+                   "kuvaus": "Akku ei ollut levossa ennen ajoa eikä ajon jälkeen, joten kennoryhmien jännitteitä ei "
+                             "voitu verrata luotettavasti. Vertailuun tarvitaan vähintään minuutin lepo, jonka aikana "
+                             "auto on paikallaan ja ilmastointi pois päältä."})
+    elif not cs and res.get("tyyppi") in ("pikatarkastus", "kapasiteetti", "taysi", "ajotesti", "pika_ajo", "kuormitus",
+                                          "itsepurkaus"):
         ar.append({"nimi": "Kennoryhmien jännite-ero", "arvo": "Ei luettu", "luokka": None,
                    "kuvaus": "Akunhallinta ei ilmoittanut kaikkien kennoryhmien jännitteitä, joten jännite-eroa ei "
                              "arvioitu. Tarkista, että yhdistettäessä on valittu auton oikea malli."})
@@ -1090,7 +1110,8 @@ def _summarize(res):
     if low:
         lcls = low["luokka"]
         hr = cap.get("heikoin_ryhma") or {}
-        desc = (f"Mitattu levossa {fmt(low.get('soc'))} %:n varauksessa ennen latausta. Tyhjän lähellä ero on "
+        jalkeen = "ajon jälkeen" if res.get("tyyppi") in ("ajotesti", "pika_ajo") else "ennen latausta"
+        desc = (f"Mitattu levossa {fmt(low.get('soc'))} %:n varauksessa {jalkeen}. Tyhjän lähellä ero on "
                 "luonnostaan suurempi, joten arviossa on käytetty jyrkän alueen raja-arvoja.")
         if hr.get("poikkeama_mv", 0) < -low["poikkeama_raja_mv"]:
             desc += f" Pienin jännite ryhmässä {hr['nro']} ({fmt(hr['poikkeama_mv'], 0)} mV mediaanista)."

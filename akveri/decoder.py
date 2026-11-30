@@ -176,6 +176,8 @@ class TeslaDecoder:
         self._brick_max_mux = -1
         self._brick_seen_mux: set[int] = set()
         self._pituudet: dict[int, dict[int, int]] = {}   # tunniste -> {pituus: määrä}
+        self._kenno_ajat: dict[int, float] = {}          # kennoryhmä -> viimeisimmän lukeman aika
+        self._viim_t = 0.0
         self._hv_ehdokas = None                          # (v, i) odottaa vahvistusta
         self._odo_ehdokas = None
         self._hv_listeners = []
@@ -217,6 +219,7 @@ class TeslaDecoder:
 
     def _brick_value(self, t, k, v):
         self.state.bricks[k] = v
+        self._kenno_ajat[k] = t
         if self._brick_listeners and self.state.pack_i is not None:
             for fn in list(self._brick_listeners):
                 self._pending.append((fn, (t, k, v, self.state.pack_i)))
@@ -229,6 +232,7 @@ class TeslaDecoder:
             self._vin_parts.clear()
             self._energy_votes = {"vanha": 0, "uusi": 0}
             self._pituudet = {}
+            self._kenno_ajat = {}
             self._hv_ehdokas = None
             self._odo_ehdokas = None
             self._old_nfp_history.clear()
@@ -280,6 +284,8 @@ class TeslaDecoder:
     def feed(self, t: float, can_id: int, data: bytes) -> None:
         with self.lock:
             self.total_frames += 1
+            if t > self._viim_t:
+                self._viim_t = t
             s = self.seen.get(can_id)
             if s is None:
                 self.seen[can_id] = {"count": 1, "first": t, "last": t}
@@ -772,10 +778,16 @@ class TeslaDecoder:
     }
 
     # ------------------------------------------------------------------
-    def bricks_list(self) -> list[float | None]:
+    def bricks_list(self, max_ika: float | None = None) -> list[float | None]:
+        """Kennoryhmien jännitteet. max_ika (s) jättää pois lukemat, joita ei ole päivitetty sen aikana: vanhat arvot
+        (esimerkiksi ennen mittausta luetut) eivät saa sekoittua tuoreisiin."""
         with self.lock:
             n = self.state.brick_count or (max(self.state.bricks) if self.state.bricks else 0)
-            return [self.state.bricks.get(k) for k in range(1, n + 1)]
+            if max_ika is None:
+                return [self.state.bricks.get(k) for k in range(1, n + 1)]
+            raja = self._viim_t - max_ika
+            return [self.state.bricks.get(k) if self._kenno_ajat.get(k, -1e18) >= raja else None
+                    for k in range(1, n + 1)]
 
     def bus_report(self, now: float | None = None) -> list[dict]:
         """Yhteystestin tulos: mitkä tarvittavat viestit näkyvät ja millä taajuudella."""
