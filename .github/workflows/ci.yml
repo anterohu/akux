@@ -54,6 +54,7 @@ jobs:
         run: python tests/test_kielet.py
       - name: Lepo, vialliset viestit, asetukset ja kehitysaineisto
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
           pip install pytest
           python -m pytest -q -p no:cacheprovider tests/test_rikkinaiset_viestit.py tests/test_asetukset.py \
             tests/test_kehitysaineisto.py tests/test_merkkien_muuttujat.py \
