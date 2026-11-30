@@ -157,13 +157,15 @@ const TEKSTIT = {
 <p>Raportti rekisteröidään palveluun mittauksen päätyttyä. Tarkistussivulla näkyvät raportin tunnus, mittauksen tyyppi, auton merkki ja malli, valmistenumeron alku ja loppu, mittarilukema, mittauksen suorittaja ja keskeiset tulokset. Raportin voi mitätöidä, jos sen todetaan perustuvan virheelliseen mittaukseen tai jos sovellusta on käytetty näiden ehtojen vastaisesti.</p>
 <h2>5. Tulosten luonne ja vastuunrajoitus</h2>
 <p>Raportin tulokset luetaan auton akunhallinnasta, ja AKVERI laskee ja varmentaa ne; mittauksen suorittaja ei voi muuttaa tuloksia. Raportti kuvaa akun tilaa mittaushetkellä, ja sen tarkkuus on ilmoitettu raportissa. Raportti ei ole takuu akun tai ajoneuvon kunnosta eikä niiden kestosta. Palveluntarjoaja ei vastaa mittauksen suorittamisesta, auton käsittelystä mittauksen aikana eikä tuloksiin perustuvista päätöksistä. Vastuu rajoittuu kaikissa tapauksissa kyseisestä mittauksesta maksettuun hintaan, ellei pakottava lainsäädäntö muuta edellytä.</p>
-<h2>6. Kielletty käyttö</h2>
+<h2>6. Mittausaineisto ja auton omistajan lupa</h2>
+<p>Sovellus tallentaa mittauksista anonyymia aineistoa ohjelmiston kehittämiseen <a href="TIETOSUOJA">tietosuojaselosteessa</a> kuvatulla tavalla. Mittaustiedostojen lähettäminen kehitykseen on vapaaehtoista ja perustuu erilliseen suostumukseen, jonka voi perua milloin tahansa. Jos mittaat muun kuin oman autosi, vastaat siitä, että sinulla on auton omistajan tai haltijan lupa mittaukseen ja tietojen tallentamiseen raporttiin. Ehdot hyväksytään sovelluksessa ennen käyttöä.</p>
+<h2>7. Kielletty käyttö</h2>
 <p>Sovellusta ei saa muokata, purkaa tai käyttää tavalla, jolla kierretään krediittien veloitus tai raportin tarkistus. Raportin tietojen muuttaminen on kielletty.</p>
-<h2>7. Kuluttajan oikeudet</h2>
+<h2>8. Kuluttajan oikeudet</h2>
 <p>Kuluttaja-asiakkaalla on kuluttajansuojalain mukaiset oikeudet. Digitaalisen sisällön toimitus alkaa heti oston jälkeen, kun asiakas on ostaessaan antanut siihen suostumuksensa.</p>
-<h2>8. Ehtojen muuttaminen</h2>
+<h2>9. Ehtojen muuttaminen</h2>
 <p>Ehtoja voidaan muuttaa. Voimassa oleva versio on aina tällä sivulla, ja sen päivämäärä näkyy otsikon alla.</p>
-<h2>9. Sovellettava laki</h2>
+<h2>10. Sovellettava laki</h2>
 <p>Ehtoihin sovelletaan Suomen lakia. Kuluttaja voi viedä riidan kuluttajariitalautakunnan käsiteltäväksi.</p>`
     },
     en: {
@@ -184,13 +186,15 @@ const TEKSTIT = {
 <p>A report is registered with the service when the test ends. The verification page shows the report ID, the test type, the car's make and model, the beginning and end of the VIN, the odometer reading, who carried out the test and the main results. A report may be invalidated if it is found to be based on a faulty test or if the app has been used in breach of these terms.</p>
 <h2>5. Nature of the results and limitation of liability</h2>
 <p>The results in the report are read from the car's battery management system and calculated and verified by AKVERI; the person who carries out the test cannot change them. The report describes the condition of the battery at the time of the test, and its accuracy is stated in the report. The report is not a guarantee of the condition or durability of the battery or the vehicle. The service provider is not responsible for how the test is carried out, for the handling of the car during the test or for decisions based on the results. In all cases, liability is limited to the price paid for the test in question, unless mandatory law requires otherwise.</p>
-<h2>6. Prohibited use</h2>
+<h2>6. Test data and the car owner's permission</h2>
+<p>The app stores anonymous data from tests for developing the software as described in the <a href="TIETOSUOJA">privacy policy</a>. Sending measurement files for development is voluntary and based on separate consent, which can be withdrawn at any time. If you test a car other than your own, you are responsible for having the permission of the car's owner or keeper for the test and for storing the data in the report. The terms are accepted in the app before use.</p>
+<h2>7. Prohibited use</h2>
 <p>The app may not be modified, reverse engineered or used in a way that circumvents the charging of credits or the verification of reports. Altering the contents of a report is prohibited.</p>
-<h2>7. Consumer rights</h2>
+<h2>8. Consumer rights</h2>
 <p>Consumers have the rights provided by the Finnish Consumer Protection Act. Delivery of digital content begins immediately after purchase when the customer has given consent to this at the time of purchase.</p>
-<h2>8. Changes to the terms</h2>
+<h2>9. Changes to the terms</h2>
 <p>These terms may be changed. The current version is always available on this page.</p>
-<h2>9. Governing law</h2>
+<h2>10. Governing law</h2>
 <p>These terms are governed by Finnish law. Consumers may refer a dispute to the Consumer Disputes Board in Finland.</p>`
     },
     sv: {
@@ -211,13 +215,15 @@ const TEKSTIT = {
 <p>Rapporten registreras i tjänsten när testet har avslutats. På kontrollsidan visas rapportens kod, testtypen, bilens märke och modell, chassinumrets början och slut, mätarställningen, vem som utförde testet och de viktigaste resultaten. En rapport kan ogiltigförklaras om den visar sig bygga på ett felaktigt test eller om appen har använts i strid med dessa villkor.</p>
 <h2>5. Resultatens karaktär och ansvarsbegränsning</h2>
 <p>Rapportens resultat läses från bilens batterihanteringssystem och beräknas och verifieras av AKVERI; den som utför testet kan inte ändra dem. Rapporten beskriver batteriets skick vid testtillfället, och dess noggrannhet anges i rapporten. Rapporten är ingen garanti för batteriets eller fordonets skick eller hållbarhet. Tjänsteleverantören ansvarar inte för hur testet utförs, för hanteringen av bilen under testet eller för beslut som grundar sig på resultaten. Ansvaret är i alla fall begränsat till det pris som betalats för testet i fråga, om inte tvingande lagstiftning kräver annat.</p>
-<h2>6. Förbjuden användning</h2>
+<h2>6. Mätdata och bilägarens tillstånd</h2>
+<p>Appen sparar anonyma uppgifter från testerna för utveckling av programvaran på det sätt som beskrivs i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>. Att skicka mätfiler för utveckling är frivilligt och grundar sig på ett separat samtycke som kan återkallas när som helst. Om du testar någon annans bil än din egen ansvarar du för att du har tillstånd av bilens ägare eller innehavare till testet och till att uppgifterna sparas i rapporten. Villkoren godkänns i appen före användning.</p>
+<h2>7. Förbjuden användning</h2>
 <p>Appen får inte ändras, dekompileras eller användas på ett sätt som kringgår debiteringen av krediter eller kontrollen av rapporter. Det är förbjudet att ändra uppgifterna i en rapport.</p>
-<h2>7. Konsumentens rättigheter</h2>
+<h2>8. Konsumentens rättigheter</h2>
 <p>Konsumenter har de rättigheter som följer av den finska konsumentskyddslagen. Leveransen av digitalt innehåll börjar direkt efter köpet, när kunden har gett sitt samtycke till det vid köpet.</p>
-<h2>8. Ändringar av villkoren</h2>
+<h2>9. Ändringar av villkoren</h2>
 <p>Villkoren kan ändras. Den gällande versionen finns alltid på den här sidan.</p>
-<h2>9. Tillämplig lag</h2>
+<h2>10. Tillämplig lag</h2>
 <p>På villkoren tillämpas finsk lag. Konsumenter kan föra en tvist till konsumenttvistenämnden i Finland.</p>`
     }
   },
@@ -236,20 +242,22 @@ const TEKSTIT = {
 <li><b>Tekniset lokit:</b> IP-osoite käsitellään väliaikaisesti väärinkäytösten estämiseksi (pyyntöjen rajoitus).</li>
 </ul>
 <h2>Käsittelyn tarkoitus ja peruste</h2>
-<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous) ja yhteydenottoihin vastaamiseksi (oikeutettu etu).</p>
+<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous) yhteydenottoihin vastaamiseksi (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus).</p>
 <h2>Säilytysaika</h2>
 <p>Rekisteröity raportti säilytetään, jotta sen voi tarkistaa myös myöhemmin auton myynnin yhteydessä, kuitenkin enintään kymmenen vuotta. Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan. Yhteydenotot poistetaan, kun asia on käsitelty, viimeistään kahden vuoden kuluttua.</p>
 <h2>Ongelmailmoitukset</h2>
 <p>Jos lähetät sovelluksesta ongelmailmoituksen, tallennamme kuvauksesi, sovelluksen version sekä auton merkin ja mallin. Sähköpostiosoite tallennetaan vain, jos annat sen, ja sitä käytetään vain ilmoitukseen vastaamiseen. Mittaustiedosto liitetään vain, jos valitset sen. Siinä on auton valmistenumero ja mittauksen tiedot. Ilmoitukset ja liitteet poistetaan 12 kuukauden kuluttua, ja voit pyytää niiden poistamista aiemmin.</p>
 <h2>Anonyymi mittausaineisto</h2>
-<p>Jokaisesta rekisteröidystä mittauksesta tallennetaan erikseen anonyymi tilastorivi ohjelmiston kehittämistä varten: auton merkki, malli ja vuosimalli, akkutyyppi, mittaustyyppi, mittauksen kuukausi, mittarilukema tuhannen kilometrin tarkkuudella ja mittaustulokset. Rivillä ei ole raportin tunnusta, tilitunnusta, valmistenumeroa, rekisterinumeroa, mittauksen suorittajaa eikä tarkkaa aikaa, eikä sitä voi yhdistää raporttiin, autoon tai henkilöön. Siksi se ei ole henkilötieto eikä poistu tietojen poiston yhteydessä.</p>
-<p>Lisäksi jokaisesta mittauksesta, myös keskeytetystä, tallennetaan anonyymisti, mihin tietoihin auto vastasi ja mihin ei, sekä käytetty sovitin. Valmistenumerosta tallennetaan vain 8 ensimmäistä merkkiä, jotka kertovat valmistajan ja mallin. Tietoa käytetään eri automallien yhteensopivuuden parantamiseen.</p>
+<p>Jokaisesta rekisteröidystä mittauksesta tallennetaan erikseen anonyymi aineisto ohjelmiston kehittämistä varten: auton merkki, malli ja vuosimalli, akkutyyppi, mittaustyyppi, mittauksen kuukausi, mittarilukema tuhannen kilometrin tarkkuudella, mittaustulokset sekä mittauksen aikasarja (aika mittauksen alusta, akun jännite, virta, varaus ja lämpötilat, kennoryhmien jännitteet ja mittauksen vaiheet). Aineistossa ei ole raportin tunnusta, tilitunnusta, valmistenumeroa, rekisterinumeroa, mittauksen suorittajaa eikä kellonaikaa, ja se tallennetaan satunnaisessa järjestyksessä erillään raporteista. Aineistoa ei voi yhdistää raporttiin, autoon tai henkilöön, joten se ei ole henkilötietoa eikä poistu tietojen poiston yhteydessä.</p>
+<p>Lisäksi jokaisesta mittauksesta, myös keskeytetystä, tallennetaan anonyymisti, mihin tietoihin auto vastasi ja mihin ei, käytetty sovitin ja kuinka moni viesti hylättiin virheellisenä. Valmistenumerosta tallennetaan vain 8 ensimmäistä merkkiä, jotka kertovat valmistajan ja mallin. Tietoa käytetään eri automallien yhteensopivuuden parantamiseen.</p>
+<h2 id="kehitys">Mittaustiedostot kehitykseen (suostumus)</h2>
+<p>Jos annat sovelluksessa suostumuksen, rekisteröidyistä mittauksistasi lähetetään lisäksi mittaustiedosto ohjelmiston kehittämiseen. Tiedostossa on mittauksen koko data, myös auton akunhallinnan raa'at viestit, mutta siitä poistetaan valmistenumero, mittarilukema (pyöristetään tuhansiin kilometreihin), ohjainlaitteiden ja akun sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Koska raakadatasta ei voida kaikissa automalleissa sulkea pois kaikkia mahdollisia tunnisteita, tiedostoja käsitellään henkilötietoina. Käsittelyn peruste on suostumuksesi. Suostumus on vapaaehtoinen eikä vaikuta sovelluksen käyttöön, ja voit perua sen milloin tahansa sovelluksen asetuksista. Peruminen poistaa jo lähetetyt tiedostot. Tiedostot poistetaan myös, kun poistat raportin tiedot tai tilisi, ja viimeistään 12 kuukauden kuluttua. Tiedostoja käytetään vain ohjelmiston kehittämiseen, eikä niitä luovuteta eteenpäin.</p>
 <h2>Tietojen luovutus ja siirrot</h2>
 <p>Tietoja ei myydä eikä luovuteta markkinointiin. Ostojen tarkistuksessa palvelu on yhteydessä Googlen rajapintaan. Palvelin sijaitsee EU:ssa.</p>
 <h2>Evästeet ja seuranta</h2>
 <p>Sivusto ei käytä seuranta- eikä mainosevästeitä eikä ulkopuolisia analytiikkapalveluita. Ylläpidon kirjautumisessa käytetään vain kirjautumisen edellyttämää välttämätöntä evästettä.</p>
 <h2 id="poisto">Oikeutesi ja tietojen poisto</h2>
-<p>Sinulla on oikeus saada pääsy tietoihisi, oikaista ne, pyytää niiden poistamista tai käsittelyn rajoittamista sekä vastustaa käsittelyä. Sovelluksen Krediitit-näkymässä voit itse ladata tilisi tiedot, poistaa raportin tarkistuspalvelusta ja poistaa tilisi. Pyynnön voit lähettää myös yhteystietosivun lomakkeella tai sähköpostilla. Kerro pyynnössä sovelluksen tilitunnus (sovelluksen Krediitit-sivulla) tai raportin tunnus. Tilin poiston jälkeen krediittien kirjanpito ja ostotiedot säilytetään kirjanpitolain edellyttämän ajan; niissä on vain satunnainen tilitunnus. Voit tehdä valituksen tietosuojavaltuutetulle (tietosuoja.fi).</p>`
+<p>Sinulla on oikeus saada pääsy tietoihisi, oikaista ne, pyytää niiden poistamista tai käsittelyn rajoittamista sekä vastustaa käsittelyä. Sovelluksen Krediitit-näkymässä voit itse ladata tilisi tiedot, poistaa raportin tarkistuspalvelusta ja poistaa tilisi. Suostumuksen mittaustiedostojen lähettämiseen voit perua sovelluksen asetuksista. Pyynnön voit lähettää myös yhteystietosivun lomakkeella tai sähköpostilla. Kerro pyynnössä sovelluksen tilitunnus (sovelluksen Krediitit-sivulla) tai raportin tunnus. Tilin poiston jälkeen krediittien kirjanpito ja ostotiedot säilytetään kirjanpitolain edellyttämän ajan; niissä on vain satunnainen tilitunnus. Voit tehdä valituksen tietosuojavaltuutetulle (tietosuoja.fi).</p>`
     },
     en: {
       otsikko: 'Privacy policy – AKVERI', kuvaus: 'Privacy policy for the AKVERI app and the akveri.fi service.', h1: 'Privacy policy',
@@ -265,20 +273,22 @@ const TEKSTIT = {
 <li><b>Technical logs:</b> IP addresses are processed temporarily to prevent misuse (rate limiting).</li>
 </ul>
 <h2>Purpose and legal basis</h2>
-<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine) and to reply to messages (legitimate interest).</p>
+<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine) to reply to messages (legitimate interest) and to use measurement files sent with consent for developing the software (consent).</p>
 <h2>Retention</h2>
 <p>A registered report is kept so that it can also be verified later when the car is sold, but for no longer than ten years. Records of credits are kept for the period required by the Finnish Accounting Act. Messages are deleted once the matter has been dealt with, at the latest after two years.</p>
 <h2>Problem reports</h2>
 <p>If you send a problem report from the app, we store your description, the app version and the car's make and model. The email address is stored only if you provide it, and it is used only to reply to the report. The measurement file is attached only if you choose so. It contains the car's VIN and the measurement data. Reports and attachments are deleted after 12 months, and you can ask for earlier deletion.</p>
 <h2>Anonymous test data</h2>
-<p>For each registered test, a separate anonymous statistics row is stored for developing the software: the car's make, model and model year, battery type, test type, the month of the test, the odometer reading rounded to the nearest thousand kilometres and the test results. The row contains no report ID, account ID, VIN, registration plate, name of the person who carried out the test or exact time, and it cannot be linked to a report, a car or a person. It is therefore not personal data and is not removed when data is deleted.</p>
-<p>In addition, for every measurement, including interrupted ones, we store anonymously which data the car responded to and which it did not, and the adapter used. Only the first 8 characters of the VIN are stored, which identify the manufacturer and model. The data is used to improve compatibility with different car models.</p>
+<p>For each registered test, anonymous data is stored separately for developing the software: the car's make, model and model year, battery type, test type, the month of the test, the odometer reading rounded to the nearest thousand kilometres, the test results and the time series of the test (time from the start of the test, battery voltage, current, state of charge and temperatures, cell group voltages and the phases of the test). The data contains no report ID, account ID, VIN, registration plate, name of the person who carried out the test or clock time, and it is stored in random order separately from the reports. It cannot be linked to a report, a car or a person, so it is not personal data and is not removed when data is deleted.</p>
+<p>In addition, for every measurement, including interrupted ones, we store anonymously which data the car responded to and which it did not, the adapter used and how many messages were rejected as faulty. Only the first 8 characters of the VIN are stored, which identify the manufacturer and model. The data is used to improve compatibility with different car models.</p>
+<h2 id="kehitys">Measurement files for development (consent)</h2>
+<p>If you give your consent in the app, the measurement file of your registered tests is also sent for developing the software. The file contains all the measurement data, including the raw messages from the car's battery management system, but the VIN, the odometer reading (rounded to thousands of kilometres), control unit and battery serial numbers, names, the registration plate, the report and clock times are removed. Because it cannot be ruled out for every car model that the raw data contains some other identifier, the files are treated as personal data. The legal basis is your consent. Consent is voluntary and does not affect the use of the app, and you can withdraw it at any time in the app's settings. Withdrawing consent deletes the files already sent. The files are also deleted when you delete the report data or your account, and at the latest after 12 months. The files are used only for developing the software and are not disclosed to anyone.</p>
 <h2>Disclosure and transfers</h2>
 <p>Data is not sold or disclosed for marketing. To verify purchases, the service connects to Google's interface. The server is located in the EU.</p>
 <h2>Cookies and tracking</h2>
 <p>The website does not use tracking or advertising cookies or third-party analytics. Only a strictly necessary cookie is used when the administrator signs in.</p>
 <h2 id="poisto">Your rights and deletion of data</h2>
-<p>You have the right to access your data, have it corrected, request its deletion or restriction of processing, and object to processing. In the app's Credits view you can download your account data, remove a report from the verification service and delete your account yourself. You can also send a request using the contact form or by email. Please include the app account ID (shown on the Credits page in the app) or the report ID. After an account is deleted, credit records and purchase details are kept for the period required by the Accounting Act; they contain only the random account ID. You may lodge a complaint with the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>`
+<p>You have the right to access your data, have it corrected, request its deletion or restriction of processing, and object to processing. In the app's Credits view you can download your account data, remove a report from the verification service and delete your account yourself. You can withdraw your consent to sending measurement files in the app's settings. You can also send a request using the contact form or by email. Please include the app account ID (shown on the Credits page in the app) or the report ID. After an account is deleted, credit records and purchase details are kept for the period required by the Accounting Act; they contain only the random account ID. You may lodge a complaint with the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>`
     },
     sv: {
       otsikko: 'Dataskyddsbeskrivning – AKVERI', kuvaus: 'Dataskyddsbeskrivning för appen AKVERI och tjänsten akveri.fi.', h1: 'Dataskyddsbeskrivning',
@@ -294,20 +304,22 @@ const TEKSTIT = {
 <li><b>Tekniska loggar:</b> IP-adresser behandlas tillfälligt för att förhindra missbruk (begränsning av förfrågningar).</li>
 </ul>
 <h2>Ändamål och rättslig grund</h2>
-<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta) och för att svara på kontakter (berättigat intresse).</p>
+<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta) för att svara på kontakter (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke).</p>
 <h2>Lagringstid</h2>
 <p>En registrerad rapport sparas så att den kan kontrolleras även senare när bilen säljs, dock högst tio år. Bokföringen av krediter sparas den tid som bokföringslagen kräver. Kontakter raderas när ärendet har behandlats, senast efter två år.</p>
 <h2>Problemrapporter</h2>
 <p>Om du skickar en problemrapport från appen sparas din beskrivning, appversionen samt bilens märke och modell. E-postadressen sparas endast om du anger den, och den används bara för att svara på rapporten. Mätfilen bifogas endast om du väljer det. Den innehåller bilens chassinummer och mätuppgifterna. Rapporter och bilagor raderas efter 12 månader, och du kan begära att de raderas tidigare.</p>
 <h2>Anonyma mätdata</h2>
-<p>För varje registrerat test sparas separat en anonym statistikrad för utveckling av programvaran: bilens märke, modell och årsmodell, batterityp, testtyp, testmånad, mätarställning avrundad till närmaste tusen kilometer och testresultaten. Raden innehåller ingen rapportkod, inget konto-id, inget chassinummer, ingen registreringsskylt, inte namnet på den som utfört testet och ingen exakt tidpunkt, och den kan inte kopplas till en rapport, en bil eller en person. Den är därför inte personuppgifter och raderas inte när uppgifter raderas.</p>
-<p>Dessutom sparas anonymt för varje mätning, även avbrutna, vilka uppgifter bilen svarade på och vilka inte, samt den adapter som användes. Av chassinumret sparas endast de 8 första tecknen, som anger tillverkare och modell. Uppgifterna används för att förbättra kompatibiliteten med olika bilmodeller.</p>
+<p>För varje registrerat test sparas separat anonyma uppgifter för utveckling av programvaran: bilens märke, modell och årsmodell, batterityp, testtyp, testmånad, mätarställning avrundad till närmaste tusen kilometer, testresultaten och testets tidsserie (tid från testets början, batteriets spänning, ström, laddningsnivå och temperaturer, cellgruppernas spänningar och testets faser). Uppgifterna innehåller ingen rapportkod, inget konto-id, inget chassinummer, ingen registreringsskylt, inte namnet på den som utfört testet och inget klockslag, och de sparas i slumpmässig ordning skilt från rapporterna. De kan inte kopplas till en rapport, en bil eller en person och är därför inte personuppgifter och raderas inte när uppgifter raderas.</p>
+<p>Dessutom sparas anonymt för varje mätning, även avbrutna, vilka uppgifter bilen svarade på och vilka inte, den adapter som användes och hur många meddelanden som avvisades som felaktiga. Av chassinumret sparas endast de 8 första tecknen, som anger tillverkare och modell. Uppgifterna används för att förbättra kompatibiliteten med olika bilmodeller.</p>
+<h2 id="kehitys">Mätfiler för utveckling (samtycke)</h2>
+<p>Om du ger ditt samtycke i appen skickas dessutom mätfilen från dina registrerade test för utveckling av programvaran. Filen innehåller alla mätuppgifter, även de råa meddelandena från bilens batterihanteringssystem, men chassinummer, mätarställning (avrundas till tusentals kilometer), styrenheternas och batteriets serienummer, namn, registreringsskylt, rapport och klockslag tas bort. Eftersom det inte för alla bilmodeller kan uteslutas att rådata innehåller någon annan identifierare behandlas filerna som personuppgifter. Den rättsliga grunden är ditt samtycke. Samtycket är frivilligt och påverkar inte användningen av appen, och du kan när som helst återkalla det i appens inställningar. Återkallelse raderar redan skickade filer. Filerna raderas också när du raderar rapportens uppgifter eller ditt konto, och senast efter 12 månader. Filerna används endast för utveckling av programvaran och lämnas inte ut till någon.</p>
 <h2>Utlämnande och överföringar</h2>
 <p>Uppgifterna säljs inte och lämnas inte ut för marknadsföring. Vid kontrollen av köp kommunicerar tjänsten med Googles gränssnitt. Servern finns inom EU.</p>
 <h2>Kakor och spårning</h2>
 <p>Webbplatsen använder inte spårnings- eller reklamkakor och inga utomstående analystjänster. Endast en nödvändig kaka används när administratören loggar in.</p>
 <h2 id="poisto">Dina rättigheter och radering av uppgifter</h2>
-<p>Du har rätt att få tillgång till dina uppgifter, få dem rättade, begära att de raderas eller att behandlingen begränsas samt att invända mot behandlingen. I appens vy Krediter kan du själv ladda ner kontots uppgifter, ta bort en rapport från kontrolltjänsten och radera ditt konto. Du kan också skicka en begäran via kontaktformuläret eller per e-post. Ange appens konto-id (på sidan Krediter i appen) eller rapportens kod. När ett konto har raderats sparas bokföringen av krediter och köpuppgifterna den tid som bokföringslagen kräver; de innehåller endast det slumpmässiga konto-id:t. Du kan lämna in ett klagomål till dataombudsmannen (tietosuoja.fi).</p>`
+<p>Du har rätt att få tillgång till dina uppgifter, få dem rättade, begära att de raderas eller att behandlingen begränsas samt att invända mot behandlingen. I appens vy Krediter kan du själv ladda ner kontots uppgifter, ta bort en rapport från kontrolltjänsten och radera ditt konto. Samtycket till att skicka mätfiler kan du återkalla i appens inställningar. Du kan också skicka en begäran via kontaktformuläret eller per e-post. Ange appens konto-id (på sidan Krediter i appen) eller rapportens kod. När ett konto har raderats sparas bokföringen av krediter och köpuppgifterna den tid som bokföringslagen kräver; de innehåller endast det slumpmässiga konto-id:t. Du kan lämna in ett klagomål till dataombudsmannen (tietosuoja.fi).</p>`
     }
   }
 };
@@ -331,7 +343,7 @@ function sivu(nimi, kieli) {
     sisalto = `<section class="leveys"><article class="proosa"${kieli === 'fi' ? ` data-asiakirja="${nimi}"` : ''}>
 <h1>${e(t.h1)}</h1><p class="paivays" id="asiakirja-versio">${t.huomio ? e(t.huomio) : ''}</p>
 <div class="asiakirja-teksti">
-${t.teksti}
+${t.teksti.replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])}
 </div></article></section>`;
   }
   return `<!doctype html>

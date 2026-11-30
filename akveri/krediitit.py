@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import ssl
+import re
 import threading
 import time
 import urllib.error
@@ -123,7 +124,74 @@ def anonyymi_tiedot(r: dict) -> dict:
            "jannite_ero_mv": k.get("ero_mv"), "ero_bms_pct": pt.get("ero_bms_pct"),
            "epavarmuus_kwh": y.get("epavarmuus_kwh"), "lampo_min_c": lt.get("min"), "lampo_max_c": lt.get("max"),
            "suojavara_kwh": kk.get("puskuri_kwh")}
+    # Kehitystä varten: lepo ja tasaantuminen, mittausikkuna, ajotestin laatu, akun resistanssi ja akunhallinnan kunto
+    m = (r.get("meta") or {}).get("merkinnat") or {}
+    pu, kap = r.get("purku") or {}, r.get("kapasiteetti") or {}
+    ikkuna = pu if pu.get("soc_alku") is not None else kap
+    for nimi, avain in (("ennen", "ajo_alku"), ("jalkeen", "ajo_loppu")):
+        ta = (m.get(avain) or {}).get("tasaantuminen") or {}
+        out[f"lepo_{nimi}_s"] = ta.get("lepo_s")
+        out[f"tasaantuminen_{nimi}"] = ta.get("syy") or None
+    out.update(soc_alku_pct=ikkuna.get("soc_alku"), soc_loppu_pct=ikkuna.get("soc_loppu"), kesto_h=ikkuna.get("kesto_h"),
+               purku_laatu=pu.get("laatu_luokka"), r_akku_mohm=(r.get("kuorma") or {}).get("r_akku_mohm"),
+               kunto_bms_pct=(r.get("bms") or {}).get("soh_pct"), kennot_ei_arvioitu=r.get("kennot_ei_arvioitu"))
     return {k_: v for k_, v in out.items() if v not in (None, "")}
+
+
+KAYRA_PISTEET = 400
+KAYRA_KENTAT = ("v", "i", "soc_avg", "soc_ui", "t_min", "t_max", "c_min", "c_max")
+
+
+def anonyymi_kayra(storage, tid: int) -> dict | None:
+    """Mittauksen aikasarja kehitystä varten ilman tunnisteita: aika mittauksen alusta (s), jännite, virta, varaus,
+    lämpötilat ja kennoryhmien pienin ja suurin jännite sekä vaiheiden vaihtumishetket. Enintään 400 pistettä."""
+    try:
+        naytteet = storage.samples(tid)
+    except Exception:  # noqa: BLE001
+        return None
+    if len(naytteet) < 2:
+        return None
+    t0 = naytteet[0]["t"]
+    askel = max(1, -(-len(naytteet) // KAYRA_PISTEET))
+    valitut = naytteet[::askel]
+    if valitut[-1] is not naytteet[-1]:
+        valitut.append(naytteet[-1])
+    vaiheet, edel = [], None
+    for n in naytteet:
+        if n.get("vaihe") != edel:
+            edel = n.get("vaihe")
+            vaiheet.append([round(n["t"] - t0), str(edel or "")[:30]])
+
+    def luku(x, des):
+        return None if x is None else round(float(x), des)
+    pisteet = [[round(n["t"] - t0)] + [luku(n.get(k), 4 if k.startswith("c_") else 2) for k in KAYRA_KENTAT]
+               for n in valitut]
+    out = {"vaiheet": vaiheet[:50], "pisteet": pisteet[:KAYRA_PISTEET + 1]}
+    # Kennoryhmien jännitteet mittauksen vaiheissa (alku, ennen ajoa, ajon jälkeen, levon jälkeen...)
+    try:
+        kennot = []
+        for sn in storage.snapshots(tid)[:12]:
+            d = sn.get("data") or {}
+            k = d.get("kennot")
+            if isinstance(k, list) and k and len(k) <= 1000:
+                kennot.append({"nimi": str(sn.get("nimi") or "")[:30], "s": max(0, round(sn["t"] - t0)),
+                               "soc": luku(d.get("soc_avg"), 2), "a": luku(d.get("pack_i"), 2),
+                               "v": [luku(x, 4) for x in k]})
+        out["kennot"] = kennot
+    except Exception:  # noqa: BLE001
+        pass
+    # Tapahtumat ilman tunnisteita: vain tekstit, joissa ei ole tunnuksia, nimiä, numeroita tai tiedostopolkuja
+    try:
+        tap = []
+        for ev in storage.events(tid):
+            txt = str(ev.get("teksti") or "")
+            if re.search(r"\d|AK-|Testilupa|@|/|\\|tallennettu|rekisteröity", txt):
+                continue
+            tap.append([max(0, round(ev["t"] - t0)), txt[:120]])
+        out["tapahtumat"] = tap[:100]
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 class Krediitit:
@@ -294,6 +362,7 @@ class Krediitit:
             "mittaustyyppi": t.get("tyyppi") or "",
             "suorittaja": (t.get("mittaaja") or "").strip()[:80],
             "anonyymi": anonyymi_tiedot(r),
+            "anonyymi_kayra": anonyymi_kayra(self.storage, t["id"]),
             "riippumaton": None if t.get("riippumaton") is None else bool(t["riippumaton"]),
         }
 
@@ -331,6 +400,8 @@ class Krediitit:
             self._kutsu("POST", "/api/v1/testi/raportti", {"tunnus": t["lupa"], "tarkiste": t["tarkiste"],
                                                             "yhteenveto": self.yhteenveto(t), "versio": versio})
             self.storage.update_test(tid, lupa_tila="rekisteroity")
+            from . import kehitysdata  # noqa: PLC0415
+            kehitysdata.jonoon(self.storage, tid)
             return True
         finally:
             with self.lock:

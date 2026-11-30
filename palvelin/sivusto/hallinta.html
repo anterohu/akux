@@ -199,6 +199,14 @@
       <p class="paivays">Jokaisesta rekisteröidystä mittauksesta tallennetaan rivi ohjelmiston kehittämistä varten: merkki, malli, vuosimalli, akkutyyppi, mittaustyyppi, kuukausi, mittarilukema tuhansina kilometreinä ja tulokset. Rivillä ei ole raportin tunnusta, tiliä, valmistenumeroa, rekisterinumeroa, suorittajaa eikä tarkkaa aikaa, ja rivit ovat satunnaisessa järjestyksessä. Siksi aineisto ei poistu tietojen poiston yhteydessä. Testitilien mittaukset on merkitty.</p>
       <p class="paivays" id="tilasto-maara"></p>
       <p><button class="nappi pieni" type="button" id="tilasto-lataa">Lataa CSV-tiedostona</button></p>
+      <p class="paivays">Mittauskäyrät: rekisteröityjen mittausten aikasarjat (aika mittauksen alusta, jännite, virta, varaus, lämpötilat ja kennoryhmien ääriarvot) ilman tunnisteita ja kellonaikaa.</p>
+      <p class="paivays" id="kayra-maara"></p>
+      <p><button class="nappi pieni" type="button" id="kayra-lataa">Lataa mittauskäyrät JSON-tiedostona</button></p>
+    </div>
+    <div class="kortti">
+      <h2>Mittaustiedostot kehitykseen</h2>
+      <p class="paivays">Käyttäjien suostumuksella lähettämät mittaustiedostot ilman tunnisteita (ei valmistenumeroa, mittarilukemaa, nimiä eikä kellonaikoja). Tiedostot poistuvat 12 kuukauden kuluttua sekä silloin, kun käyttäjä peruu suostumuksen tai poistaa tilinsä tai raportin tiedot.</p>
+      <div class="taulukko"><table id="kehitystaulu"></table></div>
     </div>
     <div class="kortti">
       <h2>Ongelmailmoitukset</h2>

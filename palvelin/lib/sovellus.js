@@ -197,10 +197,12 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // Rivillä ei ole tunnisteita (raportin tunnus, tili, valmistenumero, rekisterinumero, suorittaja, tarkka aika).
   // Mittarilukema pyöristetään tuhanteen kilometriin ja aika kuukauteen, ja rivi lisätään satunnaiseen kohtaan, jotta
   // sitä ei voi yhdistää raporttiin rekisteröintijärjestyksen perusteella. Siksi rivi ei poistu tietojen poiston mukana.
-  const ANON_TEKSTIT = { alusta: 30, kemia: 40, kennotyyppi: 60 };
+  const ANON_TEKSTIT = { alusta: 30, kemia: 40, kennotyyppi: 60, tasaantuminen_ennen: 20, tasaantuminen_jalkeen: 20,
+    purku_laatu: 20, kennot_ei_arvioitu: 20 };
   const ANON_LUVUT = { vuosimalli: [1990, 2100], kennoryhmat: [1, 1000], uutena_kwh: [0, 400], jannite_ero_mv: [0, 5000],
     ero_bms_pct: [-100, 100], epavarmuus_kwh: [0, 100], lampo_min_c: [-60, 100], lampo_max_c: [-60, 100],
-    soc_alku_pct: [0, 100], soc_loppu_pct: [0, 100], kesto_h: [0, 1000], suojavara_kwh: [0, 50] };
+    soc_alku_pct: [0, 100], soc_loppu_pct: [0, 100], kesto_h: [0, 1000], suojavara_kwh: [0, 50],
+    lepo_ennen_s: [0, 86400], lepo_jalkeen_s: [0, 86400], r_akku_mohm: [0, 5000], kunto_bms_pct: [0, 150] };
   function lisaaTilastoon(t, r, y, versio) {
     const a = y.anonyymi && typeof y.anonyymi === 'object' ? y.anonyymi : {};
     const rivi = {
@@ -218,8 +220,61 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!Array.isArray(tl.rivit)) tl.rivit = [];
     tl.rivit.splice(crypto.randomInt(tl.rivit.length + 1), 0, rivi);
     varasto.tallenna('tilasto');
+    lisaaKayra(t, r, y, a, rivi);
   }
   function tilasto() { const tl = varasto.get('tilasto'); return Array.isArray(tl.rivit) ? tl.rivit : []; }
+
+  // ---- Anonyymit mittauskäyrät kehitystä varten: aika mittauksen alusta, jännite, virta, varaus, lämpötilat ja
+  // kennoryhmien ääriarvot sekä vaiheiden vaihtumishetket. Ei tunnisteita eikä kellonaikaa; rivit satunnaisessa
+  // järjestyksessä erillään tilastoriveistä. Enintään 3 000 käyrää (vanhimmat poistuvat).
+  const KAYRA_ALUEET = [[0, 4e6], [0, 1500], [-3000, 3000], [0, 100], [0, 100], [-60, 100], [-60, 100], [0, 6], [0, 6]];
+  function lisaaKayra(t, r, y, a, tilastorivi) {
+    const k = y.anonyymi_kayra;
+    if (!k || typeof k !== 'object' || !Array.isArray(k.pisteet) || k.pisteet.length < 2) return;
+    const pisteet = [];
+    for (const p of k.pisteet.slice(0, 401)) {
+      if (!Array.isArray(p) || p.length !== KAYRA_ALUEET.length) return;
+      const rivi = p.map((x, i) => {
+        if (x === null) return i === 0 ? NaN : null;
+        const n = Number(x);
+        return Number.isFinite(n) && n >= KAYRA_ALUEET[i][0] && n <= KAYRA_ALUEET[i][1] ? Math.round(n * 10000) / 10000 : NaN;
+      });
+      if (rivi.some(n => Number.isNaN(n))) return;
+      pisteet.push(rivi);
+    }
+    const vaiheet = [];
+    for (const v of (Array.isArray(k.vaiheet) ? k.vaiheet : []).slice(0, 50)) {
+      if (!Array.isArray(v) || v.length !== 2 || typeof v[1] !== 'string' || !/^[a-z0-9_]{0,30}$/.test(v[1])) return;
+      const s = Number(v[0]); if (!Number.isFinite(s) || s < 0 || s > 4e6) return;
+      vaiheet.push([Math.round(s), v[1]]);
+    }
+    const luku = (x, min, max) => { if (x === null || x === undefined) return null; const n = Number(x); return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 10000) / 10000 : undefined; };
+    const kennot = [];
+    for (const kn of (Array.isArray(k.kennot) ? k.kennot : []).slice(0, 12)) {
+      if (!kn || typeof kn !== 'object' || !/^[a-z0-9_]{0,30}$/.test(String(kn.nimi || '')) || !Array.isArray(kn.v) || kn.v.length > 1000) continue;
+      const v = kn.v.map(x => luku(x, 0, 6));
+      const sek = luku(kn.s, 0, 4e6), soc = luku(kn.soc, 0, 100), a = luku(kn.a, -3000, 3000);
+      if (v.some(x => x === undefined) || [sek, soc, a].some(x => x === undefined)) continue;
+      kennot.push({ nimi: String(kn.nimi || ''), s: sek, soc, a, v });
+    }
+    // Tapahtumat: vain ohjelman omat vaihetekstit (ei numeroita, tunnuksia, osoitteita eikä polkuja)
+    const tapahtumat = [];
+    for (const tp of (Array.isArray(k.tapahtumat) ? k.tapahtumat : []).slice(0, 100)) {
+      if (!Array.isArray(tp) || tp.length !== 2 || typeof tp[1] !== 'string') continue;
+      const sek = luku(tp[0], 0, 4e6), txt = yksiRivi(puhdista(tp[1], 120));
+      if (sek === undefined || sek === null || /\d|@|\/|\\|AK-/.test(txt)) continue;
+      tapahtumat.push([Math.round(sek), txt]);
+    }
+    const kayra = { kuukausi: tilastorivi.kuukausi, mittaustyyppi: tilastorivi.mittaustyyppi, merkki: r.merkki, malli: r.malli,
+      alusta: tilastorivi.alusta || '', kemia: tilastorivi.kemia || '', versio: tilastorivi.versio, testi: tilastorivi.testi,
+      sarakkeet: ['s', 'v', 'a', 'soc', 'soc_naytto', 't_min', 't_max', 'kenno_min', 'kenno_max'], vaiheet, pisteet, kennot, tapahtumat };
+    const ka = varasto.get('kayrat');
+    if (!Array.isArray(ka.rivit)) ka.rivit = [];
+    ka.rivit.splice(crypto.randomInt(ka.rivit.length + 1), 0, kayra);
+    if (ka.rivit.length > 3000) ka.rivit.splice(0, ka.rivit.length - 3000);
+    varasto.tallenna('kayrat');
+  }
+  function kayrat() { const ka = varasto.get('kayrat'); return Array.isArray(ka.rivit) ? ka.rivit : []; }
 
   // ---- Autokohtaiset kokemukset: mihin auto vastasi ja mihin ei, jokaisesta mittauksesta lopputuloksesta riippumatta
   // (valmis, hylätty, keskeytetty, estetty). Ei tunnisteita: valmistenumerosta vain 8 ensimmäistä merkkiä
@@ -245,6 +300,12 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       }
     }
     rivi.kyselyt = kys;
+    const vn = Number(b.viesteja); if (Number.isInteger(vn) && vn >= 0 && vn <= 1e9) rivi.viesteja = vn;
+    if (b.hylatyt_viestit && typeof b.hylatyt_viestit === 'object') {
+      const h = {};
+      for (const k of ['pituus', 'hyppy', 'katkennut']) { const n = Number(b.hylatyt_viestit[k]); if (Number.isInteger(n) && n >= 0 && n <= 1e9) h[k] = n; }
+      rivi.hylatyt_viestit = h;
+    }
     const ko = varasto.get('kokemukset');
     if (!Array.isArray(ko.rivit)) ko.rivit = [];
     ko.rivit.splice(crypto.randomInt(ko.rivit.length + 1), 0, rivi);
@@ -378,11 +439,69 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   function julkinenOsoite() { return String(env.JULKINEN_OSOITE || 'https://akveri.fi').replace(/\/+$/, ''); }
 
+  // ---- Kehitystiedostot (tietosuojaseloste: "Mittaustiedostot kehitykseen"): mittaustiedosto ilman tunnisteita,
+  // vain käyttäjän suostumuksella. Säilytys 12 kuukautta. Poistetaan, kun suostumus perutaan, raportin tiedot
+  // poistetaan tai tili poistetaan. Yhteensä enintään 5 Gt; vanhimmat poistuvat ensin.
+  const KEHITYS_KANSIO = path.join(varasto.kansio, 'kehitysdata');
+  const KEHITYS_SAILYTYS = 365 * 86400e3;
+  const KEHITYS_ENINTAAN = 5 * 1024 * 1024 * 1024;
+  function kehitysRivit() { const k = varasto.get('kehitystiedostot'); if (!Array.isArray(k.rivit)) k.rivit = []; return k; }
+  function poistaKehitys(ehto) {
+    const k = kehitysRivit();
+    const pois = k.rivit.filter(ehto);
+    if (!pois.length) return 0;
+    for (const r of pois) fs.rmSync(path.join(KEHITYS_KANSIO, r.id + '.akveri'), { force: true });
+    k.rivit = k.rivit.filter(r => !pois.includes(r));
+    varasto.tallenna('kehitystiedostot');
+    return pois.length;
+  }
+  function siivoaKehitys() {
+    poistaKehitys(r => r.aika < nyt() - KEHITYS_SAILYTYS);
+    const k = kehitysRivit();
+    let yht = k.rivit.reduce((a, r) => a + (r.koko || 0), 0);
+    const vanhin = k.rivit.slice().sort((a, b) => a.aika - b.aika);
+    const pois = [];
+    while (yht > KEHITYS_ENINTAAN && vanhin.length) { const r = vanhin.shift(); pois.push(r); yht -= r.koko || 0; }
+    if (pois.length) poistaKehitys(r => pois.includes(r));
+  }
+  function lahetaKehitystiedosto(tili, body) {
+    const b = body && typeof body === 'object' ? body : {};
+    const x = testit()[normalisoiTunnus(String(b.tunnus || ''))];
+    if (!x || x.tili !== tili.id) throw new Virhe('Mittausta ei löydy tältä tililtä.', 404);
+    if (x.tila !== 'valmis' || !x.raportti) throw new Virhe('Kehitystiedoston voi lähettää vain rekisteröidystä mittauksesta.', 409);
+    const data = Buffer.from(String(b.sisalto || ''), 'base64');
+    if (data.length > 7 * 1024 * 1024) throw new Virhe('Mittaustiedosto on liian suuri.', 413);
+    if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50) throw new Virhe('Tiedosto ei ole AKVERIn mittaustiedosto.');
+    poistaKehitys(r => r.tunnus === x.tunnus);         // sama mittaus uudelleen: uusin korvaa vanhan
+    const rivi = { id: satunnaisTunnus(16), aika: nyt(), tili: tili.id, tunnus: x.tunnus, koko: data.length, testi: !!x.testi };
+    for (const [k, n] of [['versio', 20], ['mittaustyyppi', 20], ['merkki', 40], ['malli', 80]]) if (typeof b[k] === 'string') rivi[k] = yksiRivi(puhdista(b[k], n));
+    fs.mkdirSync(KEHITYS_KANSIO, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(KEHITYS_KANSIO, rivi.id + '.akveri'), data, { mode: 0o600 });
+    kehitysRivit().rivit.push(rivi);
+    varasto.tallenna('kehitystiedostot');
+    siivoaKehitys();
+    return { ok: true };
+  }
+  function kehitystiedostot() {
+    siivoaKehitys();
+    return kehitysRivit().rivit.slice().sort((a, b) => b.aika - a.aika)
+      .map(({ tili, tunnus, ...r }) => ({ ...r, aika: new Date(r.aika).toISOString() }));
+  }
+  function kehitystiedostonPolku(id) {
+    const r = kehitysRivit().rivit.find(x => x.id === id);
+    return r ? path.join(KEHITYS_KANSIO, r.id + '.akveri') : null;
+  }
+  function poistaKehitystiedosto(id) {
+    if (!poistaKehitys(r => r.id === id)) throw new Virhe('Tiedostoa ei löytynyt.', 404);
+    return { ok: true };
+  }
+
   // ------------------------------------------------------------ reititys
   // ---- Tietosuoja (tietosuojaseloste: oikeus saada pääsy tietoihin ja oikeus tietojen poistoon).
   // Samat toiminnot ovat sovelluksessa (asiakas itse) ja akveri.fi-hallinnassa (pyynnöstä).
   // Raportin tiedot: tarkistussivu näyttää sen jälkeen vain "tiedot on poistettu".
   function tyhjennaRaportti(x, syy) {
+    poistaKehitys(r => r.tunnus === x.tunnus);
     x.raportti = null; x.tila = 'poistettu'; x.poistettu = new Date(nyt()).toISOString(); x.poistonSyy = syy;
     if (x.hyvityspyynto) { x.hyvityspyynto.syy = ''; x.hyvityspyynto.tiedot = ''; }
   }
@@ -398,6 +517,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (raportit && x.raportti) { tyhjennaRaportti(x, syy); raportteja++; }
     }
     varasto.tallenna('testit');
+    poistaKehitys(r => r.tili === tiliId);
     delete tilit()[tiliId];
     varasto.tallenna('tilit');
     return { ok: true, poistettu: tiliId, raportteja };
@@ -419,7 +539,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
           kuntoPct: x.raportti.kuntoPct, kapasiteettiKwh: x.raportti.kapasiteettiKwh, suorittaja: x.raportti.suorittaja || '',
           raporttinumero: x.raportti.raporttinumero } : null,
         hyvityspyynto: x.hyvityspyynto ? { aika: x.hyvityspyynto.aika, tila: x.hyvityspyynto.tila, syy: x.hyvityspyynto.syy || '' } : null
-      }))
+      })),
+      kehitystiedostot: kehitysRivit().rivit.filter(r => r.tili === t.id).map(r => ({ aika: new Date(r.aika).toISOString(),
+        mittaus: muotoileTunnus(r.tunnus), mittaustyyppi: r.mittaustyyppi || '', koko: r.koko }))
     };
   }
   // Asiakkaan oma raportti pois tarkistuspalvelusta (vain oman tilin raportti)
@@ -446,6 +568,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       const tili = tunnista(req);
       if (polku === '/api/v1/saldo' && req.method === 'GET') return json(res, 200, saldo(tili));
       if (polku === '/api/v1/palaute') return json(res, 200, lahetaPalaute(tili, await lueJson(req, 8 * 1024 * 1024)));
+      if (polku === '/api/v1/kehitystiedosto') return json(res, 200, lahetaKehitystiedosto(tili, await lueJson(req, 10 * 1024 * 1024)));
       const body = await lueJson(req);
       if (polku === '/api/v1/osto') return json(res, 200, await osto(tili, body));
       if (polku === '/api/v1/testi/varaa') return json(res, 200, varaa(tili, body));
@@ -455,6 +578,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (polku === '/api/v1/testi/poista-tiedot') return json(res, 200, poistaOmaRaportti(tili, body));
       if (polku === '/api/v1/tili/tiedot') return json(res, 200, tilinTiedot(tili.id));
       if (polku === '/api/v1/kokemus') return json(res, 200, lisaaKokemus(tili, body));
+      if (polku === '/api/v1/kehitystiedosto/poista') return json(res, 200, { ok: true, poistettu: poistaKehitys(r => r.tili === tili.id) });
       if (polku === '/api/v1/tili/poista') {
         if (body.vahvista !== true) throw new Virhe('Vahvista tilin poisto.');
         return json(res, 200, poistaTiliTiedot(tili.id, { raportit: body.raportit === true, syy: 'Tilin omistajan pyyntö' }));
@@ -487,7 +611,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     return maara;
   }
 
-  return { kasittele, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kokemukset, palautteet, palautteenLiite, muokkaaPalautetta };
+  return { kasittele, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, muokkaaPalautetta };
 }
 
 module.exports = { luoSovellusRajapinta, MITTAUSTYYPIT, OLETUSHINTA, OLETUSHINNAT, muotoileTunnus, normalisoiTunnus, TUNNUS_RE, TILI_RE, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, vertaaVersioita, VERSIO_RE };

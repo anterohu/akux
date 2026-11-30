@@ -1234,7 +1234,7 @@ window.akveriOstoVirhe = function (viesti) { if (viesti) toast(viesti, true); };
 // =====================================================================
 views.asetukset = {
   async render() {
-    const [s, E, info] = await Promise.all([api("/api/asetukset"), esittelySallittu(), api("/api/tietoja")]);
+    const [s, E, info, su] = await Promise.all([api("/api/asetukset"), esittelySallittu(), api("/api/tietoja"), api("/api/suostumus")]);
     // Käyttötapa: aiemmissa asennuksissa valintaa ei ole, jolloin yritys, jos yrityksen nimi on täytetty
     const kaytto = s.kaytto || (s.yritys_nimi ? "yritys" : "henkilo");
     const valinta = (name, arvo, opts) => `<select name="${name}">${opts.map(([k, t]) => `<option value="${k}" ${arvo === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
@@ -1265,6 +1265,9 @@ views.asetukset = {
           ${s.logo ? `<button class="btn sm" id="sLogoDel" type="button">Poista logo</button>` : ""}</div>
       </div>
     </div>
+    <div class="card"><h2>Tietosuoja</h2>
+      <div class="valinta"><label class="check"><input type="checkbox" id="sKehitys" ${su.kehitysdata ? "checked" : ""}><span><b>Lähetä mittaustiedostot kehitykseen</b><span class="small muted">${KEHITYSDATA_SELITE}</span></span></label></div>
+      <p class="small muted" style="margin-top:10px">${ehtolinkki("ehdot", "Käyttöehdot")} · ${ehtolinkki("tietosuoja", "Tietosuojaseloste")}</p></div>
     <div class="card"><h2>Varmuuskopio</h2>
       <p class="small muted">Ohjelma tekee varmuuskopion automaattisesti kerran viikossa. Tallenna kopio välillä myös muualle.</p>
       <div class="row"><a class="btn" href="/api/yllapito/varmuuskopio" id="bNow">Tee varmuuskopio nyt</a>
@@ -1291,6 +1294,11 @@ views.asetukset = {
       $("#sNimiOtsikko").textContent = yritys ? "Mittauksen suorittaja" : "Nimesi";
     };
     $$('input[name="kaytto"]').forEach(r => (r.onchange = paivitaKaytto));
+    $("#sKehitys").onchange = async e => {
+      const paalle = e.target.checked;
+      if (!paalle && !(await kysy("Perutaanko suostumus? Jo lähetetyt mittaustiedostot poistetaan palvelusta.", { ok: "Peru suostumus" }))) { e.target.checked = true; return; }
+      act(() => api("/api/suostumus", { method: "POST", body: { kehitysdata: paalle } }), paalle ? "Mittaustiedostot lähetetään kehitykseen" : "Suostumus peruttu");
+    };
     $("#sSave").onclick = () => act(() => api("/api/asetukset", { method: "POST", body: form($("#sForm")) }), "Asetukset tallennettu").then(() => this.render());
     $("#sKieli").onchange = async e => {
       try { await api("/api/kieli", { method: "POST", body: { kieli: e.target.value } }); } catch (x) { toast(x.message, true); return; }
@@ -1433,9 +1441,34 @@ async function kaynnista() {
   if (!k) { naytaKielivalinta(); return; }
   await alustaKieli();
   if (ANDROID && window.AkveriAndroid.asetaKieli) { try { window.AkveriAndroid.asetaKieli(KIELI); } catch (e) { /* vanha sovellus */ } }
+  let su = null;
+  try { su = await api("/api/suostumus"); } catch (e) { /* ohjelma vastaa pian */ }
+  if (su && !su.ehdot_hyvaksytty) { naytaEhdot(); return; }
   route();
   poll();
   pollTimer = setInterval(poll, 1000);
+}
+// Käyttöehdot ja tietosuojaseloste hyväksytään ennen käyttöä (myös, kun ne päivittyvät). Kehitystiedostojen
+// lähettäminen on erillinen vapaaehtoinen valinta, joka ei ole käytön ehto.
+const SIVUPOLKU = { ehdot: { fi: "/ehdot", en: "/en/terms", sv: "/sv/villkor" }, tietosuoja: { fi: "/tietosuoja", en: "/en/privacy", sv: "/sv/dataskydd" } };
+const ehtolinkki = (sivu, teksti) => `<a href="https://akveri.fi${SIVUPOLKU[sivu][KIELI] || SIVUPOLKU[sivu].fi}" target="_blank" rel="noopener">${teksti}</a>`;
+const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen. Tiedostosta poistetaan valmistenumero, mittarilukema, sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Valinta on vapaaehtoinen, ja sen voi perua asetuksista. Peruminen poistaa jo lähetetyt tiedostot.";
+function naytaEhdot() {
+  view.innerHTML = `<div class="card" style="max-width:560px;margin:32px auto">
+    <h1>Käyttöehdot ja tietosuoja</h1>
+    <p>Hyväksy ${ehtolinkki("ehdot", "käyttöehdot")} ennen kuin käytät AKVERIa. ${ehtolinkki("tietosuoja", "Tietosuojaselosteessa")} kerrotaan, mitä tietoja käsitellään.</p>
+    <ul class="small">
+      <li>Rekisteröidyn raportin tiedot tallennetaan akveri.fi-palveluun, jotta raportin aitouden voi tarkistaa.</li>
+      <li>Mittauksista tallennetaan anonyymia aineistoa ohjelmiston kehittämiseen: mittaustulokset, mittauskäyrät, kennoryhmien jännitteet ja tiedot siitä, mihin auto vastasi. Aineistossa ei ole valmistenumeroa, rekisterinumeroa, nimiä eikä tarkkaa aikaa.</li>
+      <li>Jos mittaat muun kuin oman autosi, varmista, että sinulla on omistajan lupa.</li>
+    </ul>
+    <div class="valinta" style="margin:14px 0"><label class="check"><input type="checkbox" id="eKehitys"><span><b>Lähetä mittaustiedostot kehitykseen (vapaaehtoinen)</b><span class="small muted">${KEHITYSDATA_SELITE}</span></span></label></div>
+    <div class="row"><span class="spacer"></span><button class="btn primary" id="eHyvaksy">Hyväksyn käyttöehdot</button></div></div>`;
+  $("#eHyvaksy").onclick = async () => {
+    try { await api("/api/suostumus", { method: "POST", body: { ehdot: true, kehitysdata: $("#eKehitys").checked } }); }
+    catch (e) { toast(e.message, true); return; }
+    route(); poll(); pollTimer = setInterval(poll, 1000);
+  };
 }
 function naytaKielivalinta() {
   view.innerHTML = `<div class="card kielivalinta" style="max-width:460px;margin:40px auto;text-align:center">

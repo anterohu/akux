@@ -445,7 +445,9 @@ test('tietosuoja ja anonyymi aineisto: oma raportti ja tili pois, tiedot ladatta
     const l = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: V3, body: { versio: '2.0.3', tyyppi } })).d;
     const yv = { tyyppi: 'Testi', mittaustyyppi: raporttiTyyppi, merkki: 'Tesla', malli: 'Model 3', vin: VIN, mittarilukema: 61234, kunto_pct: 93.7,
       kapasiteetti_kwh: 72.6, mitattu: 1763020000, raporttinumero: '2026-00010', suorittaja,
-      anonyymi: { kemia: 'NCA', kennoryhmat: 96, vuosimalli: 2021, jannite_ero_mv: 12, lampo_min_c: 18, tunniste: 'EI SAA TALLENTUA', vin: VIN } };
+      anonyymi: { kemia: 'NCA', kennoryhmat: 96, vuosimalli: 2021, jannite_ero_mv: 12, lampo_min_c: 18, tunniste: 'EI SAA TALLENTUA', vin: VIN,
+        lepo_jalkeen_s: 95, tasaantuminen_jalkeen: 'tasaantunut', purku_laatu: 'Hyvä', r_akku_mohm: 62.5, kunto_bms_pct: 93.1 },
+      anonyymi_kayra: { vaiheet: [[0, 'lepo_ajo_alku'], [70, 'ajo']], pisteet: [[0, 395.1, 1.2, 90.1, 88.0, 21, 23, 4.101, 4.112, 99], [5, 380.2, 120.5, 90, 88, 21, 23, 3.9, 3.95]] } };
     const r = await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, otsakkeet: V3, body: { tunnus: l.tunnus, tarkiste: TARKISTE, yhteenveto: yv, versio: '2.0.3' } });
     return { l, r };
   };
@@ -464,9 +466,24 @@ test('tietosuoja ja anonyymi aineisto: oma raportti ja tili pois, tiedot ladatta
   const json = JSON.stringify(tl);
   for (const kielletty of [VIN, VIN.slice(-6), ok1.l.tunnus, a.tili, 'Matti Mittaaja', '2026-00010', 'EI SAA TALLENTUA', '61234', 'tunniste']) assert.ok(!json.includes(kielletty), kielletty);
   assert.equal(tl[0].mittarilukema_tkm, 61); assert.match(tl[0].kuukausi, /^\d{4}-\d{2}$/); assert.equal(tl[0].kemia, 'NCA');
+  assert.equal(tl[0].lepo_jalkeen_s, 95); assert.equal(tl[0].tasaantuminen_jalkeen, 'tasaantunut'); assert.equal(tl[0].r_akku_mohm, 62.5);
+  // Mittauskäyrä hylätään kokonaan, jos yksikin piste on virheellinen (tässä ylimääräinen sarake)
+  assert.equal((palvelin.varasto.get('kayrat').rivit || []).length, 0);
+  const ok3 = await (async () => {
+    const l = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: V3, body: { versio: '2.0.3', tyyppi: 'ajotesti' } })).d;
+    const yv = { tyyppi: 'Ajotesti', mittaustyyppi: 'ajotesti', merkki: 'Tesla', malli: 'Model 3', vin: VIN, mittarilukema: 61234, mitattu: 1763020000,
+      raporttinumero: '2026-00011', suorittaja: 'Matti Mittaaja', anonyymi: { kemia: 'NCA' },
+      anonyymi_kayra: { vaiheet: [[0, 'lepo_ajo_alku'], [70, 'ajo']], pisteet: [[0, 395.1, 1.2, 90.1, 88.0, 21, 23, 4.101, 4.112], [5, 380.2, 120.5, 90, 88, 21, 23, 3.9, 3.95]] } };
+    return pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, otsakkeet: V3, body: { tunnus: l.tunnus, tarkiste: TARKISTE, yhteenveto: yv, versio: '2.0.3' } });
+  })();
+  assert.equal(ok3.status, 200);
+  const kr = palvelin.varasto.get('kayrat').rivit;
+  assert.equal(kr.length, 1); assert.equal(kr[0].pisteet.length, 2); assert.deepEqual(kr[0].vaiheet[1], [70, 'ajo']);
+  const kjson = JSON.stringify(kr);
+  for (const kielletty of [VIN, 'Matti Mittaaja', '2026-00011', a.tili, '1763020000']) assert.ok(!kjson.includes(kielletty), kielletty);
   // Tilin tiedot (oikeus saada pääsy tietoihin)
   const tiedot = (await pyynto('/api/v1/tili/tiedot', { method: 'POST', auth: a, body: {} })).d;
-  assert.equal(tiedot.tili.tunnus, a.tili); assert.equal(tiedot.testit.length, 3); assert.ok(tiedot.kirjanpito.length >= 3);
+  assert.equal(tiedot.tili.tunnus, a.tili); assert.equal(tiedot.testit.length, 4); assert.ok(tiedot.kirjanpito.length >= 3);
   assert.ok(!JSON.stringify(tiedot).includes(VIN), 'koko valmistenumeroa ei anneta');
   // Oma raportti pois palvelusta; toisen tilin raporttia ei voi poistaa
   assert.equal((await pyynto('/api/v1/testi/poista-tiedot', { method: 'POST', auth: b, body: { tunnus: ok1.l.tunnus } })).status, 404);
@@ -484,16 +501,17 @@ test('tietosuoja ja anonyymi aineisto: oma raportti ja tili pois, tiedot ladatta
   assert.equal((await pyynto('/api/hallinta/tietosuoja/viestit?sahkoposti=anna@example.com', H)).d.viestit.length, 1);
   assert.equal((await pyynto('/api/hallinta/tietosuoja/viestit?sahkoposti=anna@example.com', { method: 'DELETE', ...H })).d.poistettu, 1);
   assert.equal(Object.keys(palvelin.varasto.get('viestit')).length, 1, 'muut viestit säilyvät');
-  assert.equal((await pyynto('/api/hallinta/tilasto', H)).d.rivit.length, 2);
-  assert.equal((await pyynto('/api/hallinta/yhteenveto', H)).d.tilastoRiveja, 2);
+  assert.equal((await pyynto('/api/hallinta/tilasto', H)).d.rivit.length, 3);
+  assert.equal((await pyynto('/api/hallinta/kayrat', H)).d.rivit.length, 1);
+  assert.equal((await pyynto('/api/hallinta/yhteenveto', H)).d.tilastoRiveja, 3);
   // Tilin poisto sovelluksesta raporttien kanssa: tili lakkaa toimimasta, kirjanpito ja anonyymi aineisto säilyvät
   assert.equal((await pyynto('/api/v1/tili/poista', { method: 'POST', auth: a, body: {} })).status, 400, 'vaatii vahvistuksen');
   const pois = (await pyynto('/api/v1/tili/poista', { method: 'POST', auth: a, body: { vahvista: true, raportit: true } })).d;
-  assert.equal(pois.raportteja, 1);
+  assert.equal(pois.raportteja, 2);
   assert.equal((await pyynto('/api/v1/saldo', { auth: a })).status, 401);
   assert.equal((await pyynto('/api/v1/vahvistus/' + ok2.l.tunnus)).d.tila, 'poistettu');
   assert.ok(palvelin.varasto.kirjanpito({ tili: a.tili }).length >= 3, 'kirjanpito säilyy');
-  assert.equal(palvelin.varasto.get('tilasto').rivit.length, 2, 'anonyymi aineisto säilyy');
+  assert.equal(palvelin.varasto.get('tilasto').rivit.length, 3, 'anonyymi aineisto säilyy');
 });
 
 test('alasivut kolmella kielellä: ajan tasalla, reitit, kielivalinta, ei suomea englannin- ja ruotsinkielisillä sivuilla', async (t) => {
@@ -754,7 +772,8 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
     tila: 'estetty', mittaustyyppi: 'pikatarkastus', alusta: 'meb', merkki: 'Volkswagen', malli: 'ID.4 77 kWh',
     vin_alku: 'WVGZZZE2', vin: 'WVGZZZE2ZMP032376', rekisteri: 'ABC-123', mittaaja: 'Antero', vuosimalli: 2021,
     kunto_saatu: false, mittarilukema_autosta: true, kennoryhmat_autosta: 96,
-    kyselyt: { 'BMS 2250CE': { vastauksia: 0, ei_vastausta: 3, kielto: 49, pituus: 0 }, '<script>': { vastauksia: 1 } }
+    kyselyt: { 'BMS 2250CE': { vastauksia: 0, ei_vastausta: 3, kielto: 49, pituus: 0 }, '<script>': { vastauksia: 1 } },
+    viesteja: 138211, hylatyt_viestit: { pituus: 1004, hyppy: 3, katkennut: 0, muu: 'x' }
   };
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: kokemus })).status, 200);
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'muu' } })).status, 400);
@@ -768,6 +787,7 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
   assert.deepEqual(Object.keys(k.kyselyt), ['BMS 2250CE']);
   assert.equal(k.kyselyt['BMS 2250CE'].kielto, 49);
   assert.equal(k.kunto_saatu, false);
+  assert.equal(k.viesteja, 138211); assert.deepEqual(k.hylatyt_viestit, { pituus: 1004, hyppy: 3, katkennut: 0 });
   assert.match(k.kuukausi, /^\d{4}-\d{2}$/);
 });
 
@@ -799,4 +819,63 @@ test('ongelmailmoitus: kuvaus, vapaaehtoinen sähköposti ja mittaustiedosto nä
   assert.equal((await pyynto('/api/hallinta/palautteet', h)).d.palautteet.find(x => x.id === p.id).kasitelty, true);
   assert.equal((await pyynto('/api/hallinta/palautteet/' + p.id, { method: 'DELETE', ...h })).status, 200);
   assert.equal((await pyynto('/api/hallinta/palautteet', h)).d.palautteet.length, 1);
+});
+
+test('kehitystiedostot: vain rekisteröidystä mittauksesta, hallinnassa ilman tilitunnusta, poisto suostumuksen perumisella, raportin ja tilin poistolla', async (t) => {
+  const { pyynto, g, palvelin, aika } = await kaynnista(t);
+  const V = { 'X-AKVERI-Versio': '2.0.25' };
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const b = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  osto(g, 'tok-k', 'akveri_testi_5', a.tili);
+  await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_5', ostotunnus: 'tok-k' } });
+  const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(200, 1)]).toString('base64');
+  const mittaus = async (rekisteroi = true) => {
+    const l = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: V, body: { versio: '2.0.25', tyyppi: 'ajotesti' } })).d;
+    if (rekisteroi) {
+      const yv = { tyyppi: 'Ajotesti', mittaustyyppi: 'ajotesti', merkki: 'Tesla', malli: 'Model 3', vin: VIN, mittarilukema: 61234, mitattu: 1763020000, raporttinumero: '2026-00020' };
+      assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l.tunnus, tarkiste: TARKISTE, yhteenveto: yv, versio: '2.0.25' } })).status, 200);
+    }
+    return l.tunnus;
+  };
+  const laheta = (tili, tunnus, sisalto = zip) => pyynto('/api/v1/kehitystiedosto', { method: 'POST', auth: tili, otsakkeet: V, body: { tunnus, versio: '2.0.25', mittaustyyppi: 'ajotesti', merkki: 'Tesla', malli: 'Model 3', sisalto } });
+  const kesken = await mittaus(false);
+  assert.equal((await laheta(a, kesken)).status, 409, 'rekisteröimätöntä ei hyväksytä');
+  const m1 = await mittaus(), m2 = await mittaus(), m3 = await mittaus();
+  assert.equal((await laheta(b, m1)).status, 404, 'toisen tilin mittausta ei hyväksytä');
+  assert.equal((await laheta(a, m1, Buffer.from('ei zip').toString('base64'))).status, 400);
+  for (const m of [m1, m2, m3]) assert.equal((await laheta(a, m)).status, 200);
+  assert.equal((await laheta(a, m1)).status, 200, 'sama mittaus korvaa aiemman');
+  const kansio = path.join(palvelin.varasto.kansio, 'kehitysdata');
+  assert.equal(fs.readdirSync(kansio).length, 3);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const H = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const lista = (await pyynto('/api/hallinta/kehitystiedostot', H)).d.rivit;
+  assert.equal(lista.length, 3);
+  const lj = JSON.stringify(lista);
+  for (const kielletty of [a.tili, m1, m2, VIN]) assert.ok(!lj.includes(kielletty), kielletty);
+  const lataus = await pyynto('/api/hallinta/kehitystiedostot/' + lista[0].id, H);
+  assert.equal(lataus.status, 200);
+  // Pääsy omiin tietoihin näyttää lähetetyt tiedostot
+  assert.equal((await pyynto('/api/v1/tili/tiedot', { method: 'POST', auth: a, body: {} })).d.kehitystiedostot.length, 3);
+  // Raportin tietojen poisto poistaa sen kehitystiedoston
+  await pyynto('/api/v1/testi/poista-tiedot', { method: 'POST', auth: a, body: { tunnus: m3 } });
+  assert.equal(fs.readdirSync(kansio).length, 2);
+  // Suostumuksen peruminen poistaa kaikki tilin tiedostot
+  assert.equal((await pyynto('/api/v1/kehitystiedosto/poista', { method: 'POST', auth: a, otsakkeet: V, body: {} })).d.poistettu, 2);
+  assert.equal(fs.readdirSync(kansio).length, 0);
+  // Tilin poisto poistaa tiedostot
+  await laheta(a, m1);
+  assert.equal(fs.readdirSync(kansio).length, 1);
+  await pyynto('/api/v1/tili/poista', { method: 'POST', auth: a, body: { vahvista: true } });
+  assert.equal(fs.readdirSync(kansio).length, 0);
+  // Säilytysaika 12 kuukautta
+  const c = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  osto(g, 'tok-c', 'akveri_testi_5', c.tili);
+  await pyynto('/api/v1/osto', { method: 'POST', auth: c, body: { tuote: 'akveri_testi_5', ostotunnus: 'tok-c' } });
+  const l = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: c, otsakkeet: V, body: { versio: '2.0.25', tyyppi: 'ajotesti' } })).d;
+  await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: c, otsakkeet: V, body: { tunnus: l.tunnus, tarkiste: TARKISTE, yhteenveto: { tyyppi: 'Ajotesti', mittaustyyppi: 'ajotesti', merkki: 'Tesla', malli: 'Model 3', mitattu: 1763020000 }, versio: '2.0.25' } });
+  assert.equal((await laheta(c, l.tunnus)).status, 200);
+  aika.t += 366 * 86400e3;
+  assert.equal(palvelin.sovellus.kehitystiedostot().length, 0);
+  assert.equal(fs.readdirSync(kansio).length, 0);
 });

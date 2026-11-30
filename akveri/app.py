@@ -300,10 +300,16 @@ class App:
             self._seuraava_rekisterointi = time.time() + 120
             if self.krediitit.odottavat():
                 threading.Thread(target=self._rekisteroi_odottavat, name="akveri-rekisterointi", daemon=True).start()
-            from . import kokemukset  # noqa: PLC0415
+            from . import kehitysdata, kokemukset  # noqa: PLC0415
             if kokemukset.odottavia(self.storage):
                 threading.Thread(target=kokemukset.laheta, args=(self.krediitit, self.storage),
                                  name="akveri-kokemukset", daemon=True).start()
+            if kehitysdata.odottavia(self.storage) and not self.recorder.active:
+                threading.Thread(target=kehitysdata.laheta, args=(self.krediitit, self.storage),
+                                 name="akveri-kehitysdata", daemon=True).start()
+            if self.storage.settings().get("kehitysdata_poisto_odottaa"):
+                threading.Thread(target=kehitysdata.poista_palvelusta, args=(self,),
+                                 name="akveri-kehitysdata-poisto", daemon=True).start()
         if self.recorder.active:
             self.recorder.flush()
             if (self.source and not self.source.simulated and self.last_frame_wall

@@ -175,3 +175,113 @@ def import_file(storage, data: bytes, merkitse: bool = True) -> dict:
     if merkitse:
         storage.add_event(tid, time.time(), f"Mittaus avattiin tiedostosta (tallennettu versiolla {m.get('ohjelman_versio')})")
     return {"id": tid, "uusi": True, "ajoneuvo_id": vid, "uusi_ajoneuvo": new_vehicle}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Kehitystiedosto: mittaustiedosto ilman tunnisteita akveri.fi:n kehitysaineistoon (vain käyttäjän suostumuksella).
+# Pois: valmistenumero kaikkialta (myös raa'oista viesteistä), mittarilukema (pyöristetään tuhansiin km), auton ja
+# akun sarjanumerot, rekisterinumero, omistaja, mittaaja, yrityksen tiedot, testiluvan tunnus, raportti-PDF, kuva ja
+# kellonajat (ajat sekunteina mittauksen alusta). Jäljelle jää mittausdata, jota tarvitaan ohjelmiston kehittämiseen.
+KEHITYS_MUOTO = "akveri-kehitysdata"
+_POIS_AVAIMET = {"vin", "sarjanumero", "km", "odometer_km", "battery_odometer_km", "mittarilukema", "tarkiste", "mittaaja",
+                 "rekisteri", "omistaja", "lupa", "lisatiedot", "suorittaja", "yritys", "kayttoonotto", "kuva"}
+# Viestit, joissa on valmistenumero, mittarilukema tai ohjainlaitteiden tunnisteita
+_POIS_TESLA = {0x405, 0x3B6, 0x508, 0x5D8, 0x562}
+_POIS_KYSELYT = {"0902", "902", "0904", "904", "0906", "906", "22F190", "22F18C", "22F18A", "22F18B", "22F187",
+                 "22F189", "22F191", "22F197", "22F19E", "22F1A0", "22F802", "22B002", "22295A", "22E101", "22B921",
+                 "22220E", "2181"}
+_VIN = re.compile(rb"[A-HJ-NPR-Z0-9]{17}")
+_KM = re.compile(r"\d[\d  ]*(?:[.,]\d+)?\s?km\b")
+
+
+def _puhdista(x, t0, tunnisteet):
+    if isinstance(x, dict):
+        out = {}
+        for k, v in x.items():
+            if k in _POIS_AVAIMET or k.startswith("yritys_"):
+                continue
+            if k == "mittarilukema_km" and isinstance(v, (int, float)):
+                out[k] = round(v / 1000) * 1000
+            else:
+                out[k] = _puhdista(v, t0, tunnisteet)
+        return out
+    if isinstance(x, list):
+        return [_puhdista(v, t0, tunnisteet) for v in x]
+    if isinstance(x, (int, float)) and not isinstance(x, bool) and 1.5e9 < x < 4e9:
+        return round(x - t0, 3)          # kellonaika → sekunteja mittauksen alusta
+    if isinstance(x, str):
+        for tunniste in tunnisteet:
+            if tunniste and tunniste in x:
+                x = x.replace(tunniste, "[poistettu]")
+        return _KM.sub("[km]", x)
+    return x
+
+
+def _viesti_kelpaa(tunniste: str, data_hex: str, tunnisteet_b: list[bytes], polled: bool) -> bool:
+    try:
+        data = bytes.fromhex(data_hex)
+    except ValueError:
+        return False
+    if _VIN.search(data) or any(t and t in data for t in tunnisteet_b):
+        return False
+    if polled:
+        return tunniste.upper() not in _POIS_KYSELYT
+    try:
+        return int(tunniste, 16) not in _POIS_TESLA
+    except ValueError:
+        return False
+
+
+def kehitysversio(storage, tid: int) -> bytes:
+    """Mittaus ilman tunnisteita (ks. yllä). Palauttaa zip-paketin sisällön."""
+    import gzip  # noqa: PLC0415
+    test = storage.test(tid)
+    if not test:
+        raise ValueError("Mittausta ei löydy.")
+    vehicle = storage.vehicle(test["vehicle_id"]) or {}
+    samples = storage.samples(tid)
+    t0 = (samples[0]["t"] if samples else None) or test.get("aloitettu") or 0
+    vin = (vehicle.get("vin") or ((test.get("tulos") or {}).get("ajoneuvo") or {}).get("vin") or "").upper()
+    s = storage.settings() if hasattr(storage, "settings") else {}
+    tunnisteet = [x for x in {vin, vin[-6:] if len(vin) == 17 else "", vehicle.get("rekisteri") or "",
+                              vehicle.get("omistaja") or "", test.get("mittaaja") or "", s.get("mittaaja") or "",
+                              s.get("yritys_nimi") or "", test.get("lupa") or ""} if x and len(x) >= 4]
+    tunnisteet_b = [t.encode("ascii", "ignore") for t in tunnisteet if t.isascii()]
+    if len(vin) == 17:
+        # Valmistenumero voi kulkea paloina usean viestin yli: myös viiden merkin pätkä sarjanumerosta poistetaan
+        tunnisteet_b += [vin[11:16].encode(), vin[12:17].encode()]
+    polled = ((test.get("tulos") or {}).get("ajoneuvo") or {}).get("alusta") not in (None, "m3", "sx")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        def put(nimi, obj):
+            z.writestr(nimi, json.dumps(_puhdista(obj, t0, tunnisteet), ensure_ascii=False, default=str))
+        put("naytteet.json", [{k: v for k, v in n.items() if k != "test_id"} for n in samples])
+        put("kennot.json", [{k: v for k, v in n.items() if k != "test_id"} for n in storage.snapshots(tid)])
+        put("tapahtumat.json", [{"t": e["t"], "teksti": e["teksti"]} for e in storage.events(tid)
+                                if not re.search(r"AK-|Testilupa|@|/|\\|tallennettu", str(e.get("teksti") or ""))])
+        raw = test.get("raakadata")
+        if raw and Path(raw).exists():
+            rivit = []
+            with gzip.open(raw, "rt", encoding="ascii", errors="replace") as f:
+                for line in f:
+                    if line.startswith("#"):
+                        rivit.append("# aika;tunniste;data")
+                        continue
+                    osat = line.rstrip("\n").split(";")
+                    if len(osat) != 3:
+                        continue
+                    try:
+                        t = float(osat[0]) - t0
+                    except ValueError:
+                        continue
+                    if _viesti_kelpaa(osat[1], osat[2], tunnisteet_b, polled):
+                        rivit.append(f"{t:.3f};{osat[1]};{osat[2]}")
+            z.writestr("raakadata.csv.gz", gzip.compress(("\n".join(rivit) + "\n").encode("ascii")),
+                       compress_type=zipfile.ZIP_STORED)
+        opitut = {k: v for k, v in (vehicle.get("opitut") or {}).items() if k not in ("viimeisin_mittaus",)}
+        put("mittaus.json", {"muoto": KEHITYS_MUOTO, "muoto_versio": 1, "ohjelman_versio": VERSIO,
+                             "mittaus": {"tyyppi": test.get("tyyppi"), "tila": test.get("tila"),
+                                         "kesto_s": (test.get("paattynyt") or t0) - t0, "tulos": test.get("tulos")},
+                             "ajoneuvo": {"malli_id": vehicle.get("malli_id"), "vuosimalli": vehicle.get("vuosimalli"),
+                                          "opitut": opitut}})
+    return buf.getvalue()

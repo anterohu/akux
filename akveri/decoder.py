@@ -177,6 +177,7 @@ class TeslaDecoder:
         self._brick_seen_mux: set[int] = set()
         self._pituudet: dict[int, dict[int, int]] = {}   # tunniste -> {pituus: määrä}
         self._pisimmat: dict[int, int] = {}              # kyselyalustat: vastauksen pisin pituus
+        self.hylatyt = {"pituus": 0, "hyppy": 0, "katkennut": 0}   # hylätyt viestit (kehitystietoihin)
         self._kenno_ajat: dict[int, float] = {}          # kennoryhmä -> viimeisimmän lukeman aika
         self._viim_t = 0.0
         self._hv_ehdokas = None                          # (v, i) odottaa vahvistusta
@@ -234,6 +235,7 @@ class TeslaDecoder:
             self._energy_votes = {"vanha": 0, "uusi": 0}
             self._pituudet = {}
             self._pisimmat = {}
+            self.hylatyt = {"pituus": 0, "hyppy": 0, "katkennut": 0}
             self._kenno_ajat = {}
             self._hv_ehdokas = None
             self._odo_ehdokas = None
@@ -306,12 +308,14 @@ class TeslaDecoder:
             if handler is None:
                 return
             if not pm and not self._pituus_kelpaa(can_id, len(data)):
+                self.hylatyt["pituus"] += 1
                 return
             if pm:
                 # Kyselyn vastaus on aina saman pituinen. Lyhyempi vastaus on katkennut (osa ISO-TP-kehyksistä
                 # hukkui), jolloin tavut siirtyvät ja arvot tulkittaisiin väärin (todettu Hyundailla).
                 pisin = self._pisimmat.get(can_id, 0)
                 if len(data) < pisin:
+                    self.hylatyt["katkennut"] += 1
                     return
                 self._pisimmat[can_id] = max(pisin, len(data))
             v0, i0 = self.state.pack_v, self.state.pack_i
@@ -361,6 +365,7 @@ class TeslaDecoder:
             self._hv_ehdokas = None
             return
         st.pack_v, st.pack_i = v0, i0
+        self.hylatyt["hyppy"] += 1
         self._pending = [p for p in self._pending if p[0] not in self._hv_listeners]
 
     def _hv_vahvistettu(self, v, i) -> bool:
@@ -380,7 +385,10 @@ class TeslaDecoder:
             return True
         e = self._hv_ehdokas
         self._hv_ehdokas = (v, i)
-        return e is not None and abs(v - e[0]) <= 10 and abs(i - e[1]) <= 60
+        ok = e is not None and abs(v - e[0]) <= 10 and abs(i - e[1]) <= 60
+        if not ok:
+            self.hylatyt["hyppy"] += 1
+        return ok
 
     def _aseta_mittarilukema(self, km):
         """Mittarilukema hyväksytään, kun kaksi peräkkäistä viestiä antaa saman (tai hieman kasvaneen) lukeman ja se sopii

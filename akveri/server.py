@@ -914,6 +914,17 @@ class Api:
             s.pop(k, None)
         return s
 
+    def suostumus(self, q, body):
+        from . import kehitysdata  # noqa: PLC0415
+        return kehitysdata.tila(self.app)
+
+    def tallenna_suostumus(self, q, body):
+        """Käyttöehtojen hyväksyntä (pakollinen) ja kehitystiedostojen suostumus (vapaaehtoinen, peruttavissa)."""
+        from . import kehitysdata  # noqa: PLC0415
+        ehdot = body.get("ehdot") is True
+        kd = body.get("kehitysdata")
+        return kehitysdata.aseta_suostumus(self.app, ehdot=ehdot, kehitysdata=None if kd is None else kd is True)
+
     def tallenna_asetukset(self, q, body):  # noqa: C901
         for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely"):
             body.pop(k, None)
@@ -1029,6 +1040,7 @@ ROUTES = [
     ("POST", r"/api/mittaukset/(\d+)/riippumattomuus", "aseta_riippumattomuus"), ("POST", r"/api/mittaukset/(\d+)/jaa", "jaa_osiin"),
     ("GET", r"/api/kieli", "kieli"), ("POST", r"/api/kieli", "aseta_kieli"), ("GET", r"/api/kieli/sanasto", "kielen_sanasto"),
     ("GET", r"/api/asetukset", "asetukset"), ("POST", r"/api/asetukset", "tallenna_asetukset"),
+    ("GET", r"/api/suostumus", "suostumus"), ("POST", r"/api/suostumus", "tallenna_suostumus"),
     ("POST", r"/api/vaylakartoitus", "aloita_kartoitus"), ("GET", r"/api/vaylakartoitus", "kartoitus"),
     ("POST", r"/api/esimerkit", "esimerkit"),
     ("POST", r"/api/logo", "logo"), ("POST", r"/api/sulje", "sulje"), ("POST", r"/api/uudelleen", "uudelleen"),

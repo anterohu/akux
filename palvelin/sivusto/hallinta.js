@@ -196,6 +196,15 @@
           return tr;
         });
       }).catch(virhe());
+      api('/kayrat').then(function (d) { $('#kayra-maara').textContent = 'Käyriä ' + d.rivit.length + '.'; }).catch(virhe());
+      api('/kehitystiedostot').then(function (d) {
+        taulu($('#kehitystaulu'), ['Aika', 'Merkki', 'Malli', 'Mittaus', 'Versio', '#Koko kt', ''], d.rivit, function (r) {
+          var tr = el('tr'); solu(tr, (r.aika || '').slice(0, 16).replace('T', ' ')); solu(tr, r.merkki || '–'); solu(tr, r.malli || '–');
+          solu(tr, (r.mittaustyyppi || '–') + (r.testi ? ' (testi)' : '')); solu(tr, r.versio || '–'); solu(tr, String(Math.round((r.koko || 0) / 1024)), 'luku');
+          var l = el('td'); var a = el('a', 'Lataa'); a.href = '/api/hallinta/kehitystiedostot/' + r.id; a.setAttribute('download', 'kehitys-' + r.id + '.akveri'); l.appendChild(a); tr.appendChild(l);
+          return tr;
+        });
+      }).catch(virhe());
       api('/tilasto').then(function (d) {
         $('#tilasto-maara').textContent = 'Rivejä ' + d.rivit.length + '.';
         taulu($('#mallitaulu'), ['Merkki', 'Malli', '#Mittauksia', '#Kunto keskim. %', '#Pienin %', '#Suurin %', '#Testitileiltä'], mallit(d.rivit), function (m) {
@@ -426,6 +435,11 @@
     $('#kokemus-lataa').addEventListener('click', function () {
       api('/kokemukset').then(function (d) {
         lataaTiedosto('akveri-kokemukset-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(d.rivit, null, 1), 'application/json');
+      }).catch(virhe());
+    });
+    $('#kayra-lataa').addEventListener('click', function () {
+      api('/kayrat').then(function (d) {
+        lataaTiedosto('akveri-mittauskayrat-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(d.rivit), 'application/json');
       }).catch(virhe());
     });
     $('#tilasto-lataa').addEventListener('click', function () {

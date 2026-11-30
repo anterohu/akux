@@ -61,6 +61,9 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None) -> dict | None:
         "kennoryhmat_autosta": st.brick_count or len(st.bricks) or 0,
         "kennoryhmat_mallissa": (model or {}).get("sarjakennot"),
         "kyselyt": kyselyt,
+        # Sovittimen ja väylän laatu: kuinka moni viesti hylättiin rikkinäisenä
+        "viesteja": int(getattr(dec, "total_frames", 0) or 0),
+        "hylatyt_viestit": dict(getattr(dec, "hylatyt", {}) or {}),
     }
 
 

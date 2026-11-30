@@ -58,6 +58,12 @@ OLETUSASETUKSET = {
     # joten palautus uudelle laitteelle siirtää myös krediitit.
     "tili": "",
     "tili_avain": "",
+    # Käyttöehtojen hyväksyntä ja suostumus kehitystiedostojen lähettämiseen (kehitysdata.py)
+    "ehdot_hyvaksytty": "",
+    "ehdot_hyvaksytty_aika": 0,
+    "kehitysdata": False,
+    "kehitysdata_aika": 0,
+    "kehitysdata_poisto_odottaa": False,
     # Esittelytila ja esimerkkiautot vain testitileille (akveri.fi:n hallinta). Päivittyy palvelimen tiedoista.
     "esittely": False,
     "raportin_ulkoasu": "b",

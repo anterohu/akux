@@ -511,6 +511,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       // Anonyymi mittausaineisto (ohjelmiston kehittämiseen): ladataan hallinnasta CSV-tiedostona
       if (p === '/tilasto' && req.method === 'GET') return json(res, 200, { rivit: sovellus.tilasto() });
       if (p === '/kokemukset' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kokemukset() });
+      if (p === '/kayrat' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kayrat() });
       // Ongelmailmoitukset sovelluksesta
       if (p === '/palautteet' && req.method === 'GET') return json(res, 200, { palautteet: sovellus.palautteet() });
       m = /^\/palautteet\/([A-Za-z0-9]{8,20})(\/liite|\/kasitelty)?$/.exec(p);
@@ -521,6 +522,17 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         let s; try { s = polku && fs.lstatSync(polku); } catch (e) { s = null; }
         if (!s || !s.isFile()) throw new Virhe('Liitettä ei löydy.', 404);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': s.size, 'Content-Disposition': `attachment; filename="ilmoitus-${m[1]}.akveri"`, 'Cache-Control': 'no-store' });
+        return fs.createReadStream(polku).pipe(res);
+      }
+      // Kehitystiedostot (suostumuksella lähetetyt mittaustiedostot ilman tunnisteita)
+      if (p === '/kehitystiedostot' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kehitystiedostot() });
+      m = /^\/kehitystiedostot\/([A-Za-z0-9]{8,24})$/.exec(p);
+      if (m && req.method === 'DELETE') return json(res, 200, sovellus.poistaKehitystiedosto(m[1]));
+      if (m && req.method === 'GET') {
+        const polku = sovellus.kehitystiedostonPolku(m[1]);
+        let s; try { s = polku && fs.lstatSync(polku); } catch (e) { s = null; }
+        if (!s || !s.isFile()) throw new Virhe('Tiedostoa ei löydy.', 404);
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': s.size, 'Content-Disposition': `attachment; filename="kehitys-${m[1]}.akveri"`, 'Cache-Control': 'no-store' });
         return fs.createReadStream(polku).pipe(res);
       }
       // Tietosuoja: yhteydenotot lähettäjän sähköpostiosoitteella (vienti tai kaikkien poisto)
