@@ -217,6 +217,8 @@ class Recorder:
         self.brick_seen_at_start: set = set()
         self.brick_acc: dict = {}
         self.collect_bricks = False  # kerätäänkö tuoreita kennoryhmäjännitteitä keskiarvoon
+        # Levon aikana luetut kennoryhmäjännitteet (aika, jännite) raportin kennovertailuun
+        self._lepo_kennot: dict[int, list[tuple[float, float]]] = {}
         self.quick_started = None
         self.notes: list[str] = []
         self.finishing = False
@@ -272,6 +274,7 @@ class Recorder:
             st.update_test(tid, raakadata=str(self.raw_path))
             now = self.app.source.now()
             self.t_start = now
+            self._lepo_kennot = {}
             self._event(now, f"Mittaus aloitettu ({TYYPIT.get(tyyppi, tyyppi).lower()})")
             self._set_phase(VAIHEET[tyyppi][0][0], now)
             if tyyppi in (PIKA, KUORMITUS, ITSEPURKAUS):
@@ -443,14 +446,36 @@ class Recorder:
             fields["tila"] = tila
         self.app.storage.update_test(self.test_id, **fields)
 
+    def _lepo_kennoarvot(self, t) -> tuple[list, int]:
+        """Kennoryhmien jännitteet levosta: kunkin ryhmän levon jälkimmäisen puoliskon lukemien keskiarvo, tai jos
+        ryhmää ei luettu silloin, sen viimeisin levossa luettu arvo. Ennen lepoa (kuormassa) luettuja arvoja ei
+        käytetä: auto ei välttämättä lähetä levossa kaikkia ryhmiä heti uudelleen, ja vanha kuormitettu lukema
+        näkyisi virheellisesti poikkeavana ryhmänä. Palauttaa myös pienimmän ryhmäkohtaisen lukemien määrän."""
+        rs = self.rest_since
+        st = self.app.decoder.state
+        n = st.brick_count or (max(st.bricks) if st.bricks else 0)
+        puoli = rs + (t - rs) / 2
+        out, kpl = [], []
+        for k in range(1, n + 1):
+            lst = [(tt, v) for tt, v in self._lepo_kennot.get(k, ()) if tt >= rs]
+            myoh = [v for tt, v in lst if tt >= puoli]
+            out.append(sum(myoh) / len(myoh) if myoh else (lst[-1][1] if lst else None))
+            kpl.append(len(lst))
+        return out, (min(kpl) if kpl else 0)
+
     def _snapshot(self, t, nimi):
         d = self.app.decoder
         snap = d.snapshot()
-        # Vain viimeisen kahden minuutin aikana luetut kennoarvot: kaikki kennoryhmät luetaan kaikilla alustoilla
-        # tätä tiheämmin, joten vanhemmat arvot ovat edelliseltä yhteydeltä tai pysähtyneestä viestistä.
-        # (Simulaattorin nopeutettu aika venyttää lukukierroksen samassa suhteessa.)
-        src = self.app.source
-        snap["kennot"] = d.bricks_list(max_ika=120.0 * max(1.0, float(getattr(src, "accel", 1.0) or 1.0)))
+        if self.rest_since is not None and t >= self.rest_since:
+            # Levossa: vain levon aikana luetut arvot (ks. _lepo_kennoarvot)
+            snap["kennot"], snap["kennot_naytteita"] = self._lepo_kennoarvot(t)
+            snap["kennot_levosta"] = True
+        else:
+            # Vain viimeisen kahden minuutin aikana luetut kennoarvot: kaikki kennoryhmät luetaan kaikilla alustoilla
+            # tätä tiheämmin, joten vanhemmat arvot ovat edelliseltä yhteydeltä tai pysähtyneestä viestistä.
+            # (Simulaattorin nopeutettu aika venyttää lukukierroksen samassa suhteessa.)
+            src = self.app.source
+            snap["kennot"] = d.bricks_list(max_ika=120.0 * max(1.0, float(getattr(src, "accel", 1.0) or 1.0)))
         self.app.storage.add_snapshot(self.test_id, t, nimi, snap)
         self.last_snapshot_t = t
         return snap
@@ -552,6 +577,11 @@ class Recorder:
         """
         if not self.active or self.finishing:
             return
+        if self.rest_since is not None and t >= self.rest_since and i is not None and abs(i) < 20:
+            lst = self._lepo_kennot.setdefault(k, [])
+            lst.append((t, v))
+            if len(lst) > 400:
+                del lst[0]
         if self.collect_bricks:
             acc = self.brick_acc.setdefault(k, [0.0, 0, 0.0])
             if len(acc) < 3:
@@ -1116,7 +1146,10 @@ class Recorder:
                                                           "tasaantuminen": tas.tila(t)})
         if self.tyyppi == PIKALATAUS:
             self.marks["pikalataus_loppu"] = self._state_mark(t)
-        if self.tyyppi == PIKA and self.brick_acc:
+        if self.tyyppi == PIKA and snap.get("kennot_levosta"):
+            # Levon aikana luetut arvot (levon jälkimmäisen puoliskon keskiarvo)
+            self.app.storage.add_snapshot(self.test_id, t, "pikatarkastus_ka", snap)
+        elif self.tyyppi == PIKA and self.brick_acc:
             n = self.app.decoder.state.brick_count or max(self.brick_acc)
             snap["kennot"] = [(self.brick_acc[k][0] / self.brick_acc[k][1]) if k in self.brick_acc else None
                               for k in range(1, n + 1)]

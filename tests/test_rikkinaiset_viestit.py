@@ -255,3 +255,69 @@ def test_harvoin_kysytty_tieto_ei_katkaise_yhteytta():
     assert r[f"0x{ID_BRICKS:03X}"]["nakyy"] and r[f"0x{ID_HV:03X}"]["nakyy"]
     r = {x["tunniste"]: x for x in d.bus_report(t + 200)}
     assert not r[f"0x{ID_BRICKS:03X}"]["nakyy"] and not r[f"0x{ID_HV:03X}"]["nakyy"]
+
+
+def _lepo_tallentaja(n=6):
+    """Kevyt Recorder ilman sovellusta: vain kennoryhmien levon arvojen käsittely."""
+    import types
+    from akveri.recorder import Recorder
+    r = Recorder.__new__(Recorder)
+    r.test_id, r.finishing, r.collect_bricks, r.vaihe = 1, False, False, "lepo_ajo_alku"
+    r._lepo_kennot, r._brick_win, r.brick_acc, r.rest_since = {}, {}, {}, None
+    st = types.SimpleNamespace(brick_count=n, bricks={})
+    r.app = types.SimpleNamespace(decoder=types.SimpleNamespace(state=st))
+    return r
+
+
+def test_levon_kennokuvaan_ei_oteta_ennen_lepoa_luettuja():
+    """Oikea Model 3 -mittaus (2.0.26): ryhmät 82–84 luettiin ennen lepoa eikä auto lähettänyt niitä levossa
+    uudelleen, jolloin raportti näytti ne 36 mV muita alempana. Levon kennokuvaan otetaan vain levossa luetut."""
+    r = _lepo_tallentaja(6)
+    for k in range(1, 7):                     # ennen lepoa, kuormassa
+        r._on_brick(0.0, k, 3.27, -60.0)
+    r.rest_since = 10.0
+    for t in (20.0, 60.0, 100.0):             # levossa ryhmät 1–5; ryhmää 6 ei lähetetä
+        for k in range(1, 6):
+            r._on_brick(t, k, 3.30 + (0.001 if t > 50 else -0.004), -1.3)
+    r._on_brick(105.0, 4, 3.31, -40.0)        # ajoon lähdön hetki: suuri virta ei kelpaa
+    arvot, kpl = r._lepo_kennoarvot(110.0)
+    assert arvot[5] is None and kpl == 0
+    # Levon jälkimmäisen puoliskon (t ≥ 60) keskiarvo: alun tasaantumaton lukema ei vaikuta
+    assert all(abs(v - 3.301) < 1e-9 for v in arvot[:5]), arvot
+
+
+def test_ajotestissa_kaytetaan_kattavampaa_lepoa():
+    from akveri.analysis import _analyze_cells_other
+    kaikki = [3.30 + 0.001 * (k % 3) for k in range(106)]
+    vajaa = list(kaikki)
+    vajaa[81:84] = [None, None, None]
+    snaps = [{"nimi": "ajo_alku", "t": 1, "data": {"kennot": vajaa, "soc_avg": 80, "pack_i": 1.3}},
+             {"nimi": "loppu", "t": 9, "data": {"kennot": kaikki, "soc_avg": 79, "pack_i": 1.3}}]
+    meta = {"merkinnat": {"ajo_alku": {"tasaantunut": True, "lepo_min": 1.4},
+                          "ajo_loppu": {"tasaantunut": True, "lepo_min": 2.5}}}
+    res = {"huomiot": []}
+    _analyze_cells_other(res, snaps, meta, "ajotesti")
+    assert res["kennot_otsikko"].endswith("ajon jälkeen") and res["kennot"]["lkm"] == res["kennot"]["yht"] == 106
+    # Jos ennen ajoa on luettu kaikki, se on ensisijainen (korkeampi varaus)
+    snaps[0]["data"]["kennot"] = kaikki
+    res = {"huomiot": []}
+    _analyze_cells_other(res, snaps, meta, "ajotesti")
+    assert res["kennot_otsikko"].endswith("ennen ajoa")
+
+
+def test_uudelleenlaskenta_rajaa_levon_arvot_raakadatasta(tmp_path):
+    import gzip
+    from akveri.analysis import _lepokennot_raakadatasta
+    rivit = ["# aika;tunniste;data"]
+    hv = lambda t, i: f"{t:.3f};132;{_hv(350.0, i).hex().upper()}"
+    br = lambda t, mux, v: f"{t:.3f};401;{_bricks(mux, v, v, v).hex().upper()}"
+    rivit += [hv(0.0, -60.0)] + [br(0.1 + m * 0.01, m, 3.27) for m in range(36)]   # ennen lepoa
+    for t in range(10, 100, 10):                                                     # levossa, mux 27 puuttuu
+        rivit.append(hv(float(t), -1.3))
+        rivit += [br(t + 0.1 + m * 0.01, m, 3.30) for m in range(36) if m != 27]
+    p = tmp_path / "raaka.csv.gz"
+    with gzip.open(p, "wt") as f:
+        f.write("\n".join(rivit) + "\n")
+    out = _lepokennot_raakadatasta(str(p), {"ajo_alku": (5.0, 100.0)})["ajo_alku"]
+    assert len(out) == 108 and out[81:84] == [None, None, None]
+    assert all(abs(v - 3.30) < 1e-9 for i, v in enumerate(out) if not 81 <= i <= 83)

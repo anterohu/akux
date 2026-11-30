@@ -195,6 +195,7 @@ def cell_stats(volts: list, soc: float | None = None, current: float | None = No
     at_rest = current is None or abs(current) < 3.0
     return {
         "lkm": len(vals),
+        "yht": len(volts),
         "ka_v": statistics.fmean(vs),
         "mediaani_v": med,
         "min_v": vmin[1], "min_nro": vmin[0],
@@ -733,6 +734,11 @@ def _analyze_cells_other(res, snaps, meta, tyyppi):
         s_hi = _snap(snaps, "ajo_alku")
         # Täydestä akkutestistä erotetussa ajotestissä ajon jälkeinen lepo on ennen latausta
         s_lo = _snap(snaps, "lepo_alku", "loppu")
+        # Uudelleenlaskennassa raakadatasta rajatut levon arvot korvaavat vanhan version kennokuvan
+        korj = meta.get("lepokennot") or {}
+        if korj:
+            s_hi, s_lo = [({**s, "data": {**s["data"], "kennot": korj[s["nimi"]]}} if s and s["nimi"] in korj else s)
+                          for s in (s_hi, s_lo)]
         a, b = m.get("ajo_alku") or {}, m.get("ajo_loppu") or {}
         lepo_ennen, lepo_jalkeen = a.get("lepo_min"), b.get("lepo_min")
 
@@ -755,11 +761,19 @@ def _analyze_cells_other(res, snaps, meta, tyyppi):
             if s_hi or s_lo:
                 res["kennot_ei_arvioitu"] = "lepo"
             return
-        # Ensisijaisesti ennen ajoa luetut arvot (korkeampi varaus), jos niitä edelsi riittävä lepo
+        # Ensisijaisesti ennen ajoa luetut arvot (korkeampi varaus), jos niitä edelsi riittävä lepo. Jos levossa ei
+        # ehditty lukea kaikkia kennoryhmiä (auto lähettää osaa ryhmistä levossa harvoin), käytetään sitä lepoa,
+        # jossa ryhmiä luettiin enemmän.
+        def kattavuus(e):
+            kv = e[1]["data"].get("kennot") or []
+            return sum(1 for v in kv if v) / len(kv) if kv else 0.0
         lepo, paa, aika, merk = next(
             (e for e in ehdokkaat if e[2] == "ennen ajoa" and (e[0] is None or "tasaantunut" in e[3]
                                                                 or e[0] >= LEPO_VAHIMMAIS_MIN)),
             max(ehdokkaat, key=lambda e: (e[0] or 0)))
+        paras = max(ehdokkaat, key=kattavuus)
+        if kattavuus(paras) > kattavuus((lepo, paa, aika, merk)):
+            lepo, paa, aika, merk = paras
         res["kennot"] = cs = cell_stats(paa["data"].get("kennot"), paa["data"].get("soc_avg"), paa["data"].get("pack_i"))
         res["kennot_otsikko"] = f"Kennoryhmien jännitteet levossa {aika}"
         if cs and "tasaantunut" in merk:
@@ -1100,6 +1114,8 @@ def _summarize(res):
             r = cs["rajat_mv"]
             kuv += (f" Mitattu {fmt(cs['soc'], 0)} %:n varauksessa, raja-arvot tällä varauksella: "
                     f"alle {fmt(r[1], 0)} mV hyvä, alle {fmt(r[2], 0)} mV tyydyttävä.")
+        if cs.get("yht") and cs["lkm"] < cs["yht"]:
+            kuv += f" Vertailussa {cs['lkm']}/{cs['yht']} kennoryhmää; muita ei ehditty lukea levon aikana."
         if cs.get("lepo_riittava") is False:
             kuv += (f" Luettu {fmt(cs.get('lepo_min'), 0)} minuutin levon jälkeen, joten ero voi näkyä todellista "
                     "suurempana.")
@@ -1258,6 +1274,70 @@ def _kennoerot_raakadatasta(polku, kayra: list) -> list:
         return kayra
 
 
+def _lepokennot_raakadatasta(polku, ikkunat: dict) -> dict:
+    """Levon kennoryhmäjännitteet puretaan uudelleen raakadatasta (Tesla): vain levon aikana (virta alle 20 A)
+    luetut arvot, kunkin ryhmän levon jälkimmäisen puoliskon keskiarvo. Vanhemmat versiot ottivat levon kennokuvaan
+    myös ennen lepoa luettuja arvoja, jos auto ei ehtinyt lähettää ryhmää levossa uudelleen.
+    ikkunat: kennokuvan nimi -> (levon alku, loppu). Palauttaa nimi -> jännitteet."""
+    import gzip  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+    from .decoder import TeslaDecoder  # noqa: PLC0415
+    if not polku or not Path(polku).exists() or not ikkunat:
+        return {}
+    luetut = {nimi: {} for nimi in ikkunat}
+
+    def kuuntelija(t, k, v, i):
+        if i is None or abs(i) >= 20:
+            return
+        for nimi, (a, b) in ikkunat.items():
+            if a <= t <= b:
+                luetut[nimi].setdefault(k, []).append((t, v))
+
+    try:
+        dec = TeslaDecoder()
+        dec.add_brick_listener(kuuntelija)
+        loppu = max(b for _, b in ikkunat.values())
+        with gzip.open(polku, "rt", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("#"):
+                    continue
+                osat = line.strip().split(";")
+                if len(osat) != 3:
+                    continue
+                t = float(osat[0])
+                if t > loppu:
+                    break
+                dec.feed(t, int(osat[1], 16), bytes.fromhex(osat[2]))
+    except (OSError, ValueError, EOFError):
+        return {}
+    n = dec.state.brick_count
+    if not n:
+        return {}
+    out = {}
+    for nimi, (a, b) in ikkunat.items():
+        puoli = a + (b - a) / 2
+        arvot = []
+        for k in range(1, n + 1):
+            lst = luetut[nimi].get(k, [])
+            myoh = [v for tt, v in lst if tt >= puoli]
+            arvot.append(sum(myoh) / len(myoh) if myoh else (lst[-1][1] if lst else None))
+        out[nimi] = arvot
+    return out
+
+
+def _lepoikkunat(storage, tid: int, meta: dict) -> dict:
+    """Ajotestin lepojen aikaikkunat kennokuville, jotka on tallennettu ennen levon arvojen rajausta."""
+    m = meta.get("merkinnat") or {}
+    snaps = storage.snapshots(tid)
+    out = {}
+    for merkki, nimet in (("ajo_alku", ("ajo_alku",)), ("ajo_loppu", ("lepo_alku", "loppu"))):
+        mk, s = m.get(merkki) or {}, _snap(snaps, *nimet)
+        lepo_s = (mk.get("tasaantuminen") or {}).get("lepo_s")
+        if s and not s["data"].get("kennot_levosta") and mk.get("t") and lepo_s and lepo_s > 0:
+            out[s["nimi"]] = (mk["t"] - lepo_s, mk["t"])
+    return out
+
+
 def reanalyze(storage, tid: int) -> dict:
     """Laskee valmiin mittauksen tuloksen uudelleen tämän version laskennalla samasta tallennetusta datasta.
     Mittausdata ei muutu; aiemman laskennan versio ja kunto jäävät talteen raporttia varten."""
@@ -1268,6 +1348,10 @@ def reanalyze(storage, tid: int) -> dict:
         raise ValueError("Mittauksesta ei ole valmista tulosta, jota voisi laskea uudelleen.")
     if meta.get("kayra") and (old.get("ajoneuvo") or {}).get("alusta") in ("m3", "sx"):
         meta = {**meta, "kayra": _kennoerot_raakadatasta(t.get("raakadata"), meta["kayra"])}
+    if (old.get("ajoneuvo") or {}).get("alusta") in ("m3", "sx") and t.get("tyyppi") in ("ajotesti", "pika_ajo"):
+        korjatut = _lepokennot_raakadatasta(t.get("raakadata"), _lepoikkunat(storage, tid, meta))
+        if korjatut:
+            meta = {**meta, "lepokennot": korjatut}
     res = analyze_test(storage, tid, meta)
     res["mittausversio"] = old.get("mittausversio") or old.get("versio")
     if old.get("versio") != VERSIO or old.get("aiempi_laskenta"):

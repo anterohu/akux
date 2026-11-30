@@ -192,9 +192,9 @@ function renderConn() {
   const busOk = S.vaylatesti && S.vaylatesti.kunnossa;
   dot.className = "dot " + (y.kaynnissa ? (busOk ? "ok" : "wait") : "");
   let txt = y.kaynnissa ? (y.simuloitu ? "Esittelytila" : y.tila) : "Ei yhteyttä";
-  if (y.kaynnissa && !y.simuloitu && busOk) txt = "Auto yhdistetty";
+  if (y.kaynnissa && !y.simuloitu && busOk) txt = S.mittaus ? "Mittaus käynnissä" : "Auto yhdistetty";
   else if (y.kaynnissa && !y.simuloitu && tiedotVanhoja()) txt = "Ei yhteyttä autoon";
-  if (S.mittaus) txt += " · mittaus käynnissä";
+  else if (S.mittaus) txt += " · mittaus käynnissä";
   $(".conn-txt").textContent = txt;
 }
 
@@ -786,8 +786,9 @@ views.mittaus = {
       const z = m.tasaantuminen;
       const p = z.valmis ? 100 : Math.min(90, z.lepo_s / 180 * 100);
       const tila = z.valmis ? "Kennoryhmien jännitteet ovat tasaantuneet."
+        : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
         : (z.lepo_s > 0 ? "Odotetaan kennoryhmien jännitteiden tasaantumista." : "");
-      prog = `<div class="row small"><span>Lepoaika ${dur(z.lepo_s)}</span><span class="spacer"></span><span class="muted">${z.muutos_mv != null && !z.valmis ? `muutos ${n(z.muutos_mv, 1)} mV, raja ${n(z.raja_mv, 0)} mV` : ""}</span></div><div class="bar"><i style="width:${p}%"></i></div>
+      prog = `<div class="row small"><span>Lepoaika ${dur(z.lepo_s)}</span></div><div class="bar"><i style="width:${p}%"></i></div>
         ${tila ? `<p class="small muted" style="margin-top:8px">${tila}</p>` : ""}
         ${z.lepo_s === 0 && m.vaihe !== "keruu" ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
     } else if (m.vaihe === "lataus") {
