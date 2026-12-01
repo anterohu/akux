@@ -584,8 +584,12 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
         res["kuorma"] = load
     if tyyppi in ("ajotesti", "pika_ajo", "taysi"):
         res["purku"] = ext.analyze_discharge(res, meta, chem_key, n_bricks, ref_kwh, nfp, tyyppi, load)
-        if not res["purku"].get("valmis") and res["purku"].get("syy"):
-            res["huomiot"].append("Purkumittausta ei voitu laskea: " + res["purku"]["syy"])
+        pu = res["purku"]
+        if not pu.get("valmis") and pu.get("liian_lyhyt"):
+            res["huomiot"].append(f"Ajo jäi liian lyhyeksi purkumittaukseen: varaustila laski {fmt(pu['soc_muutos'])} "
+                                  f"%-yksikköä, mittaukseen tarvitaan vähintään {pu['min_soc_muutos']}.")
+        elif not pu.get("valmis") and pu.get("syy"):
+            res["huomiot"].append("Purkumittausta ei voitu laskea: " + pu["syy"])
     if tyyppi == "taysi":
         res["yhdistetty"] = ext.combine(res.get("kapasiteetti") or {}, res.get("purku") or {}, ref_kwh)
     _tarkista_viite_mittauksella(res, model, nfp)

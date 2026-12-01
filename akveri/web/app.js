@@ -252,6 +252,13 @@ function cellSvg(volts, raja = 15) {
 }
 function n1(x) { return n(x, 1); }
 
+// Viimeksi mitattu auto (uusin mittaus); jos mittauksia ei ole ja autoja on yksi, se.
+function viimeisinAuto(ajoneuvot, mittaukset) {
+  const uusin = [...mittaukset].sort((x, y) => (y.aloitettu || 0) - (x.aloitettu || 0))[0];
+  const v = (uusin && ajoneuvot.find(a => a.id === uusin.ajoneuvo_id)) || (ajoneuvot.length === 1 ? ajoneuvot[0] : null);
+  return v ? { id: v.id, nimi: v.nimi } : null;
+}
+
 // =====================================================================
 // YLEISKUVA
 // =====================================================================
@@ -272,6 +279,8 @@ views.yleiskuva = {
   },
   async renderStart() {
     const [st, { ajoneuvot }, { mittaukset }, E] = await Promise.all([api("/api/asetukset"), api("/api/ajoneuvot"), api("/api/mittaukset"), esittelySallittu()]);
+    this.viimeAuto = viimeisinAuto(ajoneuvot, mittaukset);
+    this.autoKey = null;
     const steps = [
       [!!(st.kaytto || st.yritys_nimi), "Valitse käyttötapa: yksityinen tai yritys", "#/asetukset"],
       [!!(S && S.yhteys.kaynnissa) || mittaukset.length > 0, E ? "Yhdistä autoon tai kokeile esittelytilaa" : "Yhdistä autoon", null],
@@ -415,7 +424,7 @@ views.yleiskuva = {
     const st = $("#stats");
     if (!S.yhteys.kaynnissa) {
       st.innerHTML = "";
-      $("#autoCard").innerHTML = "";
+      $("#autoCard").innerHTML = ""; $("#autoCard").dataset.key = "";
       $("#cellBox").innerHTML = `<div class="empty small">Ei yhteyttä.</div>`;
       return;
     }
@@ -445,21 +454,31 @@ views.yleiskuva = {
     ].join("") + (L.kennolukutapa ? `<div class="small muted" style="grid-column:1/-1">${esc(L.kennolukutapa)}</div>` : "");
     // tunnistettu auto
     const ac = $("#autoCard");
-    if (L.vin && !S.auto_tunnettu) {
-      if (ac.dataset.vin !== L.vin) {
-        ac.dataset.vin = L.vin;
-        ac.innerHTML = `<div class="notice" style="margin-top:16px"><div class="row"><div><b>Autoa ei ole vielä tallennettu.</b> Valmistenumero ${esc(L.vin)} luettiin autosta.</div>
-          <span class="spacer"></span><a class="btn primary sm" href="#/autot/uusi">Lisää auto</a></div></div>`;
-      }
-    } else if (S.auto_tunnettu) {
-      if (ac.dataset.known !== String(S.auto_tunnettu.id)) {
-        ac.dataset.known = S.auto_tunnettu.id;
-        ac.dataset.vin = "";
-        ac.innerHTML = `<div class="notice good" style="margin-top:16px"><div class="row"><div><b>${esc(S.auto_tunnettu.nimi)}</b> tunnistettiin valmistenumerosta.</div>
-          <span class="spacer"></span><a class="btn sm" href="#/autot/${S.auto_tunnettu.id}">Auton tiedot</a>
-          <a class="btn primary sm" href="#/mittaus">${S.mittaus ? "Näytä mittaus" : "Aloita mittaus"}</a></div></div>`;
-      }
-    } else { ac.innerHTML = ""; ac.dataset.vin = ""; ac.dataset.known = ""; }
+    // Aloituskortti: näkyy heti, kun yhteys toimii. Mittauksen voi aloittaa jo ennen kuin auto on tunnistettu
+    // valmistenumerosta (osa autoista lähettää sen harvoin); valmistenumero tarkistetaan mittauksen aikana.
+    const yhteysOk = S.vaylatesti && S.vaylatesti.kunnossa && !vanha;
+    const aloitaNappi = `<a class="btn primary" href="#/mittaus">${S.mittaus ? "Näytä mittaus" : "Aloita mittaus"}</a>`;
+    const tarkistus = `<svg class="ok-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    let key = "", html = "";
+    if (S.auto_tunnettu) {
+      key = "t" + S.auto_tunnettu.id + ":" + !!S.mittaus;
+      html = `<div class="card aloitus tunnistettu"><div class="aloitus-tila"><span class="ok-pallo">${tarkistus}</span>Auto tunnistettu valmistenumerosta</div>
+        <div class="aloitus-auto">${esc(S.auto_tunnettu.nimi)}</div>
+        <div class="napit">${aloitaNappi}<a class="btn" href="#/autot/${S.auto_tunnettu.id}">Auton tiedot</a></div></div>`;
+    } else if (L.vin) {
+      key = "v" + L.vin;
+      html = `<div class="card aloitus"><div class="aloitus-tila">Autoa ei ole vielä tallennettu</div>
+        <div class="small muted" style="margin-top:6px">Valmistenumero ${esc(L.vin)} luettiin autosta.</div>
+        <div class="napit"><a class="btn primary" href="#/autot/uusi">Lisää auto</a></div></div>`;
+    } else if (yhteysOk) {
+      const va = this.viimeAuto;
+      key = "u" + (va ? va.id : "") + ":" + !!S.mittaus;
+      html = `<div class="card aloitus"><div class="aloitus-tila"><span class="pyorii" aria-hidden="true"></span>Tunnistetaan autoa…</div>
+        ${va ? `<div class="small muted" style="margin-top:10px">Viimeksi mitattu</div><div class="aloitus-auto" style="margin-top:2px">${esc(va.nimi)}</div>` : ""}
+        <p class="small muted" style="margin:8px 0 0">Voit aloittaa heti. Auto tarkistetaan valmistenumerosta mittauksen aikana.</p>
+        <div class="napit">${aloitaNappi}${va && !S.mittaus ? `<a class="btn" href="#/mittaus/auto">Valitse toinen auto</a>` : ""}</div></div>`;
+    }
+    if (ac.dataset.key !== key) { ac.dataset.key = key; ac.innerHTML = html; }
     // kennot
     if (!this._cellT || Date.now() - this._cellT > 2000) {
       this._cellT = Date.now();
@@ -468,8 +487,7 @@ views.yleiskuva = {
         if (!b) return;
         b.innerHTML = !S.yhteys.simuloitu && tiedotVanhoja() ? `<div class="empty small">Ei yhteyttä autoon.</div>`
           : r.piilotettu
-          ? `<div class="empty small">${r.luettu ? `${r.luettu} kennoryhmän jännitteet luettu.` : "Kennoryhmien jännitteitä luetaan."} Jännitteet, jännite-ero ja akun kunto näkyvät mittauksen aikana ja raportissa. Pikatarkastus kestää 1–3 minuuttia.</div>
-             <div class="row" style="margin-top:10px;justify-content:center"><a class="btn primary sm" href="#/mittaus">Tee pikatarkastus</a></div>`
+          ? `<div class="empty small">${r.luettu ? `${r.luettu} kennoryhmän jännitteet luettu.` : "Kennoryhmien jännitteitä luetaan."} Jännitteet ja jännite-ero näkyvät mittauksen aikana ja raportissa.</div>`
           : cellSvg(r.kennot);
       });
     }
@@ -608,13 +626,15 @@ const SKIP = {
 const TAUKOVAIHEET = new Set(["ajo", "odota_lataus", "odotus"]);
 
 views.mittaus = {
-  render() {
+  render(arg) {
     view.innerHTML = `<div class="head"><div><h1>Mittaus</h1><div class="muted" id="mSub">Valitse auto ja mittaus</div></div></div><div id="mBody"></div>`;
     this.mode = null;
+    this.valitseAuto = arg === "auto";
   },
   async update(S) {
     if (S.mittaus) {
-      if (this.mode !== "active") { this.mode = "active"; this.renderActive(); }
+      // Näkymä vaihtuu samalla sivulla: siirrytään alkuun, ettei sivu jää aloituslomakkeen kohdalle.
+      if (this.mode !== "active") { this.mode = "active"; this.renderActive(); window.scrollTo(0, 0); }
       this.updateActive(S);
     } else {
       if (this.mode === "active") {
@@ -622,7 +642,7 @@ views.mittaus = {
         this.mode = null;
         if (last) { location.hash = `#/mittaukset/${last}`; return; }
       }
-      if (this.mode !== "new") { this.mode = "new"; await this.renderNew(); }
+      if (this.mode !== "new") { this.mode = "new"; await this.renderNew(); window.scrollTo(0, 0); }
       this.updateNew(S);
     }
   },
@@ -630,13 +650,17 @@ views.mittaus = {
     if ($("#mSub")) $("#mSub").textContent = "Valitse auto ja mittaus";
     const { ajoneuvot } = await api("/api/ajoneuvot");
     const s = await api("/api/asetukset");
-    const known = S && S.auto_tunnettu ? S.auto_tunnettu.id : null;
     const b = $("#mBody");
     if (!ajoneuvot.length) {
       b.innerHTML = `<div class="card empty"><p>Lisää ensin auto. Ohjelma tunnistaa mallin valmistenumerosta.</p><a class="btn primary" href="#/autot/uusi">Lisää auto</a></div>`;
       return;
     }
     const { mittaukset } = await api("/api/mittaukset");
+    // Oletuksena valmistenumerosta tunnistettu auto; ennen tunnistusta viimeksi mitattu auto.
+    const va = viimeisinAuto(ajoneuvot, mittaukset);
+    const known = S && S.auto_tunnettu ? S.auto_tunnettu.id : (va ? va.id : null);
+    this.ajoneuvot = ajoneuvot;
+    this.autoKasin = false;
     const open = mittaukset.filter(t => t.tila === "kesken");
     b.innerHTML = `
       ${open.length ? `<div class="card"><h2>Kesken olevat mittaukset</h2>
@@ -689,7 +713,9 @@ views.mittaus = {
         if (h && h.classList.contains("grp")) h.style.display = nakyy ? "" : "none";
       });
     };
-    $("#mVeh").onchange = () => { hint(); rajaa(); }; hint();
+    $("#mVeh").onchange = () => { this.autoKasin = true; hint(); rajaa(); }; hint();
+    this.vaihdaAuto = id => { $("#mVeh").value = String(id); hint(); rajaa(); };
+    if (this.valitseAuto) { this.valitseAuto = false; const sel = $("#mVeh"); sel.scrollIntoView({ block: "center" }); sel.focus(); }
     $$("[data-jatka]", b).forEach(x => (x.onclick = () => act(() => api(`/api/mittaukset/${x.dataset.jatka}/jatka`, { method: "POST" }), "Mittaus jatkuu").then(poll)));
     $$("[data-hylkaa]", b).forEach(x => (x.onclick = async () => {
       if (!(await kysy("Peruutetaanko tallennettu mittaus? Siitä ei tehdä raporttia.", { ok: "Peruuta mittaus", peru: "Säilytä mittaus", vaara: true }))) return;
@@ -729,14 +755,20 @@ views.mittaus = {
       if (puuttuu && !h) { h = document.createElement("div"); h.className = "estoteksti small"; h.textContent = "Tämä auto ei ilmoita akun kuntoa. Akun kunto saadaan ajotestillä tai kapasiteettimittauksella."; pk.appendChild(h); }
       if (!puuttuu && h) h.remove();
     }
-    if (puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type)) msg = `<div class="notice warn"><b>Mittaus ei ole saatavilla tälle autolle.</b> Auton akunhallinta ei ilmoita akun kuntoa. Valitse ajotesti tai kapasiteettimittaus.</div>`;
+    // Valmistenumero tarkistetaan heti, kun auto on lähettänyt sen: väärää autoa ei voi mitata vahingossa.
+    const sel = $("#mVeh");
+    if (sel && S.auto_tunnettu && !this.autoKasin && sel.value !== String(S.auto_tunnettu.id)) this.vaihdaAuto(S.auto_tunnettu.id);
+    const valittu = sel && (this.ajoneuvot || []).find(v => String(v.id) === sel.value);
+    const vinEri = !!(S.live && S.live.vin && valittu && valittu.vin && valittu.vin !== S.live.vin);
+    if (vinEri) msg = `<div class="notice warn"><b>Valittu auto ei ole kytketty auto.</b> Autosta luettiin valmistenumero ${esc(S.live.vin)}, valitun auton valmistenumero on ${esc(valittu.vin)}. Valitse oikea auto.</div>`;
+    else if (puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type)) msg = `<div class="notice warn"><b>Mittaus ei ole saatavilla tälle autolle.</b> Auton akunhallinta ei ilmoita akun kuntoa. Valitse ajotesti tai kapasiteettimittaus.</div>`;
     else if (!S.yhteys.kaynnissa) msg = `<div class="notice warn"><b>Ei yhteyttä autoon.</b> Yhdistä sovittimeen <a href="#/yleiskuva">Yleiskuva</a>-sivulla.</div>`;
     else if (!S.vaylatesti || !S.vaylatesti.kunnossa) msg = `<div class="notice warn">Odotetaan akun tietoja autosta…</div>`;
     else if (this.type === "kapasiteetti" && S.live.soc_ui > 15) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun lataus aloitetaan enintään 15 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
     else if ((this.type === "taysi" || this.type === "ajotesti") && S.live.soc_ui != null && S.live.soc_ui < 80) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun ajo aloitetaan vähintään 80 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
     else if (this.type === "pikalataus" && S.live.soc_ui != null && S.live.soc_ui > 30) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Latauskäyrä saadaan kattavimmin, kun lataus aloitetaan alle 30 %:n varauksesta.</div>`;
     if (w.innerHTML !== msg) w.innerHTML = msg;
-    const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
+    const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !vinEri && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
     st.disabled = !ready;
     const hinta = this.hinnat && this.hinnat[this.type];
     $("#mStartHint").textContent = !this.type ? "Valitse mittauksen tyyppi." : S.yhteys.simuloitu ? "Esittelytilan mittaus ei käytä krediittejä."
@@ -795,6 +827,7 @@ views.mittaus = {
       const z = m.tasaantuminen;
       const p = z.valmis ? 100 : Math.min(90, z.lepo_s / 180 * 100);
       const tila = z.valmis ? "Kennoryhmien jännitteet ovat tasaantuneet."
+        : z.tasaantunut && z.puuttuu ? (z.puuttuu === 1 ? "Jännitteet ovat tasaantuneet. Luetaan vielä 1 kennoryhmä." : `Jännitteet ovat tasaantuneet. Luetaan vielä ${z.puuttuu} kennoryhmää.`)
         : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
         : "";
       prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>

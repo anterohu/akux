@@ -932,7 +932,11 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     _lohko = veh.get("alusta") == "mg"
 
     def _lkm_txt(c):
-        return f"{c['lkm'] // 2} lohkoa" if _lohko else f"{c['lkm']} kennoryhmää"
+        # Kun osa ryhmistä jäi levossa lukematta, kerrotaan luettujen ja kaikkien määrä (ei luettuja akun kokona).
+        lkm, yht = c["lkm"], c.get("yht") or c["lkm"]
+        if _lohko:
+            return f"{lkm // 2}/{yht // 2} lohkoa luettu" if lkm < yht else f"{lkm // 2} lohkoa"
+        return f"{lkm}/{yht} kennoryhmää luettu" if lkm < yht else f"{lkm} kennoryhmää"
 
     def _nro_txt(n):
         return (f"lohko {(n + 1) // 2}, {'matalin' if n % 2 else 'korkein'} kenno" if _lohko else f"ryhmä {n}")
@@ -985,7 +989,7 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     _ero_txt = (f"alle {fmt(_res, 0)} mV" if cs and (_res or 0) > 1 and cs["ero_mv"] < _res else
                 f"{fmt(cs['ero_mv'], 0)} mV" if cs else "–")
     kpis.append(kpi("KENNORYHMIEN JÄNNITE-ERO", _ero_txt,
-                    f"{cs['luokka']}  ·  {_lkm_txt(cs)}" if cs else "Ei mitattu"))
+                    f"{_t(cs['luokka'])}  ·  {_t(_lkm_txt(cs))}" if cs else "Ei mitattu"))
     kt = Table([kpis], colWidths=[kw, kw, kw], hAlign="LEFT") if style_ != "c" else Spacer(1, 0)
     if style_ != "c":
         kt.setStyle(TableStyle([
@@ -1105,6 +1109,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         "pikalataus": ("Pikalataus tasavirtalaturilla", "Latausteho, varaustila ja kennoryhmien jännitteet"),
         "itsepurkaus": ("Seisonta yön yli", "Kennoryhmien lepojännitteet seisonnan alussa ja lopussa"),
     }.get(tyyppi, (test_kind, ""))
+    if tyyppi in ("ajotesti", "pika_ajo") and (r.get("purku") or {}).get("liian_lyhyt"):
+        tapa = ("Akunhallinnan arvio", "Ajo jäi liian lyhyeksi purkumittaukseen")
     cond("Mittaustapa", tapa[0], tapa[1])
     le = (meta.get("merkinnat") or {}).get("lahtoehdot")
     if tyyppi == "kuormitus" and le:
@@ -1488,7 +1494,7 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
                        "jännite-ero kertoo, kuinka tasaisesti kennot ovat varautuneet. Suuri yksittäinen poikkeama voi "
                        "viitata heikentyneeseen kennoon.", "body"))
         else:
-            E.append(P(f"Akussa on {cs['lkm']} sarjaan kytkettyä kennoryhmää. Kunkin ryhmän jännite on luettu "
+            E.append(P(f"Akussa on {cs.get('yht') or cs['lkm']} sarjaan kytkettyä kennoryhmää. Kunkin ryhmän jännite on luettu "
                        "akunhallinnasta. Levossa mitattu jännite-ero kertoo, kuinka tasaisesti kennoryhmät ovat "
                        "varautuneet. Suuri yksittäinen poikkeama voi viitata heikentyneeseen ryhmään.", "body"))
         E.append(Spacer(1, 3 * mm))
@@ -1560,6 +1566,10 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
                         nro = f"{k // 2 + 1} {'min' if k % 2 == 0 else 'max'}" if _lohko else str(k + 1)
                         row += [P(nro, "small"), P(f"{fmt(vals[k], 4)}", stl),
                                 P(_signed((vals[k] - mean) * 1000), "small"), ""]
+                    elif k < n:
+                        # Levossa lukematta jäänyt ryhmä näytetään, jotta taulukosta näkee, mikä puuttuu.
+                        nro = f"{k // 2 + 1} {'min' if k % 2 == 0 else 'max'}" if _lohko else str(k + 1)
+                        row += [P(nro, "small"), P("ei luettu", "small"), "", ""]
                     else:
                         row += ["", "", "", ""]
                 rows.append(row)

@@ -106,6 +106,8 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
     min_dsoc = 10 if tyyppi == "pika_ajo" else 20
     if dsoc < min_dsoc:
         out["syy"] = f"Varaustila laski vain {fmt(dsoc)} %-yksikköä. Laskentaan tarvitaan vähintään {min_dsoc}."
+        out["liian_lyhyt"] = True
+        out["min_soc_muutos"] = min_dsoc
         return out
 
     cd = _counter_delta(A.get("laskurit"), L.get("laskurit"))

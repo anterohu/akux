@@ -178,7 +178,8 @@ def test_karkealla_tarkkuudella_lepo_on_vahimmaisaika():
 
 def test_lepo_tasaantuu_vaikka_ryhmien_maara_tarkentuu_ja_osa_ei_paivity():
     """Oikea Model 3 -mittaus (LFP, 5 °C): ryhmien määrä (106) selvisi vasta levon aikana ja auto ei lähettänyt
-    levossa kahta multipleksiä lainkaan. Tunnistus ei saa kaatua eikä jäädä odottamaan ryhmiä, joita ei lähetetä."""
+    levossa kahta multipleksiä lainkaan. Tunnistus ei saa kaatua: lukematta jääneitä ryhmiä odotetaan enintään
+    TAYDENNYS_S, jonka jälkeen lepo päättyy niillä ryhmillä, jotka saatiin."""
     from akveri.recorder import LEPO_MAX_S, LEPO_MIN_S, Tasaantuminen
     d = TeslaDecoder()
     tas = Tasaantuminen(None)
@@ -197,8 +198,40 @@ def test_lepo_tasaantuu_vaikka_ryhmien_maara_tarkentuu_ja_osa_ei_paivity():
             d.feed(t, ID_BRICKS, bytes([35, 0x02, 0x29, 0x81, 0, 0, 0, 0]))   # kertoo ryhmiä olevan 106
             assert d.state.brick_count == 106
         kierros += 1
-    assert valmis_t is not None and LEPO_MIN_S <= valmis_t < 150, valmis_t
-    assert tas.syy == "tasaantunut"
+    from akveri.recorder import TAYDENNYS_S
+    assert valmis_t is not None and LEPO_MIN_S + TAYDENNYS_S <= valmis_t < 150 + TAYDENNYS_S, valmis_t
+    assert tas.syy == "tasaantunut_osittain"
+    # multipleksiä 1 (ryhmät 4–6) ja 34 (ryhmät 103–105) ei lähetetty
+    assert tas.puuttuvat == [4, 5, 6, 103, 104, 105] and tas.tila(valmis_t)["puuttuu"] == 6
+
+
+def test_lepo_odottaa_lukematta_jaanytta_kennoryhmaa():
+    """Oikea Model 3 -mittaus (00011): ajon jälkeisessä levossa sovitin pudotti ryhmien 91–93 viestin koko levon
+    ajan. Kun erot ovat tasaantuneet, puuttuvaa ryhmää odotetaan, ja lepo päättyy heti, kun se saadaan."""
+    from akveri.recorder import LEPO_MIN_S, TAYDENNYS_S, Tasaantuminen
+    d = TeslaDecoder()
+    tas = Tasaantuminen(None)
+    tas.aloita(0.0)
+    t, valmis_t, odotus_nahty = 0.0, None, False
+    while t < 400 and valmis_t is None:
+        for mux in range(36):
+            # ryhmien 91–93 viesti (multipleksi 30) tulee perille vasta 100 s levon alusta
+            if mux == 30 and t < 100:
+                continue
+            d.feed(t, ID_BRICKS, bytes([35, 0x02, 0x29, 0x81, 0, 0, 0, 0]) if mux == 35 else
+                   _bricks(mux, 3.3081, 3.3082, 3.3083))
+            if tas.paivita(t, d):
+                valmis_t = t
+                break
+            z = tas.tila(t)
+            if z["tasaantunut"] and not tas.valmis:
+                odotus_nahty = True
+                assert z["puuttuu"] == 3 and tas.puuttuvat == [91, 92, 93]
+            t += 0.7
+    assert d.state.brick_count == 106
+    assert odotus_nahty, "tasaantumisen jälkeen odotettiin puuttuvia ryhmiä"
+    assert tas.syy == "tasaantunut" and 100 <= valmis_t < 100 + 30 and valmis_t < LEPO_MIN_S + TAYDENNYS_S + 30, valmis_t
+    assert tas.tila(valmis_t)["puuttuu"] == 0
 
 
 def test_katkennut_tiedonsiirto_ei_nayta_tasaantumiselta():

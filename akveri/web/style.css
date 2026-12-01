@@ -363,3 +363,14 @@ table.khinnat + p { margin-top: 14px; }
 /* tallennetut (kesken olevat) mittaukset */
 .kesken { padding: 14px; border-radius: 12px; background: var(--panel-2); margin-top: 10px; }
 .kesken .napit { margin-top: 12px; }
+
+/* Yleiskuvan aloituskortti: näkyy heti, kun yhteys toimii */
+.card.aloitus { margin-top: 16px; background: var(--hero); border-color: var(--hero-line); }
+.card.aloitus.tunnistettu { background: var(--good-soft); border-color: transparent; }
+.aloitus-tila { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.aloitus.tunnistettu .aloitus-tila { color: var(--good); }
+.aloitus-auto { margin-top: 10px; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.ok-pallo { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--good); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.pyorii { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2.4px solid var(--hero-line); border-top-color: var(--accent); animation: pyori 1s linear infinite; }
+@keyframes pyori { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pyorii { animation: none; } }

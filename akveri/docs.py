@@ -203,6 +203,9 @@ OHJE = [
                   "ei riitä akun koon tunnistamiseen, malli valitaan luettelosta."),
             ("p", "Ensimmäisessä mittauksessa ohjelma lukee akunhallinnasta akun tiedot, kuten kennoryhmien määrän ja "
                   "akun tyypin, ja tallentaa ne autolle. Jatkossa ohjelma käyttää näitä tietoja suoraan."),
+            ("p", "Mittauksen voi aloittaa heti, kun yhteys toimii, vaikka auto ei olisi vielä lähettänyt valmistenumeroaan. "
+                  "Valmistenumero tarkistetaan mittauksen aikana: jos se ei vastaa valittua autoa, mittaus keskeytetään, "
+                  "eikä väärästä autosta tehdä raporttia."),
             ("ul", [
                 "<b>Käyttöönottopäivä</b> tarvitaan akkutakuun voimassaolon laskemiseen. Sen löytää rekisteriotteesta.",
                 "<b>Alkuperäinen kapasiteetti</b> kannattaa syöttää käsin vain, jos ohjelma pyytää sitä. Näin on mallissa, "

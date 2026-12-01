@@ -66,6 +66,7 @@ LEPO_VIRTA_A = 3.0        # tätä pienempi virta = auto levossa
 LEPO_MIN_S = 60.0          # lepo vähintään (s), vaikka erot näyttäisivät heti vakailta (karkea lukutarkkuus)
 LEPO_MAX_S = 600.0         # tämän jälkeen lepo riittää, vaikka lukemat vaihtelisivat (kohina)
 TASAANTUMINEN_IKKUNA_S = 30.0
+TAYDENNYS_S = 60.0         # tasaantumisen jälkeen odotetaan enintään näin kauan levossa lukematta jääneitä kennoryhmiä
 LEPO_VAHIMMAIS_MIN = 5.0   # vanhojen mittausten (ilman tasaantumistietoa) tulkinta
 
 
@@ -75,7 +76,9 @@ class Tasaantuminen:
     Tasaantunut, kun lepoa on kestänyt vähintään LEPO_MIN_S ja jokaisen kennoryhmän poikkeama on muuttunut alle rajan
     vähintään TASAANTUMINEN_IKKUNA_S:n aikana. Vähintään 90 % ryhmistä on oltava luettu levossa ja neljännes
     uudelleen ikkunan aikana, ja kennoryhmien määrän on oltava auton ilmoittama. Raja on 4 mV tai kolme
-    lukutarkkuuden askelta. Ilman kennotietoja riittää vähimmäisaika; LEPO_MAX_S:n jälkeen lepo riittää aina."""
+    lukutarkkuuden askelta. Jos jokin ryhmä on tasaantumisen hetkellä vielä lukematta levossa, sitä odotetaan
+    enintään TAYDENNYS_S (sovitin voi pudottaa yksittäisen viestin tai kyselyvastauksen useiksi kierroksiksi).
+    Ilman kennotietoja riittää vähimmäisaika; LEPO_MAX_S:n jälkeen lepo riittää aina."""
 
     def __init__(self, resoluutio_mv: float | None = None):
         self.raja_mv = max(4.0, 3.0 * (resoluutio_mv or 0.0))
@@ -85,12 +88,16 @@ class Tasaantuminen:
         self.valmis = False
         self.syy = ""
         self._viim = -1e18
+        self.tasaantunut_t: float | None = None   # hetki, jolloin erot todettiin tasaantuneiksi
+        self.puuttuvat: list[int] = []            # levossa vielä lukemattomat kennoryhmät
 
     def aloita(self, t):
         self.alku, self.historia, self.muutos_mv, self.valmis, self.syy, self._viim = t, [], None, False, "", -1e18
+        self.tasaantunut_t, self.puuttuvat = None, []
 
     def keskeyta(self):
         self.alku, self.historia, self.muutos_mv, self.valmis, self.syy = None, [], None, False, ""
+        self.tasaantunut_t, self.puuttuvat = None, []
 
     def paivita(self, t, decoder, ika_kerroin: float = 1.0) -> bool:
         if self.alku is None:
@@ -125,7 +132,17 @@ class Tasaantuminen:
         self.historia.append((t, arvot))
         if len(self.historia) > 400:
             self.historia = self.historia[-400:]
-        if vert is None or not n:
+        if not n:
+            return False
+        self.puuttuvat = [k for k in range(1, n + 1) if k not in arvot]
+        if self.tasaantunut_t is not None:
+            # Erot ovat jo tasaantuneet: odotetaan vain lukematta jääneitä ryhmiä enintään TAYDENNYS_S.
+            if not self.puuttuvat:
+                self.valmis, self.syy = True, "tasaantunut"
+            elif t - self.tasaantunut_t >= TAYDENNYS_S * ika_kerroin:
+                self.valmis, self.syy = True, "tasaantunut_osittain"
+            return self.valmis
+        if vert is None:
             return False
         tv, va = vert
         # Verrataan kennoryhmiä, joilla on levossa luettu arvo sekä nyt että vertailukohdassa. Auto ei välttämättä lähetä
@@ -141,12 +158,17 @@ class Tasaantuminen:
         ka_vert = sum(va[k] for k in yht) / len(yht)
         self.muutos_mv = max(abs((arvot[k] - ka_nyt) - (va[k] - ka_vert)) for k in yht) * 1000
         if self.muutos_mv < self.raja_mv and kesto >= LEPO_MIN_S:
-            self.valmis, self.syy = True, "tasaantunut"
+            if self.puuttuvat:
+                self.tasaantunut_t = t
+            else:
+                self.valmis, self.syy = True, "tasaantunut"
         return self.valmis
 
     def tila(self, t) -> dict:
         return {"lepo_s": (t - self.alku) if self.alku is not None else 0, "valmis": self.valmis,
-                "muutos_mv": self.muutos_mv, "raja_mv": self.raja_mv, "syy": self.syy}
+                "muutos_mv": self.muutos_mv, "raja_mv": self.raja_mv, "syy": self.syy,
+                "tasaantunut": self.tasaantunut_t is not None or self.syy.startswith("tasaantunut"),
+                "puuttuu": len(self.puuttuvat) if not self.valmis or self.syy == "tasaantunut_osittain" else 0}
 LATAUS_VIRTA_A = 2.0      # latausvirran tunnistusraja
 SAMPLE_INTERVAL = 5.0     # näytteenottoväli (s, mittausaikaa)
 SNAPSHOT_INTERVAL = 600.0
@@ -191,6 +213,9 @@ class Recorder:
 
     # ------------------------------------------------------------------
     def _reset_counters(self):
+        self._vin_tark_t = -1e18     # valmistenumeron viimeisin tarkistus
+        self._auto_vin: str | None = None
+        self._vin_ero_kpl = 0          # peräkkäiset tarkistukset, joissa valmistenumero ei täsmää
         self.t_start = None
         self.t_phase = None
         self.last_hv = None          # (t, v, i)
@@ -485,6 +510,10 @@ class Recorder:
         with self.lock:
             if not self.active or self.finishing:
                 return
+            if t - self._vin_tark_t >= 5.0:
+                self._vin_tark_t = t
+                if self._vaara_auto(t):
+                    return
             if "jatkotauko" in self.marks:
                 self._check_pause_charging(t)
             src = self.app.source
@@ -1069,6 +1098,35 @@ class Recorder:
                 # Lepo lyhennetään: lähtöarvot kerätään heti (vähintään 50 näytettä kennoryhmää kohden)
                 self.notes.append("Lepojakso ennen itsepurkaustestiä lyhennettiin.")
                 self.rest_since = t - self.app.settings["itsepurkaus_lepo_min"] * 60
+
+    def _vaara_auto(self, t) -> bool:
+        """Mittauksen voi aloittaa ennen kuin auto on lähettänyt valmistenumeronsa. Kun numero saadaan, se verrataan
+        valittuun autoon: väärästä autosta ei tehdä raporttia, vaan mittaus keskeytetään ja lupa perutaan."""
+        from . import vin as vinmod  # noqa: PLC0415
+        luettu = self.app.decoder.state.vin
+        if not luettu or not self.test_id:
+            return False
+        if self._auto_vin is None:
+            tst = self.app.storage.test(self.test_id) or {}
+            veh = self.app.storage.vehicle(tst.get("vehicle_id")) if tst.get("vehicle_id") else None
+            self._auto_vin = vinmod.normalize((veh or {}).get("vin") or "") or ""
+        odotettu = self._auto_vin
+        luettu = vinmod.normalize(luettu) or ""
+        if not odotettu or not luettu or luettu == odotettu:
+            self._vin_ero_kpl = 0
+            return False
+        # Yksittäinen virheellinen viesti ei saa keskeyttää mittausta: ero on nähtävä kolmessa peräkkäisessä
+        # tarkistuksessa (noin 10 s).
+        self._vin_ero_kpl += 1
+        if self._vin_ero_kpl < 3:
+            return False
+        tid = self.test_id
+        self._event(t, f"Mittaus keskeytettiin: autosta luettu valmistenumero {luettu} ei vastaa valitun auton "
+                       f"valmistenumeroa {odotettu}. Väärästä autosta ei tehdä raporttia.")
+        self.cancel()
+        threading.Thread(target=self.app.peru_lupa, args=(tid, "Väärä auto: valmistenumero ei täsmää"),
+                         name="akveri-vaara-auto", daemon=True).start()
+        return True
 
     def cancel(self):
         with self.lock:

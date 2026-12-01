@@ -289,6 +289,12 @@ class TeslaDecoder:
     def feed(self, t: float, can_id: int, data: bytes) -> None:
         with self.lock:
             self.total_frames += 1
+            if self._viim_t and t - self._viim_t > TUORE_S:
+                # Tiedonsiirrossa oli katko (sovitin irrotettu tai auto nukkui): sovitin on voitu siirtää toiseen autoon,
+                # joten valmistenumero luetaan uudelleen eikä edellisen auton numeroa käytetä.
+                self.state.vin = None
+                self._vin_parts.clear()
+                self._sx_vin_parts.clear()
             if t > self._viim_t:
                 self._viim_t = t
             s = self.seen.get(can_id)
