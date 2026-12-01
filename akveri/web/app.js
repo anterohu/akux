@@ -76,12 +76,12 @@ function tapahtumalista(rivit) {
   }).join("")}</div>`;
 }
 
-function kysy(teksti, { ok = "OK", peru = "Peruuta", vaara = false } = {}) {
+function kysy(teksti, { ok = "OK", peru = "Peruuta", vaara = false, peruEnsin = false } = {}) {
   return new Promise(valmis => {
     const tausta = document.createElement("div");
     tausta.className = "kysely-tausta";
     tausta.innerHTML = `<div class="kysely" role="alertdialog" aria-modal="true"><p></p><div class="row"><span class="spacer"></span>
-      ${peru ? '<button class="btn" data-v="0"></button>' : ""}<button class="btn ${vaara ? "danger" : "primary"}" data-v="1"></button></div></div>`;
+      ${peru ? `<button class="btn${peruEnsin ? " primary" : ""}" data-v="0"></button>` : ""}<button class="btn ${vaara ? "danger" : (peruEnsin ? "" : "primary")}" data-v="1"></button></div></div>`;
     tausta.querySelector("p").textContent = teksti;
     tausta.querySelector('[data-v="1"]').textContent = ok;
     if (peru) tausta.querySelector('[data-v="0"]').textContent = peru;
@@ -94,7 +94,7 @@ function kysy(teksti, { ok = "OK", peru = "Peruuta", vaara = false } = {}) {
     };
     document.addEventListener("keydown", nappain);
     document.body.appendChild(tausta);
-    tausta.querySelector('[data-v="1"]').focus();
+    tausta.querySelector(peruEnsin && peru ? '[data-v="0"]' : '[data-v="1"]').focus();
   });
 }
 const ilmoita = teksti => kysy(teksti, { peru: null });
@@ -427,7 +427,7 @@ views.yleiskuva = {
     vh.hidden = !vanha;
     if (vanha) vh.textContent = `Viimeisin tieto autosta saatiin ${ikaTeksti(S.tiedot_ika_s)} sitten. Lukemat eivät ole ajantasaisia. Tarkista, että sovitin on kiinni ja auto hereillä.`;
     st.innerHTML = [
-      stat("Varaustila", L.soc_ui != null ? n(L.soc_ui) : "–", "%", L.soc_avg != null ? `Kennojen keskiarvo ${n(L.soc_avg)} %` : ""),
+      stat("Varaustila", L.soc_ui != null ? n(L.soc_ui) : "–", "%", L.soc_avg != null ? `Kennojen keskiarvo ${n(L.soc_avg)} %` : "", true),
       stat("Akun jännite", L.pack_v != null ? n(L.pack_v) : "–", "V", L.pack_i != null ? `Virta ${n(L.pack_i)} A` : ""),
       stat("Teho", L.power_kw != null ? n(Math.abs(L.power_kw)) : "–", "kW", L.power_kw == null ? "" : (L.power_kw < -0.3 ? "Lataus" : (L.power_kw > 0.3 ? "Purku" : "Levossa"))),
       stat("Akun lämpötila", L.temp_min != null ? `${n(L.temp_min)}–${n(L.temp_max)}` : "–", "°C", ""),
@@ -504,8 +504,8 @@ views.yleiskuva = {
     }
   },
 };
-function stat(l, v, u, sub) {
-  return `<div class="card stat"><div class="lbl">${esc(l)}</div><div class="val">${v}<small>${u}</small></div><div class="sub">${esc(sub)}</div></div>`;
+function stat(l, v, u, sub, paa = false) {
+  return `<div class="card stat${paa ? " paa" : ""}"><div class="lbl">${esc(l)}</div><div class="val">${v}<small>${u}</small></div><div class="sub">${esc(sub)}</div></div>`;
 }
 function demoControls() {
   return `<div class="card demo" style="margin-top:14px;padding:12px 14px">
@@ -563,15 +563,15 @@ const PHASE_TEXT = {
     ? "Puhelin saa jäädä autoon. Pidä se laturissa, jos lataus kestää pitkään."
     : "Tietokone saa jäädä autoon, kunhan se ei mene lepotilaan.")],
   lepo_loppu: ["Akku lepää latauksen jälkeen", "Lataus on valmis. Älä käytä autoa lepojakson aikana. Kennojännitteet tasaantuvat, ja lopulliset arvot tallennetaan raporttia varten."],
-  lepo_ajo_alku: ["Akku lepää ennen ajoa", "Pidä auto pysäköitynä ja hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Se kestää yleensä 1–3 minuuttia. Jos lähdet ajamaan aiemmin, mittaus jatkuu normaalisti ja kennoryhmät verrataan ajon jälkeen."],
-  ajo: ["Aja autoa", "Aja tavalliseen tapaan, kunnes tavoite on saavutettu. Ajon voi jakaa useaan kertaan: valitse Jatka myöhemmin, kun pysäköit, ja jatka mittausta seuraavalla ajokerralla. Älä lataa autoa ennen kuin tavoite on saavutettu. " + AJO_TURVA],
-  lepo_ajo_loppu: ["Akku lepää ajon jälkeen", "Pysäköi auto ja pidä se hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Se kestää yleensä 1–3 minuuttia, minkä jälkeen raportti tehdään. Älä kytke latausta ennen kuin mittaus on valmis."],
+  lepo_ajo_alku: ["Akku lepää ennen ajoa", "Pidä auto pysäköitynä ja hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Sovellus kertoo, kun voit lähteä ajamaan."],
+  ajo: ["Aja autoa", "Aja tavalliseen tapaan, kunnes tavoite on saavutettu. Ajon voi jakaa useaan kertaan: valitse Tallenna ja jatka myöhemmin, kun pysäköit, ja jatka mittausta seuraavalla ajokerralla. Älä lataa autoa ennen kuin tavoite on saavutettu. " + AJO_TURVA],
+  lepo_ajo_loppu: ["Akku lepää ajon jälkeen", "Pidä auto pysäköitynä ja hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Raportti tehdään itsestään, kun lepo on valmis. Älä kytke latausta ennen kuin mittaus on valmis."],
   kuorma_lepo: ["Lepoarvot", "Pidä auto paikallaan. Ohjelma lukee kennoryhmien lepojännitteet ennen kiihdytyksiä."],
   kuormitus: ["Tee kiihdytykset", "Tee turvallisessa paikassa reippaita kiihdytyksiä, esimerkiksi 30–80 km/h, ja noudata liikennesääntöjä. Ohjelma laskee kiihdytykset itse. Pysäköi auto lopuksi, niin mittaus päättyy. " + AJO_TURVA],
   odota_pikalataus: ["Aloita pikalataus", "Jos autossa on akun esilämmitys, navigoi pikalaturille auton navigaattorilla, jotta akku lämpenee ja teho on vertailukelpoinen. Kytke laturi. Ohjelma tunnistaa latauksen alkamisen itse."],
   pikalataus: ["Pikalataus käynnissä", "Anna latauksen jatkua vähintään 80 %:iin. Mittaus päättyy, kun lataus loppuu, tai voit lopettaa sen painikkeesta."],
   lepo_itse_alku: ["Lepo ja lähtöarvot", "Pysäköi auto ja pidä se hereillä lepojakson ajan. Lopuksi ohjelma lukee kaikkien kennoryhmien lähtöjännitteet."],
-  odotus: ["Seisonta", "Auto saa nyt nukkua. Valitse Jatka myöhemmin ja sulje ohjelma. Kun seisonta-aika on kulunut, herätä auto, kytke sovitin ja jatka mittausta Mittaus-sivulta. Älä aja tai lataa autoa seisonnan aikana."],
+  odotus: ["Seisonta", "Auto saa nyt nukkua. Valitse Tallenna ja jatka myöhemmin ja sulje ohjelma. Kun seisonta-aika on kulunut, herätä auto, kytke sovitin ja jatka mittausta Mittaus-sivulta. Älä aja tai lataa autoa seisonnan aikana."],
   itse_loppu: ["Loppuarvot", "Ohjelma lukee kennoryhmien loppujännitteet. Pidä auto paikallaan."],
   valmis: ["Valmis", "Mittaus on valmis."],
 };
@@ -592,17 +592,20 @@ const TESTIRYHMAT = s => [
   ]],
 ];
 const SKIP = {
-  lepo_alku: ["Lyhennä lepoa", "Lyhennetäänkö lepojakso? Lyhyt lepo heikentää tuloksen tarkkuutta.", "Lyhennä lepoa"],
+  lepo_alku: ["Ohita lepo", "Ohitetaanko lepo? Lyhyt lepo heikentää tuloksen tarkkuutta.", "Ohita lepo", true],
   lataus: ["Lopeta lataus tähän", "Lopetetaanko lataus tähän? Kapasiteetti lasketaan siihen asti mitatusta osuudesta.", "Lopeta lataus"],
-  lepo_loppu: ["Valmis nyt", "Lopetetaanko lepojakso ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
-  lepo_ajo_alku: ["Lyhennä lepoa", "Lyhennetäänkö lepojakso? Kapasiteetin mittaus ei muutu, ja kennoryhmät verrataan ajon jälkeen.", "Lyhennä lepoa"],
-  ajo: ["Lopeta ajo tähän", "Lopetetaanko ajo-osuus tähän? Tulos lasketaan siihen asti ajetusta osuudesta, ja lyhyt ajo heikentää tarkkuutta.", "Lopeta ajo"],
-  lepo_ajo_loppu: ["Valmis nyt", "Tehdäänkö raportti nyt? Jos kennoryhmien jännitteet eivät ole vielä tasaantuneet, niitä ei arvioida raportissa.", "Tee raportti nyt"],
+  lepo_loppu: ["Ohita lepo", "Ohitetaanko lepo? Raportti tehdään nyt, mutta lopulliset arvot luetaan ennen kuin jännitteet ovat tasaantuneet.", "Ohita lepo", true],
+  lepo_ajo_alku: ["Ohita lepo", "Ohitetaanko lepo? Mittaus onnistuu, mutta kennoryhmät verrataan silloin vasta ajon jälkeen.", "Ohita lepo", true],
+  ajo: ["Ajo on valmis", "Päätetäänkö ajo tähän? Tulos lasketaan tähän asti ajetusta osuudesta, ja lyhyt ajo heikentää tarkkuutta.", "Päätä ajo"],
+  lepo_ajo_loppu: ["Ohita lepo", "Ohitetaanko lepo? Raportti tehdään nyt, mutta kennoryhmiä ei silloin arvioida.", "Ohita lepo", true],
   kuorma_lepo: ["Ohita lepoarvot", "Ohitetaanko lepoarvojen lukeminen?", "Ohita lepoarvot"],
-  kuormitus: ["Valmis nyt", "Lopetetaanko kuormitustesti ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
-  pikalataus: ["Valmis nyt", "Lopetetaanko pikalataustesti ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
-  lepo_itse_alku: ["Lyhennä lepoa", "Lyhennetäänkö lepojakso? Lähtöarvot luetaan heti.", "Lyhennä lepoa"],
+  kuormitus: ["Tee raportti nyt", "Lopetetaanko kuormitustesti ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
+  pikalataus: ["Tee raportti nyt", "Lopetetaanko pikalataustesti ja tehdäänkö raportti nyt?", "Tee raportti nyt"],
+  lepo_itse_alku: ["Ohita lepo", "Ohitetaanko lepo? Lähtöarvot luetaan heti.", "Ohita lepo", true],
 };
+// "Tallenna ja jatka myöhemmin" vain vaiheissa, joista käyttäjä oikeasti lähtee ja palaa myöhemmin. Levot ovat
+// lyhyitä odotuksia, joissa ei ole tallennettavaa.
+const TAUKOVAIHEET = new Set(["ajo", "odota_lataus", "odotus"]);
 
 views.mittaus = {
   render() {
@@ -637,9 +640,9 @@ views.mittaus = {
     const open = mittaukset.filter(t => t.tila === "kesken");
     b.innerHTML = `
       ${open.length ? `<div class="card"><h2>Kesken olevat mittaukset</h2>
-        <p class="small muted">Nämä mittaukset jatkuvat siitä, mihin ne jäivät. Kytke sovitin samaan autoon ja valitse Jatka.</p>
-        <table class="t">${open.map(t => `<tr><td><b>${esc(tyyppi(t.tyyppi))}</b><div class="small muted">${esc(t.ajoneuvo || "")}${t.rekisteri ? " · " + esc(t.rekisteri) : ""} · aloitettu ${date(t.aloitettu)}</div></td>
-          <td class="num" style="white-space:nowrap"><button class="btn sm primary" data-jatka="${t.id}">Jatka</button> <button class="btn sm" data-hylkaa="${t.id}">Hylkää</button></td></tr>`).join("")}</table></div>` : ""}
+        <p class="small muted">Nämä mittaukset jatkuvat siitä, mihin ne jäivät. Kytke sovitin samaan autoon ja valitse Jatka mittausta.</p>
+        ${open.map(t => `<div class="kesken"><b>${esc(tyyppi(t.tyyppi))}</b><div class="small muted">${esc(t.ajoneuvo || "")}${t.rekisteri ? " · " + esc(t.rekisteri) : ""} · aloitettu ${date(t.aloitettu)}</div>
+          <div class="napit"><button class="btn primary" data-jatka="${t.id}">Jatka mittausta</button><button class="btn danger" data-hylkaa="${t.id}">Peruuta mittaus</button></div></div>`).join("")}</div>` : ""}
       <div id="mWarn"></div>
       <div class="card">
         <h2>1. Valitse auto</h2>
@@ -689,8 +692,8 @@ views.mittaus = {
     $("#mVeh").onchange = () => { hint(); rajaa(); }; hint();
     $$("[data-jatka]", b).forEach(x => (x.onclick = () => act(() => api(`/api/mittaukset/${x.dataset.jatka}/jatka`, { method: "POST" }), "Mittaus jatkuu").then(poll)));
     $$("[data-hylkaa]", b).forEach(x => (x.onclick = async () => {
-      if (!(await kysy("Hylätäänkö kesken oleva mittaus? Siitä ei tehdä raporttia.", { ok: "Hylkää mittaus", vaara: true }))) return;
-      act(() => api(`/api/mittaukset/${x.dataset.hylkaa}/hylkaa`, { method: "POST" }), "Mittaus hylätty").then(() => { this.mode = null; poll(); });
+      if (!(await kysy("Peruutetaanko tallennettu mittaus? Siitä ei tehdä raporttia.", { ok: "Peruuta mittaus", peru: "Säilytä mittaus", vaara: true }))) return;
+      act(() => api(`/api/mittaukset/${x.dataset.hylkaa}/hylkaa`, { method: "POST" }), "Mittaus peruutettu").then(() => { this.mode = null; poll(); });
     }));
     $$(".choice button").forEach(btn => (btn.onclick = () => {
       $$(".choice button").forEach(x => x.classList.remove("sel"));
@@ -745,8 +748,8 @@ views.mittaus = {
     $("#mBody").innerHTML = `
       <div class="steps" id="aSteps"></div>
       <div class="grid g2">
-        <div class="card"><h2 id="aTitle"></h2><p id="aText"></p><div id="aProg"></div>
-          <div class="row" style="margin-top:14px"><button class="btn" id="aSkip"></button><button class="btn primary" id="aPause" style="display:none">Jatka myöhemmin</button><span class="spacer"></span><button class="btn danger" id="aCancel">Keskeytä mittaus</button></div>
+        <div class="card paa"><h2 id="aTitle"></h2><p id="aText"></p><div id="aProg"></div>
+          <div class="napit"><button class="btn" id="aSkip"></button><button class="btn" id="aPause" style="display:none">Tallenna ja jatka myöhemmin</button><button class="btn danger" id="aCancel">Peruuta mittaus</button></div>
         </div>
         <div class="card"><h2>Tarkistukset</h2><ul class="checks" id="aChecks"></ul>
           <h3>Mittaus</h3><dl class="kv" id="aKv"></dl></div>
@@ -754,17 +757,17 @@ views.mittaus = {
       <div id="aDemo"></div>
       <div class="card"><h2>Huomiot</h2><div id="aNotes" class="small muted">Ei huomioita.</div></div>`;
     $("#aCancel").onclick = async () => {
-      if (!(await kysy("Keskeytetäänkö mittaus? Keskeytetystä mittauksesta ei tehdä raporttia.", { ok: "Keskeytä mittaus", vaara: true }))) return;
+      if (!(await kysy("Peruutetaanko mittaus? Peruutetusta mittauksesta ei tehdä raporttia.", { ok: "Peruuta mittaus", peru: "Jatka mittausta", vaara: true }))) return;
       act(() => api("/api/mittaukset/aktiivinen/keskeyta", { method: "POST" })).then(r => {
-        toast({ peruttu: "Mittaus keskeytetty. Krediitti palautui tilillesi.", peru_odottaa: "Mittaus keskeytetty. Krediitti palautuu, kun verkkoyhteys palaa.",
-          hyvitettavissa: "Mittaus keskeytetty. Jos keskeytys johtui AKVERIsta, pyydä hyvitystä mittauksen sivulla." }[r.lupa] || "Mittaus keskeytetty");
+        toast({ peruttu: "Mittaus peruutettu. Krediitti palautui tilillesi.", peru_odottaa: "Mittaus peruutettu. Krediitti palautuu, kun verkkoyhteys palaa.",
+          hyvitettavissa: "Mittaus peruutettu. Jos peruutus johtui AKVERIsta, pyydä hyvitystä mittauksen sivulla." }[r.lupa] || "Mittaus peruutettu");
         this.lastId = null; poll(); });
     };
     $("#aPause").onclick = () => act(() => api("/api/mittaukset/aktiivinen/tauko", { method: "POST" }),
       "Mittaus tallennettu. Jatka sitä myöhemmin Mittaus-sivulta.").then(() => { this.lastId = null; poll(); });
     $("#aSkip").onclick = async () => {
-      const [, q, ok] = SKIP[S.mittaus.vaihe] || [];
-      if (q && !(await kysy(q, { ok, peru: "Jatka mittausta" }))) return;
+      const [, q, ok, lepo] = SKIP[S.mittaus.vaihe] || [];
+      if (q && !(await kysy(q, lepo ? { ok, peru: "Odotan", peruEnsin: true } : { ok, peru: "Jatka mittausta" }))) return;
       act(() => api("/api/mittaukset/aktiivinen/ohita", { method: "POST" })).then(poll);
     };
     if (S.yhteys.simuloitu) { $("#aDemo").innerHTML = demoControls(); bindDemo($("#aDemo")); }
@@ -786,15 +789,15 @@ views.mittaus = {
     let prog = "";
     if (m.lepo_tavoite_s) {
       const p = Math.min(100, m.lepo_s / m.lepo_tavoite_s * 100);
-      prog = `<div class="row small"><span>Lepoaika ${dur(m.lepo_s)}</span><span class="spacer"></span><span class="muted">tavoite ${dur(m.lepo_tavoite_s)}</span></div><div class="bar"><i style="width:${p}%"></i></div>
+      prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>Odota</b><div class="small muted">Lepoaika ${dur(m.lepo_s)} · tavoite ${dur(m.lepo_tavoite_s)}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
         ${m.lepo_s === 0 ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
     } else if (m.tasaantuminen) {
       const z = m.tasaantuminen;
       const p = z.valmis ? 100 : Math.min(90, z.lepo_s / 180 * 100);
       const tila = z.valmis ? "Kennoryhmien jännitteet ovat tasaantuneet."
         : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
-        : (z.lepo_s > 0 ? "Odotetaan kennoryhmien jännitteiden tasaantumista." : "");
-      prog = `<div class="row small"><span>Lepoaika ${dur(z.lepo_s)}</span></div><div class="bar"><i style="width:${p}%"></i></div>
+        : "";
+      prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
         ${tila ? `<p class="small muted" style="margin-top:8px">${tila}</p>` : ""}
         ${z.lepo_s === 0 && m.vaihe !== "keruu" ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
     } else if (m.vaihe === "lataus") {
@@ -815,7 +818,8 @@ views.mittaus = {
     } else if (m.vaihe === "ajo") {
       const a = m.ajo_alku_soc, z = m.ajo_tavoite_soc, c = m.soc_nyt;
       const p = (a != null && z != null && c != null && a > z) ? Math.max(0, Math.min(100, (a - c) / (a - z) * 100)) : 0;
-      prog = `<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>
+      const lahto = (m.ajo_kwh || 0) < 0.05 && !m.tavoite_saavutettu;
+      prog = `${lahto ? `<div class="notice good lepo-valmis"><b>Lepo valmis.</b> Voit lähteä ajamaan. Ajo alkaa itsestään, kun auto liikkuu.</div>` : ""}<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>
         <div class="grid g3" style="margin-top:14px">
           ${miniStat("Varaus nyt", n(c), "%")}
           ${miniStat("Ajettu", m.ajo_km != null ? n(m.ajo_km, 0) : "–", "km")}
@@ -857,7 +861,7 @@ views.mittaus = {
     const skip = (SKIP[m.vaihe] || [])[0];
     $("#aSkip").style.display = skip ? "" : "none";
     $("#aSkip").textContent = skip || "";
-    $("#aPause").style.display = m.voi_tauottaa ? "" : "none";
+    $("#aPause").style.display = m.voi_tauottaa && TAUKOVAIHEET.has(m.vaihe) ? "" : "none";
     $("#aChecks").innerHTML = m.tarkistukset.map(c => `<li><span class="ic ${c.ok === true ? "ok" : (c.ok === false ? "no" : "na")}">${c.ok === true ? "✓" : (c.ok === false ? "!" : "·")}</span>
       <div style="flex:1"><div class="row"><span>${esc(c.nimi)}</span><span class="spacer"></span><b>${esc(c.arvo)}</b></div>${c.ohje ? `<div class="small muted">${esc(c.ohje)}</div>` : ""}</div></li>`).join("");
     $("#aKv").innerHTML = `<dt>Varaus</dt><dd>${n(L.soc_ui)} %</dd><dt>Jännite</dt><dd>${n(L.pack_v)} V</dd><dt>${L.pack_i != null && L.pack_i < -0.5 ? "Latausvirta" : "Virta"}</dt><dd>${n(L.pack_i != null && L.pack_i < -0.5 ? -L.pack_i : L.pack_i)} A</dd>

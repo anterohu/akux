@@ -403,6 +403,125 @@ def _dur(s):
     return f"{h} h {m} min" if h else f"{m} min"
 
 
+class TitleBand(Flowable):
+    """Etusivun otsikkonauha: testin nimi isoin kirjaimin, auto ja päiväys sekä QR-koodi AKVERI-kehyksessä.
+    QR-koodin keskellä on AKVERI-merkki, joten koodi tehdään korkeimmalla virheenkorjaustasolla (H)."""
+    TINT = colors.HexColor("#C9DAEC")
+
+    def __init__(self, width, label, title, line1, line2, qr=None, url=None):
+        super().__init__()
+        self.width, self.label, self.title, self.line1, self.line2 = width, label, title, line1, line2
+        self.qr, self.url = qr, url
+        self.height = 34 * mm
+
+    def wrap(self, aw, ah):
+        return self.width, self.height
+
+    def _qr(self, c, x, y, box):
+        from reportlab.graphics import renderPDF
+        from reportlab.graphics.barcode.qr import QrCodeWidget
+        from reportlab.graphics.shapes import Drawing
+        # Kehys: valkoinen pohja ja reunus, sisempi pisteviiva kuten leimassa
+        c.setFillColor(colors.white)
+        c.setStrokeColor(colors.white)
+        c.setLineWidth(0.9 * mm)
+        c.roundRect(x, y, box, box, 3 * mm, stroke=1, fill=1)
+        c.setStrokeColor(colors.HexColor("#9DB3C9"))
+        c.setLineWidth(0.5)
+        c.setDash(1.6, 1.6)
+        c.roundRect(x + 1.6 * mm, y + 1.6 * mm, box - 3.2 * mm, box - 3.2 * mm, 2 * mm, stroke=1, fill=0)
+        c.setDash()
+        size = box - 5.6 * mm
+        # Tarkistusosoitteen koodissa on AKVERI-merkki keskellä (virheenkorjaus H). Rekisteröimättömän raportin
+        # pitkässä tietokoodissa merkkiä ei ole, jotta koodi pysyy luettavana (virheenkorjaus M).
+        w = QrCodeWidget(self.qr, barLevel="H" if self.url else "M")
+        x1, y1, x2, y2 = w.getBounds()
+        d = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
+        d.add(w)
+        renderPDF.draw(d, c, x + 2.8 * mm, y + 2.8 * mm)
+        if self.url:
+            draw_mark(c, x + box / 2, y + box / 2, 2.9 * mm, dots=False)
+            c.linkURL(self.url, (x, y, x + box, y + box), relative=1)
+
+    def draw(self):
+        c = self.canv
+        w, h = self.width, self.height
+        c.setFillColor(ACCENT)
+        c.roundRect(0, 0, w, h, 3 * mm, stroke=0, fill=1)
+        box = 26 * mm
+        if self.qr:
+            self._qr(c, w - box - 4 * mm, (h - box) / 2, box)
+        x = 7 * mm
+        maxw = w - x - (box + 12 * mm if self.qr else 7 * mm)
+        c.setFillColor(self.TINT)
+        c.setFont("Inter-Medium", 7.2)
+        c.drawString(x, h - 9 * mm, self.label, charSpace=1.1)
+        # Testin nimi isoin kirjaimin; pitkä nimi pienennetään mahtumaan
+        koko, vali = 21.0, 1.8
+        while koko > 12 and pdfmetrics.stringWidth(self.title, "Inter-Bold", koko) + vali * len(self.title) > maxw:
+            koko -= 0.5
+            vali = koko * 0.085
+        c.setFillColor(colors.white)
+        c.setFont("Inter-Bold", koko)
+        c.drawString(x, h - 9 * mm - koko * 0.95 - 1.2 * mm, self.title, charSpace=vali)
+        c.setFont("Inter-SemiBold", 8.6)
+        c.drawString(x, 9.2 * mm, self.line1)
+        c.setFillColor(self.TINT)
+        c.setFont("Inter", 7.6)
+        c.drawString(x, 5.2 * mm, self.line2)
+
+
+class SohBar(Flowable):
+    """Etusivun kuntonäyttö: kuntoprosentti, luokka ja vaakapalkki asteikolla 60–100 %."""
+    TINT = colors.HexColor("#EEF3F9")
+
+    def __init__(self, pct, width, caption, luokka):
+        super().__init__()
+        self.pct, self.width, self.caption, self.luokka = pct, width, caption, luokka
+        self.height = 30 * mm
+
+    def wrap(self, aw, ah):
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        w, h = self.width, self.height
+        c.setFillColor(self.TINT)
+        c.roundRect(0, 0, w, h, 3 * mm, stroke=0, fill=1)
+        x = 7 * mm
+        c.setFillColor(MUTED)
+        c.setFont("Inter-Medium", 7.2)
+        c.drawString(x, h - 8 * mm, "AKUN KUNTO (SOH)", charSpace=0.5)
+        c.setFillColor(INK)
+        c.setFont("Inter-SemiBold", 30)
+        c.drawString(x, h - 19.5 * mm, fmt(self.pct) + " %" if self.pct is not None else "–")
+        c.setFillColor(ACCENT)
+        c.setFont("Inter-SemiBold", 9.5)
+        c.drawString(x, 5.6 * mm, self.luokka or "")
+        # Palkki 60–100 %
+        bx, bw, by, bh = 70 * mm, w - 70 * mm - 8 * mm, h / 2 - 0.5 * mm, 2.6 * mm
+        c.setFillColor(colors.white)
+        c.roundRect(bx, by, bw, bh, bh / 2, stroke=0, fill=1)
+        if self.pct is not None:
+            osuus = max(0.0, min(1.0, (self.pct - 60.0) / 40.0))
+            if osuus > 0:
+                c.setFillColor(ACCENT)
+                c.roundRect(bx, by, max(bh, bw * osuus), bh, bh / 2, stroke=0, fill=1)
+        c.setFillColor(MUTED)
+        c.setFont("Inter", 6.6)
+        for p_, ax in ((60, "l"), (70, "c"), (80, "c"), (90, "c"), (100, "r")):
+            xx = bx + bw * (p_ - 60) / 40
+            t = f"{p_} %"
+            if ax == "l":
+                c.drawString(xx, by - 4.2 * mm, t)
+            elif ax == "r":
+                c.drawRightString(xx, by - 4.2 * mm, t)
+            else:
+                c.drawCentredString(xx, by - 4.2 * mm, t)
+        if self.caption:
+            c.drawString(bx, by + bh + 2.6 * mm, self.caption)
+
+
 BRAND_GREEN = colors.HexColor("#6CC193")
 
 
@@ -583,34 +702,8 @@ class ReportDoc(BaseDocTemplate):
                                PageTemplate(id="page", frames=[frame], onPage=self._decorate, onPageEnd=wm)])
 
     def _first(self, c, doc):
-        self._decorate(c, doc)
-        qr = self.ctx.get("qr")
-        if qr:
-            from reportlab.graphics import renderPDF
-            from reportlab.graphics.barcode.qr import QrCodeWidget
-            from reportlab.graphics.shapes import Drawing
-            size = 19 * mm
-            w = QrCodeWidget(qr, barLevel="M")
-            x1, y1, x2, y2 = w.getBounds()
-            d = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
-            d.add(w)
-            qy = self.ctx["hdr_line"] - 2 * mm - size
-            renderPDF.draw(d, c, W - M - size + 1.5 * mm, qy)
-            c.saveState()
-            if self.ctx.get("tarkistus_url"):
-                # Rekisteröity raportti: QR-koodi ja osoite avaavat tarkistussivun myös PDF:stä
-                c.setFont("Inter-Medium", 6.4)
-                c.setFillColor(INK)
-                c.drawRightString(W - M, qy - 2.8 * mm, "Tarkista raportin aitous")
-                c.setFont("Inter", 6.2)
-                c.setFillColor(MUTED)
-                c.drawRightString(W - M, qy - 5.4 * mm, self.ctx["tarkistus_teksti"])
-                c.linkURL(self.ctx["tarkistus_url"], (W - M - size + 1.5 * mm, qy - 6.5 * mm, W - M, qy + size), relative=0)
-            else:
-                c.setFont("Inter", 5.6)
-                c.setFillColor(MUTED)
-                c.drawRightString(W - M, qy - 2.6 * mm, self.ctx.get("qr_label") or "Raportin tunnistetiedot")
-            c.restoreState()
+        # QR-koodi on etusivun otsikkonauhassa, raportin osoite ja tunnus alatunnisteessa
+        self._decorate(c, doc, first=True)
         c.saveState()
         y = 36 * mm
         # Allekirjoitusten väliin AKVERI-leima, keskitettynä allekirjoitusalueen korkeuteen
@@ -654,7 +747,7 @@ class ReportDoc(BaseDocTemplate):
             yy -= 2.3 * mm
         c.restoreState()
 
-    def _decorate(self, c, doc):
+    def _decorate(self, c, doc, first=False):
         ctx = self.ctx
         # Himmeä AKVERI-vesileima sivun taustalle (piirretään ennen sisältöä)
         c.saveState()
@@ -688,18 +781,14 @@ class ReportDoc(BaseDocTemplate):
             c.setFillColor(MUTED)
             if ctx.get("company_line"):
                 c.drawString(x0, y - 11, ctx["company_line"])
-        # Oikean yläkulman rivit: kolmen rivin (rekisteröity raportti) lohko nostetaan, ettei se osu otsikkoviivaan
-        yo = y + 8 if ctx.get("tunnus") else y
-        c.setFont("Inter-Medium", 8)
-        c.setFillColor(INK)
-        c.drawRightString(W - M, yo - 1, ctx["title"])
+        # Oikea yläkulma: testin nimi (etusivulla se on otsikkonauhassa) sekä testinumero ja päiväys
+        if not first:
+            c.setFont("Inter-Medium", 8)
+            c.setFillColor(INK)
+            c.drawRightString(W - M, y - 1, ctx["title"])
         c.setFont("Inter", 7.4)
         c.setFillColor(MUTED)
-        c.drawRightString(W - M, yo - 11, f"Testi nro {ctx['report_no']}  ·  {ctx['date']}")
-        if ctx.get("tunnus"):
-            c.setFont("Inter-Medium", 7.4)
-            c.setFillColor(INK)
-            c.drawRightString(W - M, yo - 20, f"Raportin tunnus {ctx['tunnus']}")
+        c.drawRightString(W - M, y - (1 if first else 11), f"Testi nro {ctx['report_no']}  ·  {ctx['date']}")
         c.setStrokeColor(LINE)
         c.setLineWidth(0.8)
         c.line(M, line_y, W - M, line_y)
@@ -826,13 +915,13 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         sub = f"Tesla {vi['malli']}  ·  {_prof['akku_lyhyt']}"
     year = vehicle.get("vuosimalli") or vi.get("vuosimalli")
     reg = (vehicle.get("rekisteri") or "").strip()
-    head = [P("AKUN KUNTORAPORTTI", "label"), Spacer(1, 2), P(test_kind, "h1"), P(sub, "sub")]
-    meta_line = "  ·  ".join(x for x in ((f"Vuosimalli {year}" if year else None),
-                                         (f"Rekisterinumero <b>{reg}</b>" if reg else None)) if x)
-    if meta_line:
-        head += [Spacer(1, 2), P(meta_line, "sub")]
-    E.extend(head)
-    E.append(Spacer(1, 7 * mm))
+    # Otsikkonauha: testin nimi isoin kirjaimin, auto ja päiväys sekä QR-koodi (osoite ja tunnus alatunnisteessa)
+    meta_line = "  ·  ".join(x for x in ((f"{_t('Vuosimalli')} {year}" if year else None),
+                                         (f"{_t('Rekisterinumero')} {reg}" if reg else None),
+                                         ctx["measured"]) if x)
+    E.append(TitleBand(CW, _t("AKUN KUNTORAPORTTI"), _t(test_kind).upper(), sub, meta_line,
+                       qr=ctx.get("qr"), url=ctx.get("tarkistus_url")))
+    E.append(Spacer(1, 6 * mm))
 
     soh = summ.get("kunto_pct")
     kwh = summ.get("kapasiteetti_kwh")
@@ -862,7 +951,7 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         caption = lahde_txt + (f"  ·  ±{fmt(cap_pct)} %-yks." if cap_pct else "")
     else:
         caption = "Ei laskettavissa"
-    style_ = (s.get("raportin_ulkoasu") or "b").lower()
+    style_ = (s.get("raportin_ulkoasu") or "d").lower()
     _kk0 = r.get("kapasiteetit") or {}
     if style_ == "c":
         items = [("BRUTTO", f"{fmt(kwh)} kWh" if kwh else "–", f"uutena {fmt(r['viite']['kwh'])} kWh"),
@@ -871,6 +960,9 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
                  ("JÄNNITE-ERO", (f"alle {fmt(veh['kenno_resoluutio_mv'], 0)} mV" if cs and (veh.get("kenno_resoluutio_mv") or 0) > 1 and cs["ero_mv"] < veh["kenno_resoluutio_mv"] else f"{fmt(cs['ero_mv'], 0)} mV") if cs else "–",
                   _lkm_txt(cs) if cs else "")]
         E.append(SohBand(soh, CW, caption, summ.get("kunto_luokka"), items))
+        E.append(Spacer(1, 3 * mm))
+    elif style_ == "d":
+        E.append(SohBar(soh, CW, caption, summ.get("kunto_luokka")))
         E.append(Spacer(1, 3 * mm))
     elif style_ == "b":
         E.append(SohGauge(soh, CW, caption, summ.get("kunto_luokka")))
@@ -916,15 +1008,7 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     elif bms.get("nfp_kwh"):
         src_line = (f"{_BRAND['gen']} akunhallinnan oma arvio täyden akun energiasta "
                     f"<b>{fmt(bms['nfp_kwh'])} kWh</b>.")
-    if src_line:
-        E.append(P(src_line, "small"))
-    E.append(Spacer(1, 4 * mm))
-    if summ.get("tulkinta"):
-        # Tulos selkokielellä: ensimmäinen lause lihavoituna, loput sen jatkona (ei erillistä laatikkoa)
-        _osat = summ["tulkinta"].split(". ", 1)
-        _eka = _osat[0] + ("." if len(_osat) > 1 else "")
-        _loput = _osat[1] if len(_osat) > 1 else ""
-        E.append(Paragraph(f"<b>{_t(_eka)}</b> {_t(_loput)}", ST["body"]))
+    # Etusivulla vain tulokset: selkokielinen tulkinta ja akunhallinnan vertailu ovat yhteenvetosivulla
     E.append(Spacer(1, 6 * mm))
 
     # Ajoneuvo ja mittaus
@@ -969,7 +1053,17 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         rows.append([P(a["nimi"], "cellb"), P(a["arvo"], "cell"), Pill(a.get("luokka")), P(a["kuvaus"], "small")])
     E.append(PageBreak())
     E.append(P("Yhteenveto", "h2"))
+    if summ.get("tulkinta"):
+        # Tulos selkokielellä: ensimmäinen lause lihavoituna, loput sen jatkona
+        _osat = summ["tulkinta"].split(". ", 1)
+        _eka = _osat[0] + ("." if len(_osat) > 1 else "")
+        _loput = _osat[1] if len(_osat) > 1 else ""
+        E.append(Paragraph(f"<b>{_t(_eka)}</b> {_t(_loput)}", ST["body"]))
+        E.append(Spacer(1, 2 * mm))
     E.append(P(summ.get("teksti", ""), "body"))
+    if src_line:
+        E.append(Spacer(1, 2 * mm))
+        E.append(P(src_line, "small"))
     E.append(Spacer(1, 5 * mm))
     E.append(P("Tulokset", "h2"))
     E.append(P("Luokat: erinomainen, hyvä, tyydyttävä, heikentynyt ja poikkeava." + (
@@ -1733,7 +1827,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         while A and isinstance(A[0], (PageBreak, CondPageBreak)):
             A.pop(0)
         E.extend(A)
-    doc.build(E, canvasmaker=_numbered_canvas(ctx["report_no"]))
+    doc.build(E, canvasmaker=_numbered_canvas(ctx["report_no"], ctx.get("tunnus"),
+                                              None if ctx.get("tunnus") else ctx.get("qr_label")))
     return out_path
 
 
@@ -1749,8 +1844,10 @@ VARMENNUS = f"Tulokset on luettu auton akunhallinnasta, ja {NIMI} on laskenut ja
             "Mittauksen suorittaja ei voi muuttaa tuloksia."
 
 
-def _numbered_canvas(report_no: str):
-    """Pääsivulla testin numero, muilla sivuilla "Testi nro 2026-00001 · Sivu 3/14" (ks. sivunumero)."""
+def _numbered_canvas(report_no: str, tunnus: str | None = None, tila: str | None = None):
+    """Pääsivulla testin numero, muilla sivuilla "Testi nro 2026-00001 · Sivu 3/14" (ks. sivunumero). Rekisteröidyssä
+    raportissa jokaisen sivun alatunnisteen oikeassa reunassa on lisäksi tarkistusosoite ja raportin tunnus;
+    rekisteröimättömässä tieto siitä, ettei raporttia voi tarkistaa."""
     from reportlab.pdfgen.canvas import Canvas
 
     class NumberedCanvas(Canvas):
@@ -1767,9 +1864,27 @@ def _numbered_canvas(report_no: str):
             for st in self._pages:
                 self.__dict__.update(st)
                 self.saveState()
+                x = W - M
+                if tunnus:
+                    self.setFont("Inter-SemiBold", 6.8)
+                    self.setFillColor(INK)
+                    self.drawRightString(x, 10 * mm, tunnus)
+                    x -= pdfmetrics.stringWidth(tunnus, "Inter-SemiBold", 6.8)
+                    osoite = "akveri.fi/v  ·  "
+                    self.setFillColor(ACCENT)
+                    self.drawRightString(x, 10 * mm, osoite)
+                    # (Linkkinä toimii etusivun QR-koodi; sivunumerointi piirretään vasta lopuksi, jolloin
+                    # linkkimerkintöjä ei voi enää lisätä.)
+                    x -= pdfmetrics.stringWidth(osoite, "Inter-SemiBold", 6.8)
+                elif tila:
+                    self.setFont("Inter-SemiBold", 6.8)
+                    self.setFillColor(INK)
+                    teksti = _t(tila)
+                    self.drawRightString(x, 10 * mm, teksti)
+                    x -= pdfmetrics.stringWidth(teksti, "Inter-SemiBold", 6.8)
                 self.setFont("Inter", 6.8)
                 self.setFillColor(MUTED)
-                self.drawRightString(W - M, 10 * mm, sivunumero(report_no, self._pageNumber, n))
+                self.drawRightString(x, 10 * mm, sivunumero(report_no, self._pageNumber, n) + ("  ·  " if tunnus or tila else ""))
                 self.restoreState()
                 super().showPage()
             super().save()

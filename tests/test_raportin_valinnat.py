@@ -82,7 +82,7 @@ def test_mittauksen_suorittaja():
         st.update_test(tid, mittaaja="Autoliike Esimerkki Oy", lupa="AK7H2QKM4XPC", lupa_tila="rekisteroity")
         txt = _text(report.build(st, tid))
         assert "Mittauksen suorittaja" in txt and "Autoliike Esimerkki Oy" in txt and "Asetusten oletus" not in txt
-        assert "akveri.fi/v/AK-7H2QK-M4XPC" in txt and "Tarkista raportin aitous" in txt
+        assert "akveri.fi/v" in txt and "AK-7H2QK-M4XPC" in txt and "Tarkista raportin aitous" not in txt
         assert "Ei tarkistettavissa" not in txt
         # Yhteenveto palvelimelle sisältää suorittajan
         y = krediitit.Krediitit(st).yhteenveto(st.test(tid))

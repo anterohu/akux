@@ -66,7 +66,7 @@ OLETUSASETUKSET = {
     "kehitysdata_poisto_odottaa": False,
     # Esittelytila ja esimerkkiautot vain testitileille (akveri.fi:n hallinta). Päivittyy palvelimen tiedoista.
     "esittely": False,
-    "raportin_ulkoasu": "b",
+    "raportin_ulkoasu": "d",
     "ajo_lepo_min": 5,          # sama kaikille merkeille; ks. recorder.LEPO_VAHIMMAIS_MIN
     "ajo_loppu_soc": 10,
     "pika_ajo_soc": 20,

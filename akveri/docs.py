@@ -284,7 +284,7 @@ OHJE = [
                 "<b>Lataa akku täyteen</b> edellisenä päivänä. Ajo aloitetaan vähintään 80 %:n varauksesta.",
                 "<b>Aloita mittaus</b> pysäköitynä ja pidä auto hereillä, kunnes ohjelma ilmoittaa kennoryhmien jännitteiden tasaantuneen.",
                 "<b>Aja tavalliseen tapaan.</b> Ajotestissä ajetaan enintään 10 %:n ja täydessä akkutestissä enintään 15 %:n varaukseen. Ohjelma ilmoittaa, kun tavoite on saavutettu.",
-                "<b>Ajon voi jakaa useaan kertaan.</b> Kun pysäköit, valitse <b>Jatka myöhemmin</b> ja sulje ohjelma. Seuraavalla ajokerralla kytke sovitin ja valitse Mittaus-sivulla <b>Jatka</b>. Älä lataa autoa välillä.",
+                "<b>Ajon voi jakaa useaan kertaan.</b> Kun pysäköit, valitse <b>Tallenna ja jatka myöhemmin</b> ja sulje ohjelma. Seuraavalla ajokerralla kytke sovitin ja valitse Mittaus-sivulla <b>Jatka mittausta</b>. Älä lataa autoa välillä.",
                 "<b>Pysäköi lopuksi</b> ja anna akun levätä. Täydessä akkutestissä aloita sen jälkeen lataus täyteen kuten kapasiteettimittauksessa.",
             ]),
             ("ul", [
@@ -310,8 +310,8 @@ OHJE = [
                   "latauskäyrä, huipputeho, latausaika 20 → 80 % ja kennoryhmien suurin jännite-ero latauksen aikana. "
                   "Latausteho riippuu myös laturista ja akun lämpötilasta."),
             ("p", "<b>Itsepurkaustesti.</b> Aloita illalla. Auto lepää 30 minuuttia, minkä jälkeen ohjelma lukee "
-                  "kaikkien kennoryhmien jännitteet. Valitse <b>Jatka myöhemmin</b>, sulje ohjelma ja anna auton "
-                  "seistä yön yli. Aamulla herätä auto, kytke sovitin ja valitse <b>Jatka</b>. Älä aja tai lataa autoa "
+                  "kaikkien kennoryhmien jännitteet. Valitse <b>Tallenna ja jatka myöhemmin</b>, sulje ohjelma ja anna auton "
+                  "seistä yön yli. Aamulla herätä auto, kytke sovitin ja valitse <b>Jatka mittausta</b>. Älä aja tai lataa autoa "
                   "seisonnan aikana. Testi vaatii, että akunhallinta ilmoittaa kennojännitteet 1 mV:n tarkkuudella."),
             ("p", "<b>LFP-akut</b> (esimerkiksi osa Tesla Model 3- ja Model Y -malleista sekä MG4 ja MG ZS EV 51 kWh): "
                   "LFP-kennon lepojännite muuttuu keskimmäisillä varaustiloilla hyvin vähän. Tee itsepurkaustesti heti "

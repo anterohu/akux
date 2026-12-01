@@ -231,9 +231,12 @@ def test_krediitit():
             # 5. Raportissa on tunnus ja QR-koodi tarkistussivulle
             pdf = report.build(app.storage, tid)
             from pypdf import PdfReader
-            teksti = PdfReader(str(pdf)).pages[0].extract_text()
+            sivu = PdfReader(str(pdf)).pages[0]
+            teksti = sivu.extract_text()
             tunnus = kr.muotoile_tunnus(t["lupa"])
-            assert tunnus in teksti and "akveri.fi/v/" in teksti, teksti[:400]
+            assert tunnus in teksti and "akveri.fi/v" in teksti, teksti[:400]
+            linkit = [a.get_object().get("/A", {}).get("/URI", "") for a in sivu.get("/Annots", [])]
+            assert any("akveri.fi/v/" in u for u in linkit), linkit  # QR-koodi on linkki tarkistussivulle
 
             # 6. Uudelleenlaskenta päivittää rekisteröidyn tuloksen, lupa ei kulu
             api.laske_uudelleen({}, {}, tid)
