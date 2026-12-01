@@ -1405,7 +1405,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
             if layout and len(stats["jannitteet"]) == sum(layout):
                 return charts.module_chart(stats["jannitteet"], layout, title, poikkeavat=stats["poikkeavat"])
             return charts.cell_chart(stats["jannitteet"], title, poikkeavat=stats["poikkeavat"],
-                                     xlabel="Lohkojen matalin ja korkein kenno" if _lohko else "Kennoryhmä")
+                                     xlabel="Lohkojen matalin ja korkein kenno" if _lohko else "Kennoryhmä",
+                                     raja_mv=stats.get("poikkeama_raja_mv"))
 
         E.append(_img(main_cell_chart(cs, r.get("kennot_otsikko", "Kennoryhmät")), CW))
         low = r.get("kennot_matala")

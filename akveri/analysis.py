@@ -32,6 +32,9 @@ ERO_RAJAT_NORMAALI = (15, 30, 50)        # erinomainen, hyvä, tyydyttävä
 ERO_RAJAT_JYRKKA = (None, 50, 100)
 
 
+LFP_LAHES_TAYSI = 90.0     # tästä ylöspäin LFP-akun keskivarauksen selitettä ei näytetä
+
+
 def ero_alue(soc=None, chem=None) -> str:
     """Jännitekäyrän alue akkukemian ja varaustilan mukaan.
 
@@ -140,6 +143,10 @@ def classify_cells(cs: dict | None, chem: str | None, res_mv: float | None = Non
     # tai yli nelinkertaisen tavanomaisen hajonnan verran.
     cs["poikkeama_raja_mv"] = max(rajat[1] / 2, 1.5 * (res_mv or 0.0))
     cs["selite"] = ALUE_SELITE.get(alue)
+    # LFP: keskivarauksen selite (pieni ero ei yksin todista tasapainoa) ei koske lähes täyttä akkua, jossa
+    # jännitekäyrä alkaa jo nousta ja ero näkyy. Silloin selitettä ei näytetä.
+    if alue == "lfp_tasainen" and cs.get("soc") is not None and cs["soc"] >= LFP_LAHES_TAYSI:
+        cs["selite"] = None
     vals = [(k + 1, v) for k, v in enumerate(cs.get("jannitteet") or []) if v]
     if len(vals) >= 2:
         vs = [v for _, v in vals]
@@ -1187,7 +1194,7 @@ def _summarize(res):
         if cs.get("alue") == "lfp_taysi":
             parts.append("LFP-akun kennojännitteet eroavat täyteen ladattuna luonnostaan enemmän kuin "
                          "keskivarauksella, ja tämä on huomioitu arviossa.")
-        elif cs.get("alue") == "lfp_tasainen":
+        elif cs.get("alue") == "lfp_tasainen" and (cs.get("soc") is None or cs["soc"] < LFP_LAHES_TAYSI):
             parts.append("LFP-akun kennojen tasapaino arvioidaan luotettavimmin täyden latauksen jälkeen.")
         if cs["poikkeavat"]:
             if (res.get("ajoneuvo") or {}).get("alusta") == "mg":

@@ -65,7 +65,8 @@ def _png(fig) -> bytes:
     return buf.getvalue()
 
 
-def cell_chart(volts: list, title: str, width_mm=174, height_mm=62, poikkeavat=(), xlabel: str = "Kennoryhmä") -> bytes:
+def cell_chart(volts: list, title: str, width_mm=174, height_mm=62, poikkeavat=(), xlabel: str = "Kennoryhmä",
+               raja_mv: float | None = None) -> bytes:
     vals = [v for v in volts if v]
     mean = sum(vals) / len(vals)
     dev = [((v - mean) * 1000) if v else 0 for v in volts]
@@ -75,7 +76,12 @@ def cell_chart(volts: list, title: str, width_mm=174, height_mm=62, poikkeavat=(
     ax.bar(range(1, len(volts) + 1), dev, color=colors, width=0.72, zorder=3)
     ax.axhline(0, color=INK, linewidth=0.7, zorder=4)
     ax.set_xlim(0.3, len(volts) + 0.7)
-    lim = max(5.0, max(abs(x) for x in dev) * 1.25)
+    # Asteikko on vähintään poikkeamarajan levyinen, ja raja piirretään katkoviivana: pienet erot näkyvät
+    # pieninä eivätkä näytä poikkeamilta.
+    lim = max(5.0, (raja_mv or 0) * 1.25, max(abs(x) for x in dev) * 1.25)
+    if raja_mv:
+        for yv in (raja_mv, -raja_mv):
+            ax.axhline(yv, color=INK, linewidth=0.6, linestyle=(0, (4, 4)), alpha=0.45, zorder=2)
     ax.set_ylim(-lim, lim)
     ax.set_ylabel("Poikkeama keskiarvosta (mV)")
     ax.set_xlabel(xlabel)

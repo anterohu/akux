@@ -1453,6 +1453,7 @@
 "Pikatarkastusta ei tehdä Hyundaille eikä Kialle: akunhallinnan kuntoarvio pysyy usein 100 %:ssa, vaikka akku on jo kulunut.": "A quick check is not offered for Hyundai or Kia: the BMS health estimate often stays at 100 % even when the battery has already degraded.",
 "Poikkeama (%)": "Deviation (%)",
 "Poikkeama keskiarvosta (mV)": "Deviation from average (mV)",
+"Poikkeama keskiarvosta · katkoviiva ±{} mV": "Deviation from average · dashed line ±{} mV",
 "Poikkeama keskiarvosta, asteikko ±{} mV": "Deviation from average, scale ±{} mV",
 "Poikkeama on ilmoitettu suhteessa kaikkien ryhmien keskiarvoon.": "The deviation is given relative to the average of all groups.",
 "Poikkeava  ·  {} lohkoa": "Deviating  ·  {} blocks",

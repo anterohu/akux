@@ -232,17 +232,23 @@ function cellSvg(volts, raja = 15) {
   if (!vals.length) return `<div class="empty small">Kennojännitteitä ei vielä vastaanotettu.</div>`;
   const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
   const dev = volts.map(v => (v ? (v - mean) * 1000 : 0));
-  const lim = Math.max(5, ...dev.map(Math.abs)) * 1.15;
+  // Asteikko on aina vähintään poikkeamarajan levyinen: pienet erot näkyvät pieninä, ja rajan ylittävä
+  // ryhmä erottuu katkoviivan yli menevänä.
+  const lim = Math.max(raja, ...dev.map(Math.abs)) * 1.15;
   const W = 960, H = 150, cnt = volts.length, bw = W / cnt;
+  const yr = raja / lim * (H / 2 - 6);
   let bars = "";
   dev.forEach((d, i) => {
     const h = Math.abs(d) / lim * (H / 2 - 6);
     const y = d >= 0 ? H / 2 - h : H / 2;
     bars += `<rect x="${(i * bw + bw * .14).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * .72).toFixed(1)}" height="${Math.max(.8, h).toFixed(1)}" rx="1" fill="${Math.abs(d) > raja ? "var(--bad)" : "var(--accent)"}"><title>Ryhmä ${i + 1}: ${volts[i] ? volts[i].toFixed(4).replace(".", ",") + " V" : "–"} (${d >= 0 ? "+" : ""}${n1(d)} mV)</title></rect>`;
   });
-  return `<svg class="cells" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kennoryhmien poikkeama keskiarvosta">
+  return `<div class="small muted" style="margin-bottom:4px">Poikkeama keskiarvosta · katkoviiva ±${n(raja, 0)} mV</div>
+    <svg class="cells" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kennoryhmien poikkeama keskiarvosta">
+    <line x1="0" x2="${W}" y1="${(H / 2 - yr).toFixed(1)}" y2="${(H / 2 - yr).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="6 6" opacity=".7"/>
+    <line x1="0" x2="${W}" y1="${(H / 2 + yr).toFixed(1)}" y2="${(H / 2 + yr).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="6 6" opacity=".7"/>
     <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--muted)" stroke-width="1"/>${bars}</svg>
-    <div class="row small muted"><span>Ryhmä 1</span><span class="spacer"></span><span>Poikkeama keskiarvosta, asteikko ±${n(lim, 0)} mV</span><span class="spacer"></span><span>Ryhmä ${cnt}</span></div>`;
+    <div class="small muted" style="display:flex;justify-content:space-between;white-space:nowrap"><span>Ryhmä 1</span><span>Ryhmä ${cnt}</span></div>`;
 }
 function n1(x) { return n(x, 1); }
 
