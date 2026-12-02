@@ -216,6 +216,8 @@ class Recorder:
         self._vin_tark_t = -1e18     # valmistenumeron viimeisin tarkistus
         self._auto_vin: str | None = None
         self._vin_ero_kpl = 0          # peräkkäiset tarkistukset, joissa valmistenumero ei täsmää
+        self._i_hist: list[float] = []  # viimeisimmät virtalukemat (mediaani vaihepäätöksiin)
+        self._i_pat: float | None = None
         self.t_start = None
         self.t_phase = None
         self.last_hv = None          # (t, v, i)
@@ -564,6 +566,15 @@ class Recorder:
             pk = v * i / 1000
             self.p_max_kw = max(self.p_max_kw, pk)
             self.p_min_kw = min(self.p_min_kw, pk)
+            # Vaihepäätökset (lepo, ajon alku, kuorma, lataus) tehdään viiden viimeisimmän virtalukeman mediaanista:
+            # yksittäinen vioittunut viesti (esim. −321 A seisovassa autossa) ei aloita ajoa eikä nollaa lepoa.
+            # Energian integrointi käyttää jokaista lukemaa sellaisenaan.
+            self._i_hist.append(i)
+            if len(self._i_hist) > 5:
+                del self._i_hist[0]
+            jarj = sorted(self._i_hist)
+            i_raw, i = i, jarj[(len(jarj) - 1) // 2]
+            self._i_pat = i
             if abs(i) >= KUORMA_A and not self._in_load:
                 self._in_load = True
                 self.load_events += 1
@@ -582,15 +593,15 @@ class Recorder:
                         g["e_jatkon_jalkeen"] = since
             if self.vaihe == "lataus":
                 self.marks["_ner_last"] = st.nominal_remaining_kwh
-            if abs(i) < 1.0:
-                self.last_rest = (t, v, i)
+            if abs(i_raw) < 1.0:
+                self.last_rest = (t, v, i_raw)
 
             self._phase_logic(t, v, i)
 
             if t - self.last_sample_t >= SAMPLE_INTERVAL:
                 self.last_sample_t = t
                 self.pending_samples.append((
-                    t, self.vaihe, v, i, st.soc_ui, st.soc_avg, st.nfp_kwh, st.nominal_remaining_kwh,
+                    t, self.vaihe, v, i_raw, st.soc_ui, st.soc_avg, st.nfp_kwh, st.nominal_remaining_kwh,
                     st.temp_min, st.temp_max, st.cell_v_min, st.cell_v_max,
                     self.e_in, self.e_out, self.ah_in))
                 if len(self.pending_samples) >= 12:
@@ -860,14 +871,14 @@ class Recorder:
 
     def _ajo_odottaa_lepoa(self, t) -> bool:
         """Ennen ajoa virta voi olla hetken yli 3 A (esim. ilmastointi). Ajo alkaa vasta, kun virta on selvästi ajoa."""
-        st = self.app.decoder.state
-        return st.pack_i is not None and abs(st.pack_i) < 20
+        i = self._i_pat if self._i_pat is not None else self.app.decoder.state.pack_i
+        return i is not None and abs(i) < 20
 
-    def _begin_drive(self, t, skipped: bool):
+    def _begin_drive(self, t, skipped: bool, kasin: bool = False):
         rest_min = ((t - self.rest_since) / 60) if self.rest_since else 0.0
         tas = self._tasaantuminen()
         self._snapshot(t, "ajo_alku")
-        self.marks["ajo_alku"] = self._state_mark(t, {"lepo_min": rest_min, "ohitettu": skipped,
+        self.marks["ajo_alku"] = self._state_mark(t, {"lepo_min": rest_min, "ohitettu": skipped, "kasin": kasin,
                                                       "tasaantunut": bool(tas.valmis and not skipped),
                                                       "tasaantuminen": tas.tila(t)})
         self.rest_since = None
@@ -1084,7 +1095,7 @@ class Recorder:
             elif self.vaihe == "keruu":
                 self._finish(t)
             elif self.vaihe == "lepo_ajo_alku":
-                self._begin_drive(t, skipped=True)
+                self._begin_drive(t, skipped=True, kasin=True)
             elif self.vaihe == "ajo":
                 self._end_drive(t, skipped=False)
             elif self.vaihe == "lepo_ajo_loppu":
@@ -1303,6 +1314,7 @@ class Recorder:
                 if a.get("km") and st.odometer_km:
                     out["ajo_km"] = st.odometer_km - a["km"]
                 out["ajo_kwh"] = self.e_out - a.get("e_out", self.e_out)
+                out["lepo_tila"] = ("ohitettu" if a.get("kasin") else "auto_liikkui" if a.get("ohitettu") else "valmis")
                 out["tavoite_saavutettu"] = "tavoite" in self.marks
             if self.tyyppi == KUORMITUS:
                 out["kuorma_tapahtumat"] = self.load_events

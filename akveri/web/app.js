@@ -852,7 +852,13 @@ views.mittaus = {
       const a = m.ajo_alku_soc, z = m.ajo_tavoite_soc, c = m.soc_nyt;
       const p = (a != null && z != null && c != null && a > z) ? Math.max(0, Math.min(100, (a - c) / (a - z) * 100)) : 0;
       const lahto = (m.ajo_kwh || 0) < 0.05 && !m.tavoite_saavutettu;
-      prog = `${lahto ? `<div class="notice good lepo-valmis"><b>Lepo valmis.</b> Voit lähteä ajamaan. Ajo alkaa itsestään, kun auto liikkuu.</div>` : ""}<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>
+      // "Lepo valmis" vain, jos lepo todella valmistui; jos auto lähti kesken levon, kerrotaan se.
+      const lahtoTeksti = m.lepo_tila === "auto_liikkui"
+        ? `<div class="notice">Lepo jäi kesken, koska auto lähti liikkeelle. Kennoryhmät verrataan ajon jälkeen.</div>`
+        : m.lepo_tila === "ohitettu"
+        ? `<div class="notice">Voit lähteä ajamaan. Ajo alkaa itsestään, kun auto liikkuu.</div>`
+        : `<div class="notice good lepo-valmis"><b>Lepo valmis.</b> Voit lähteä ajamaan. Ajo alkaa itsestään, kun auto liikkuu.</div>`;
+      prog = `${lahto ? lahtoTeksti : ""}<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>
         <div class="grid g3" style="margin-top:14px">
           ${miniStat("Varaus nyt", n(c), "%")}
           ${miniStat("Ajettu", m.ajo_km != null ? n(m.ajo_km, 0) : "–", "km")}
