@@ -230,7 +230,14 @@ test('hallinta: asetukset, asiakirjat, lataukset ja IP-rajaus', async (t) => {
   const s = await kirjauduHallintaan(pyynto, aika);
   const put = (body) => pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body });
   assert.equal((await put({ yhteystiedot: { nimi: 'Testi Oy', yTunnus: '123' } })).status, 400);
-  assert.equal((await put({ yhteystiedot: { nimi: 'Testi Oy', yTunnus: '1234567-8', sahkoposti: 'tuki@akveri.fi' } })).status, 200);
+  assert.equal((await put({ yhteystiedot: { nimi: 'Testi Oy', yTunnus: '1234567-8' } })).status, 400);   // väärä tarkistusnumero
+  // Kopioitu tunnus: ajatusviiva tai sitova tavuviiva ja sitovat välilyönnit kelpaavat ja tallentuvat tavallisella viivalla
+  for (const t of ['3342893\u20135', '3342893\u20115', '\u00a03342893-5\u00a0', '3342893 - 5']) {
+    const r = await put({ yhteystiedot: { nimi: 'Testi Oy', yTunnus: t } });
+    assert.equal(r.status, 200, t);
+    assert.equal((await pyynto('/api/sivusto/tiedot')).d.yhteystiedot.yTunnus, '3342893-5', t);
+  }
+  assert.equal((await put({ yhteystiedot: { nimi: 'Testi Oy', yTunnus: '1234567-1', sahkoposti: 'tuki@akveri.fi' } })).status, 200);
   assert.equal((await put({ playLinkki: 'https://example.com/apk' })).status, 400, 'lataus vain Google Playn kautta');
   assert.equal((await put({ playLinkki: 'https://play.google.com/store/apps/details?id=fi.akveri.app' })).status, 200);
   assert.equal((await put({ tuotteet: [{ tuote: 'akveri_testi_1', krediitit: 1 }, { tuote: 'akveri_testi_1', krediitit: 2 }] })).status, 400);

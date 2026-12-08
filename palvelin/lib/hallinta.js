@@ -320,13 +320,25 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     const h = asetukset().huoltotila || {};
     return { tila: HUOLTOTILAT.includes(h.tila) ? h.tila : 'pois', viesti: typeof h.viesti === 'string' && h.viesti.trim() ? h.viesti : HUOLTOVIESTI, muutettu: h.muutettu || null };
   }
+  // Y-tunnuksen tarkistusnumero: painot 7, 9, 10, 5, 8, 4, 2; jakojäännös 0 → 0, 1 → ei kelpaa, muuten 11 − jakojäännös.
+  function yTunnusKelpaa(t) {
+    const p = [7, 9, 10, 5, 8, 4, 2];
+    const j = [...t.slice(0, 7)].reduce((s, c, i) => s + Number(c) * p[i], 0) % 11;
+    return j !== 1 && Number(t[8]) === (j === 0 ? 0 : 11 - j);
+  }
   function tallennaAsetukset(body) {
     const a = asetukset();
     if (body.yhteystiedot) {
       const y = body.yhteystiedot;
       const uusi = {};
       for (const [k, max] of [['nimi', 120], ['yTunnus', 20], ['osoite', 200], ['sahkoposti', 120], ['puhelin', 40]]) uusi[k] = yksiRivi(puhdista(y[k], max));
-      if (uusi.yTunnus && !/^\d{7}-\d$/.test(uusi.yTunnus)) throw new Virhe('Y-tunnus on muotoa 1234567-8.');
+      if (uusi.yTunnus) {
+        // Kopioidussa tunnuksessa on usein ajatusviiva, sitova tavuviiva tai sitova välilyönti tavallisen viivan ja
+        // välilyönnin sijaan: ne muutetaan, jotta oikea tunnus kelpaa.
+        uusi.yTunnus = uusi.yTunnus.replace(/[\u2010-\u2015\u2212\uFE63\uFF0D]/g, '-').replace(/[\s\u200B-\u200D\uFEFF]/g, '');
+        if (!/^\d{7}-\d$/.test(uusi.yTunnus)) throw new Virhe('Y-tunnus on muotoa 1234567-1.');
+        if (!yTunnusKelpaa(uusi.yTunnus)) throw new Virhe('Y-tunnuksen tarkistusnumero ei täsmää. Tarkista tunnus.');
+      }
       if (uusi.sahkoposti && !SAHKOPOSTI.test(uusi.sahkoposti)) throw new Virhe('Tarkista sähköpostiosoite.');
       a.yhteystiedot = uusi;
     }
