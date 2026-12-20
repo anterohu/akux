@@ -341,6 +341,66 @@ test('testitili: mittaus ei kuluta krediittiä ja tarkistus näyttää testimitt
   assert.equal((await pyynto('/api/hallinta/yhteenveto', { evaste: s.evaste })).d.testimittaukset30, 2);
 });
 
+test('maksuton jakso: mittaukset eivät kuluta krediittejä, raportti on aito ja maksut voi ottaa käyttöön myöhemmin', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const tili = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const put = (body) => pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body });
+  assert.equal((await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: { tyyppi: 'pikatarkastus' } })).status, 402, 'ilman krediittejä');
+  assert.equal((await put({ maksuton: true })).status, 200);
+  assert.equal((await pyynto('/api/v1/tila')).d.maksuton, true);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: tili })).d.maksuton, true);
+  const v = await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: { tyyppi: 'ajotesti' } });
+  assert.equal(v.status, 200); assert.equal(v.d.hinta, 0); assert.equal(v.d.maksuton, true); assert.equal(v.d.testi, false);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: tili })).d.saldo, 0);
+  // Peruminen onnistuu myöhemminkin eikä lisää krediittejä; hyvitettävää ei ole
+  aika.t += 3 * 3600000;
+  const v2 = await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: { tyyppi: 'pikatarkastus' } });
+  assert.equal((await pyynto('/api/v1/testi/hyvityspyynto', { method: 'POST', auth: tili, body: { tunnus: v2.d.tunnus, syy: 'x' } })).status, 409);
+  aika.t += 3 * 3600000;
+  assert.equal((await pyynto('/api/v1/testi/peru', { method: 'POST', auth: tili, body: { tunnus: v2.d.tunnus, syy: 'Keskeytyi' } })).status, 200);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: tili })).d.saldo, 0);
+  // Hallinta: hyllytila näkyy tilassa ja yhteenvedossa, eikä maksutonta mittausta voi hyvittää krediitiksi
+  const hv = (u, o = {}) => pyynto('/api/hallinta' + u, { evaste: s.evaste, otsakkeet: s.otsakkeet, ...o });
+  aika.t += 31000;
+  const k1 = await pyynto('/api/hallinta/kirjaudu', { method: 'POST', otsakkeet: s.otsakkeet, body: { sahkoposti: 'omistaja@akveri.fi', salasana: 'pitka-salasana-123', koodi: totp.koodiNyt(s.salaisuus, aika.t) } });
+  s.evaste = k1.h.get('set-cookie').split(';')[0];
+  assert.equal((await hv('/tila')).d.hylly, true);
+  assert.equal((await hv('/yhteenveto')).d.hylly, true);
+  assert.equal((await hv('/testit/' + v.d.tunnus + '/hyvita', { method: 'POST', body: { selite: 'Testi' } })).status, 409);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: tili })).d.saldo, 0);
+  // Maksujen käyttöönotto: seuraava mittaus veloitetaan taas (kirjaudutaan uudelleen, istunto vanheni)
+  aika.t += 31000;
+  const k2 = await pyynto('/api/hallinta/kirjaudu', { method: 'POST', otsakkeet: s.otsakkeet, body: { sahkoposti: 'omistaja@akveri.fi', salasana: 'pitka-salasana-123', koodi: totp.koodiNyt(s.salaisuus, aika.t) } });
+  s.evaste = k2.h.get('set-cookie').split(';')[0];
+  assert.equal((await put({ maksuton: false })).status, 200);
+  assert.equal((await pyynto('/api/v1/tila')).d.maksuton, false);
+  assert.equal((await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: { tyyppi: 'pikatarkastus' } })).status, 402);
+  const a = (await pyynto('/api/hallinta/asetukset', { evaste: s.evaste })).d;
+  assert.equal(a.maksuton, false);
+});
+
+test('krediitit hyllyllä: sivustolla ei puhuta krediiteistä, hinnoista eikä ostoista millään kielellä', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const put = (body) => pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body });
+  const polut = ['/', '/en', '/sv', '/ehdot', '/tietosuoja', '/yhteystiedot', '/tarkista', '/en/terms', '/en/privacy', '/en/contact', '/en/verify',
+    '/sv/villkor', '/sv/dataskydd', '/sv/kontakt', '/sv/kontrollera', '/v/AK0000000000'];
+  const KIELLETYT = /krediit|credit|kredit|\bhinta\b|hinnat|\bprices?\b|\bpriser\b|\bpris\b|maksetaan|\bostot?\b|\bostaa\b|purchas|\bköp\b|maksuton|free of charge|kostnadsfri|id="hinta"/i;
+  const hae = async (p) => String((await pyynto(p)).d);
+  // Oletuksena krediitit ovat käytössä: hinta näkyy
+  assert.match(await hae('/'), /id="hinta"/);
+  assert.equal((await put({ maksuton: true })).status, 200);
+  for (const p of polut) {
+    const html = (await hae(p)).replace(/<[^>]+>/g, ' ');
+    const m = html.match(KIELLETYT);
+    assert.equal(m, null, `${p}: "${m && html.slice(Math.max(0, m.index - 60), m.index + 40)}"`);
+  }
+  assert.doesNotMatch(await hae('/'), /href="#hinta"/);
+  assert.equal((await put({ maksuton: false })).status, 200);
+  assert.match(await hae('/en'), /Credits|credits/);
+});
+
 test('hallinnan istunto päättyy 30 minuutin käyttämättömyyden jälkeen', async (t) => {
   const { pyynto, aika } = await kaynnista(t);
   const s = await kirjauduHallintaan(pyynto, aika);
@@ -556,7 +616,7 @@ test('tietosuoja ja anonyymi aineisto: oma raportti ja tili pois, tiedot ladatta
 
 test('alasivut kolmella kielellä: ajan tasalla, reitit, kielivalinta, ei suomea englannin- ja ruotsinkielisillä sivuilla', async (t) => {
   const sivut = require('../sivut');
-  for (const s of sivut.kaikki()) assert.equal(fs.readFileSync(path.join(__dirname, '..', 'sivusto', s.tiedosto), 'utf8'), s.sisalto, `${s.tiedosto} on ajan tasalla (aja node palvelin/sivut.js)`);
+  for (const s of sivut.tiedostot()) assert.equal(fs.readFileSync(path.join(__dirname, '..', 'sivusto', s.tiedosto), 'utf8'), s.sisalto, `${s.tiedosto} on ajan tasalla (aja node palvelin/sivut.js)`);
   const { pyynto, palvelin } = await kaynnista(t);
   const SUOMEA = /\b(ja|tai|Tarkista|raportti\w*|mittau\w*|Yhteystiedot|Käyttöehdot|Tietosuoja\w*|sähköposti|Lähetä|Viesti|Kysymys)\b/;
   for (const s of sivut.kaikki()) {

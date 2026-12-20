@@ -183,7 +183,8 @@ class Storage:
             self.db.execute("ALTER TABLE tests ADD COLUMN riippumaton INTEGER")
         # 2.0: testilupa (akveri.fi) ja esittelytilan merkintä. Vanhoilla mittauksilla sarakkeet jäävät tyhjiksi.
         for col, typ in (("lupa", "TEXT"), ("lupa_tila", "TEXT"), ("lupa_varattu", "REAL"),
-                         ("lupa_peruttavissa", "REAL"), ("lupa_testi", "INTEGER"), ("demo", "INTEGER")):
+                         ("lupa_peruttavissa", "REAL"), ("lupa_testi", "INTEGER"), ("demo", "INTEGER"),
+                         ("lupa_maksuton", "INTEGER")):
             if col not in tcols:
                 self.db.execute(f"ALTER TABLE tests ADD COLUMN {col} {typ}")
 

@@ -324,10 +324,58 @@ const TEKSTIT = {
   }
 };
 
+
+// Krediitit hyllyllä: sivujen versiot (<sivu>.hylly.html), joissa ei puhuta krediiteistä, ostoista eikä hinnoista.
+// Muunnos tehdään tarkoilla korvauksilla: jos lähdeteksti muuttuu eikä kohta enää löydy, generointi pysähtyy.
+const HYLLY = {
+  ehdot: {
+    fi: [['3. Krediitit ja maksaminen', null], [' Vastuu rajoittuu kaikissa tapauksissa kyseisestä mittauksesta maksettuun hintaan, ellei pakottava lainsäädäntö muuta edellytä.', ''],
+      ['kierretään krediittien veloitus tai raportin tarkistus', 'kierretään raportin tarkistus'],
+      [' Digitaalisen sisällön toimitus alkaa heti oston jälkeen, kun asiakas on ostaessaan antanut siihen suostumuksensa.', '']],
+    en: [['3. Credits and payment', null], [' In all cases, liability is limited to the price paid for the test in question, unless mandatory law requires otherwise.', ''],
+      ['circumvents the charging of credits or the verification of reports', 'circumvents the verification of reports'],
+      [' Delivery of digital content begins immediately after purchase when the customer has given consent to this at the time of purchase.', '']],
+    sv: [['3. Krediter och betalning', null], [' Ansvaret är i alla fall begränsat till det pris som betalats för testet i fråga, om inte tvingande lagstiftning kräver annat.', ''],
+      ['kringgår debiteringen av krediter eller kontrollen av rapporter', 'kringgår kontrollen av rapporter'],
+      [' Leveransen av digitalt innehåll börjar direkt efter köpet, när kunden har gett sitt samtycke till det vid köpet.', '']]
+  },
+  tietosuoja: {
+    fi: [[/<li><b>Ostot:<\/b>[^\n]*<\/li>\n/, ''], [', krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus)', ''],
+      [' Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan.', ''], [' Ostojen tarkistuksessa palvelu on yhteydessä Googlen rajapintaan.', ''],
+      ['Sovelluksen Krediitit-näkymässä', 'Sovelluksen Tili-näkymässä'], ['(sovelluksen Krediitit-sivulla)', '(sovelluksen Tili-sivulla)'],
+      [' Tilin poiston jälkeen krediittien kirjanpito ja ostotiedot säilytetään kirjanpitolain edellyttämän ajan; niissä on vain satunnainen tilitunnus.', '']],
+    en: [[/<li><b>Purchases:<\/b>[^\n]*<\/li>\n/, ''], [', to keep records of credits (legal obligation and contract)', ''],
+      [' Records of credits are kept for the period required by the Finnish Accounting Act.', ''], [' To verify purchases, the service connects to Google\'s interface.', ''],
+      ["In the app's Credits view", "In the app's Account view"], ['(shown on the Credits page in the app)', '(shown on the Account page in the app)'],
+      [' After an account is deleted, credit records and purchase details are kept for the period required by the Accounting Act; they contain only the random account ID.', '']],
+    sv: [[/<li><b>Köp:<\/b>[^\n]*<\/li>\n/, ''], [', för bokföringen av krediter (rättslig förpliktelse och avtal)', ''],
+      [' Bokföringen av krediter sparas den tid som bokföringslagen kräver.', ''], [' Vid kontrollen av köp kommunicerar tjänsten med Googles gränssnitt.', ''],
+      ['I appens vy Krediter', 'I appens vy Konto'], ['(på sidan Krediter i appen)', '(på sidan Konto i appen)'],
+      [' När ett konto har raderats sparas bokföringen av krediter och köpuppgifterna den tid som bokföringslagen kräver; de innehåller endast det slumpmässiga konto-id:t.', '']]
+  }
+};
+function hyllyksi(nimi, kieli, teksti) {
+  let x = teksti;
+  for (const [mista, mihin] of (HYLLY[nimi] || {})[kieli] || []) {
+    if (mihin === null) {
+      // Koko numeroitu osio pois, ja seuraavien osioiden numerot pienenevät yhdellä.
+      const re = new RegExp(`<h2>${mista.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</h2>\\n[\\s\\S]*?(?=<h2>)`);
+      if (!re.test(x)) throw new Error(`Hyllyversio: osiota "${mista}" ei löydy (${nimi}, ${kieli})`);
+      const n = Number(mista.split('.')[0]);
+      x = x.replace(re, '').replace(/<h2>(\d+)\./g, (m, k) => (Number(k) > n ? `<h2>${Number(k) - 1}.` : m));
+      continue;
+    }
+    const ennen = x;
+    x = typeof mista === 'string' ? x.split(mista).join(mihin) : x.replace(mista, mihin);
+    if (x === ennen) throw new Error(`Hyllyversio: kohtaa "${String(mista).slice(0, 50)}" ei löydy (${nimi}, ${kieli})`);
+  }
+  return x;
+}
+
 const SIVUT = ['tarkista', 'yhteystiedot', 'ehdot', 'tietosuoja'];
 const TIEDOSTO = (sivu, kieli) => kieli === 'fi' ? `${sivu}.html` : `${sivu}-${kieli}.html`;
 
-function sivu(nimi, kieli) {
+function sivu(nimi, kieli, hylly = false) {
   const k = KIELET[kieli], t = TEKSTIT[nimi][kieli];
   const kotipolku = k.polku === '/' ? '/' : k.polku;
   const ankkuri = (a) => (k.polku === '/' ? '/' : k.polku) + '#' + a;
@@ -337,13 +385,13 @@ function sivu(nimi, kieli) {
   let sisalto;
   if (t.sisalto) {
     sisalto = t.sisalto.replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])
-      .replace('AIHEET', (t.aiheet || []).map((a, i) => `<option value="${e(TEKSTIT.yhteystiedot.fi.aiheet[i])}">${e(a)}</option>`).join(''));
+      .replace('AIHEET', (t.aiheet || []).map((a, i) => (hylly && i === 2 ? '' : `<option value="${e(TEKSTIT.yhteystiedot.fi.aiheet[i])}">${e(a)}</option>`)).join(''));
   } else {
     // Käyttöehdot ja tietosuojaseloste: suomenkielinen teksti voidaan korvata hallinnassa muokatulla (data-asiakirja).
     sisalto = `<section class="leveys"><article class="proosa"${kieli === 'fi' ? ` data-asiakirja="${nimi}"` : ''}>
 <h1>${e(t.h1)}</h1><p class="paivays" id="asiakirja-versio">${t.huomio ? e(t.huomio) : ''}</p>
 <div class="asiakirja-teksti">
-${t.teksti.replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])}
+${(hylly ? hyllyksi(nimi, kieli, t.teksti) : t.teksti).replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])}
 </div></article></section>`;
   }
   return `<!doctype html>
@@ -362,7 +410,7 @@ ${JARJESTYS.map(x => `<link rel="alternate" hreflang="${x}" href="https://akveri
 <div class="yla-tausta"><header class="leveys yla">
   <a class="logo" href="${kotipolku}" aria-label="${e(k.logo)}">${LOGO}<span>AKVERI</span></a>
   ${valikkonappi(k, kielet)}
-  <nav class="valikko" id="paavalikko" aria-label="${e(k.paavalikko)}"><a href="${ankkuri('miten')}">${e(k.valikko[0])}</a><a href="${ankkuri('hinta')}">${e(k.valikko[1])}</a><a href="${SIVUPOLUT.tarkista[kieli]}">${e(k.valikko[2])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(k.valikko[3])}</a><span class="kielet" role="group" aria-label="${e(k.kieliValikko)}">${kielet}</span><a class="nappi pieni" href="${ankkuri('lataa')}">${e(k.valikko[4])}</a></nav>
+  <nav class="valikko" id="paavalikko" aria-label="${e(k.paavalikko)}"><a href="${ankkuri('miten')}">${e(k.valikko[0])}</a>${hylly ? '' : `<a href="${ankkuri('hinta')}">${e(k.valikko[1])}</a>`}<a href="${SIVUPOLUT.tarkista[kieli]}">${e(k.valikko[2])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(k.valikko[3])}</a><span class="kielet" role="group" aria-label="${e(k.kieliValikko)}">${kielet}</span><a class="nappi pieni" href="${ankkuri('lataa')}">${e(k.valikko[4])}</a></nav>
 </header></div>
 <main>
 
@@ -385,13 +433,17 @@ function kaikki() {
   for (const s of SIVUT) for (const k of JARJESTYS) t.push({ sivu: s, kieli: k, polku: SIVUPOLUT[s][k], tiedosto: TIEDOSTO(s, k), sisalto: sivu(s, k) });
   return t;
 }
+// Kaikki kirjoitettavat tiedostot: tavalliset ja hyllyversiot (krediitit hyllyllä)
+function tiedostot() {
+  return kaikki().flatMap(s => [s, { ...s, tiedosto: s.tiedosto.replace(/\.html$/, '.hylly.html'), sisalto: sivu(s.sivu, s.kieli, true), hylly: true }]);
+}
 
 // Reitit server.js:lle: osoite → tiedosto
 function reitit() { return Object.fromEntries(kaikki().map(s => [s.polku, s.tiedosto])); }
 
-module.exports = { kaikki, reitit, TEKSTIT };
+module.exports = { kaikki, tiedostot, reitit, TEKSTIT };
 
 if (require.main === module) {
-  for (const s of kaikki()) fs.writeFileSync(path.join(__dirname, 'sivusto', s.tiedosto), s.sisalto);
-  console.log('Alasivut kirjoitettu: ' + kaikki().map(s => s.tiedosto).join(', '));
+  for (const s of tiedostot()) fs.writeFileSync(path.join(__dirname, 'sivusto', s.tiedosto), s.sisalto);
+  console.log('Alasivut kirjoitettu: ' + tiedostot().map(s => s.tiedosto).join(', '));
 }

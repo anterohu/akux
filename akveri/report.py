@@ -828,7 +828,7 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     if test and _kr.tulos_odottaa(test):
         raise ValueError("Raportti muodostetaan, kun se on rekisteröity akveri.fi-palveluun. Tarkista verkkoyhteys.")
     if test and not _kr.tulos_naytettavissa(test):
-        raise ValueError("Mittauksen testilupa on peruttu ja krediitti palautettu, joten raporttia ei tehdä.")
+        raise ValueError("Mittauksen testilupa on peruttu, joten raporttia ei tehdä.")
     r = test["tulos"] or {}
     if "virhe" in r or "keskeneräinen" in r or not r.get("yhteenveto"):
         raise ValueError("Mittauksesta ei ole valmista tulosta.")

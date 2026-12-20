@@ -64,6 +64,11 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
       res.setHeader('Cache-Control', 'no-store');
     }
+    // Krediitit hyllyllä: sivuista näytetään versio, jossa ei puhuta krediiteistä eikä hinnoista (etusivu.js, sivut.js).
+    if (nimi.endsWith('.html') && !HALLINNAN_TIEDOSTOT.has(nimi) && sovellus.maksutonJakso()) {
+      const h = nimi.replace(/\.html$/, '.hylly.html');
+      if (fs.existsSync(path.join(SIVUSTO, h))) nimi = h;
+    }
     const tiedosto = path.join(SIVUSTO, nimi);
     fs.readFile(tiedosto, (err, buf) => {
       if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Sivua ei löydy'); }

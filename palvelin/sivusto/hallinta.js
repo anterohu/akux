@@ -29,9 +29,25 @@
   function virhe(kohde) { return function (e) { ilmoita(e.message, false, kohde); }; }
 
   function naytaNakyma(n) {
-    ['alustus', 'kirjautuminen', 'hallinta'].forEach(function (x) { $('#nakyma-' + x).classList.toggle('piilossa', x !== n); });
-    $('#ylavalikko').classList.toggle('piilossa', n !== 'hallinta');
-    if (n === 'hallinta') valitse('yleiskatsaus');
+    var nayta = function () {
+      ['alustus', 'kirjautuminen', 'hallinta'].forEach(function (x) { $('#nakyma-' + x).classList.toggle('piilossa', x !== n); });
+      $('#ylavalikko').classList.toggle('piilossa', n !== 'hallinta');
+    };
+    if (n !== 'hallinta') return nayta();
+    // Myynnin tila haetaan ennen näkymän avaamista, jotta oikeat välilehdet näkyvät heti.
+    api('/tila').then(function (t) { asetaHylly(t.hylly); nayta(); valitse('yleiskatsaus'); }).catch(function (e) { nayta(); ilmoita(e.message, false); });
+  }
+  // Myynti hyllyllä (hallinnan asetus): hinnat, ostot, saldot ja kirjanpito piilotetaan koko hallinnasta.
+  var HYLLY = false, hyvitysValinta = null;
+  function asetaHylly(h) {
+    HYLLY = !!h;
+    document.body.classList.toggle('hylly', HYLLY);
+    document.querySelectorAll('[data-hylly]').forEach(function (b) { b.textContent = b.getAttribute(HYLLY ? 'data-hylly' : 'data-myynti'); });
+    // Valikon vaihtoehto poistetaan kokonaan (piilotettu vaihtoehto näkyisi osassa selaimia ja ruudunlukijoissa).
+    var s = $('#testi-suodatin');
+    if (!hyvitysValinta) hyvitysValinta = $('#suodatin-hyvitys');
+    if (HYLLY && hyvitysValinta.parentNode) { if (s.value === 'hyvityspyynnot') s.value = ''; hyvitysValinta.remove(); }
+    if (!HYLLY && !hyvitysValinta.parentNode) s.insertBefore(hyvitysValinta, s.options[1] || null);
   }
   function valitse(v) {
     document.querySelectorAll('#valilehdet button').forEach(function (b) { b.classList.toggle('valittu', b.getAttribute('data-v') === v); });
@@ -216,17 +232,20 @@
     },
     yleiskatsaus: function () {
       api('/yhteenveto').then(function (d) {
+        asetaHylly(d.hylly);
         var k = tyhjenna($('#tunnusluvut'));
-        [['Tilejä', d.tilit], ['Krediittejä tileillä', d.krediititTileilla], ['Mittauksia 30 pv', d.testit30], ['Rekisteröityjä raportteja 30 pv', d.raportit30],
-         ['Avoimia testilupia', d.avoimetLuvat], ['Avoimia hyvityspyyntöjä', d.hyvityspyynnot], ['Ostoja 30 pv', d.ostot30], ['Uusia viestejä', d.uudetViestit]]
+        (HYLLY ? [['Tilejä', d.tilit], ['Mittauksia 30 pv', d.testit30], ['Rekisteröityjä raportteja 30 pv', d.raportit30], ['Avoimia testilupia', d.avoimetLuvat], ['Uusia viestejä', d.uudetViestit]]
+          : [['Tilejä', d.tilit], ['Krediittejä tileillä', d.krediititTileilla], ['Mittauksia 30 pv', d.testit30], ['Rekisteröityjä raportteja 30 pv', d.raportit30],
+         ['Avoimia testilupia', d.avoimetLuvat], ['Avoimia hyvityspyyntöjä', d.hyvityspyynnot], ['Ostoja 30 pv', d.ostot30], ['Uusia viestejä', d.uudetViestit]])
           .forEach(function (x) { var c = el('div', null, 'kortti'); c.appendChild(el('b', x[1])); c.appendChild(el('span', x[0])); k.appendChild(c); });
         var h = tyhjenna($('#huomiot'));
         h.appendChild(el('h2', 'Tila'));
         var ul = el('ul', null, 'lista');
-        ul.appendChild(el('li', d.googleKaytossa ? 'Google Play -ostojen tarkistus on käytössä.' : 'Google Play -ostojen tarkistus EI ole käytössä' + (d.googleVirhe ? ': ' + d.googleVirhe : '. Lisää palvelutilin avain ja sovelluksen paketti Hallintatyökalun AKVERI-välilehdellä.')));
-        ul.appendChild(el('li', d.kirjanpitoEhja ? 'Krediittien kirjanpito on eheä (' + d.kirjanpitoRiveja + ' riviä).' : 'VAROITUS: krediittien kirjanpidon tarkisteketju ei täsmää. Kirjanpitoa on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
+        if (!HYLLY) ul.appendChild(el('li', d.googleKaytossa ? 'Google Play -ostojen tarkistus on käytössä.' : 'Google Play -ostojen tarkistus EI ole käytössä' + (d.googleVirhe ? ': ' + d.googleVirhe : '. Lisää palvelutilin avain ja sovelluksen paketti Hallintatyökalun AKVERI-välilehdellä.')));
+        if (!HYLLY) ul.appendChild(el('li', d.kirjanpitoEhja ? 'Krediittien kirjanpito on eheä (' + d.kirjanpitoRiveja + ' riviä).' : 'VAROITUS: krediittien kirjanpidon tarkisteketju ei täsmää. Kirjanpitoa on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
+        else if (!d.kirjanpitoEhja) ul.appendChild(el('li', 'VAROITUS: palvelimen tietojen tarkisteketju ei täsmää. Tietoja on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
         ul.appendChild(el('li', d.viimeisinVarmuuskopio ? 'Viimeisin varmuuskopio: ' + d.viimeisinVarmuuskopio : 'Varmuuskopiota ei ole vielä otettu.'));
-        if (d.testitilit && d.testitilit.length) ul.appendChild(el('li', 'Testitilejä käytössä: ' + d.testitilit.join(', ') + '. Niiden mittaukset eivät kuluta krediittejä ja näkyvät tarkistussivulla testimittauksina. Esittelytila ja esimerkkiautot näkyvät sovelluksessa vain testitileillä. Testimittauksia 30 pv: ' + d.testimittaukset30 + '.'));
+        if (d.testitilit && d.testitilit.length) ul.appendChild(el('li', 'Testitilejä käytössä: ' + d.testitilit.join(', ') + (HYLLY ? '. Niiden mittaukset näkyvät tarkistussivulla testimittauksina.' : '. Niiden mittaukset eivät kuluta krediittejä ja näkyvät tarkistussivulla testimittauksina.') + ' Esittelytila ja esimerkkiautot näkyvät sovelluksessa vain testitileillä. Testimittauksia 30 pv: ' + d.testimittaukset30 + '.'));
         ul.appendChild(el('li', 'Palvelimen versio: ' + (d.versio || 'tuntematon')));
         h.appendChild(ul);
       }).catch(virhe());
@@ -270,7 +289,7 @@
       api('/asetukset').then(function (a) {
         var y = a.yhteystiedot || {};
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
-        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin;
+        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
         $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || '';
         asiakirjat = a.asiakirjat || {}; naytaAsiakirja();
@@ -305,8 +324,8 @@
 
   function haeTilit(haku) {
     api('/tilit?haku=' + encodeURIComponent(haku)).then(function (d) {
-      taulu($('#tilitaulu'), ['Tili', 'Luotu', '#Saldo', 'Muistiinpano', 'Tila', ''], d.tilit, function (t) {
-        var tr = el('tr'); solu(tr, t.id, 'tunnus'); solu(tr, aika(t.luotu)); solu(tr, t.saldo, 'luku'); solu(tr, t.muistiinpano); solu(tr, (t.suljettu ? 'Suljettu' : 'Käytössä') + (t.testitili ? ' · testitili' : ''));
+      taulu($('#tilitaulu'), HYLLY ? ['Tili', 'Luotu', 'Muistiinpano', 'Tila', ''] : ['Tili', 'Luotu', '#Saldo', 'Muistiinpano', 'Tila', ''], d.tilit, function (t) {
+        var tr = el('tr'); solu(tr, t.id, 'tunnus'); solu(tr, aika(t.luotu)); if (!HYLLY) solu(tr, t.saldo, 'luku'); solu(tr, t.muistiinpano); solu(tr, (t.suljettu ? 'Suljettu' : 'Käytössä') + (t.testitili ? ' · testitili' : ''));
         solu(tr, '').appendChild(nappi('Avaa', function () { avaaTili(t.id); })); return tr;
       });
     }).catch(virhe());
@@ -315,10 +334,10 @@
     api('/tilit/' + id).then(function (d) {
       var k = tyhjenna($('#tilitiedot')); k.classList.remove('piilossa');
       k.appendChild(el('h2', 'Tili ' + d.tili.id));
-      k.appendChild(el('p', 'Saldo ' + d.tili.saldo + ' krediittiä · luotu ' + aika(d.tili.luotu) + (d.tili.suljettu ? ' · SULJETTU' : '') + (d.tili.testitili ? ' · TESTITILI' : '')));
+      k.appendChild(el('p', (HYLLY ? 'Luotu ' : 'Saldo ' + d.tili.saldo + ' krediittiä · luotu ') + aika(d.tili.luotu) + (d.tili.suljettu ? ' · SULJETTU' : '') + (d.tili.testitili ? ' · TESTITILI' : '')));
       var tt = el('div', null, 'kortti');
       tt.appendChild(el('h3', 'Testitili'));
-      tt.appendChild(el('p', 'Testitilin mittaukset eivät kuluta krediittejä. Tarkistussivu ja raportti merkitsevät ne testimittauksiksi, joten niitä ei voi käyttää todistuksena. Käytä omaan testaukseen ennen krediittien käyttöönottoa. Oikeisiin raportteihin lisää omalle tilille krediittejä.'));
+      tt.appendChild(el('p', HYLLY ? 'Tarkistussivu ja raportti merkitsevät testitilin mittaukset testimittauksiksi, joten niitä ei voi käyttää todistuksena. Käytä testitiliä omaan testaukseen.' : 'Testitilin mittaukset eivät kuluta krediittejä. Tarkistussivu ja raportti merkitsevät ne testimittauksiksi, joten niitä ei voi käyttää todistuksena. Käytä omaan testaukseen ennen krediittien käyttöönottoa. Oikeisiin raportteihin lisää omalle tilille krediittejä.'));
       tt.appendChild(nappi(d.tili.testitili ? 'Poista testitila' : 'Merkitse testitiliksi', function () {
         api('/tilit/' + id + '/tila', { method: 'POST', body: { testitili: !d.tili.testitili } }).then(function () { ilmoita(d.tili.testitili ? 'Testitila poistettu.' : 'Tili on nyt testitili.', true); avaaTili(id); haeTilit(''); }).catch(virhe());
       }, d.tili.testitili ? 'vaara' : 'toissijainen'));
@@ -329,7 +348,7 @@
       var b = el('button', 'Kirjaa', 'nappi'); b.type = 'submit';
       f.appendChild(m); f.appendChild(s); f.appendChild(b);
       f.addEventListener('submit', function (e) { e.preventDefault(); api('/tilit/' + id + '/krediitit', { method: 'POST', body: { muutos: Number(m.value), selite: s.value } }).then(function () { ilmoita('Krediitit kirjattu.', true); avaaTili(id); haeTilit($('#tili-haku').value); }).catch(virhe()); });
-      k.appendChild(el('h3', 'Krediittien lisäys tai vähennys')); k.appendChild(f);
+      if (!HYLLY) { k.appendChild(el('h3', 'Krediittien lisäys tai vähennys')); k.appendChild(f); }
       var f2 = el('form', null, 'rivi-lomake'); var mm = el('input'); mm.value = d.tili.muistiinpano; mm.placeholder = 'Muistiinpano (esim. oma tili)'; mm.setAttribute('aria-label', 'Muistiinpano');
       var b2 = el('button', 'Tallenna muistiinpano', 'nappi toissijainen'); b2.type = 'submit'; f2.appendChild(mm); f2.appendChild(b2);
       f2.addEventListener('submit', function (e) { e.preventDefault(); api('/tilit/' + id + '/tila', { method: 'POST', body: { muistiinpano: mm.value } }).then(function () { ilmoita('Tallennettu.', true); haeTilit(''); }).catch(virhe()); });
@@ -343,14 +362,14 @@
       pt.appendChild(el('p')).appendChild(nappi('Lataa tilin tiedot', function () {
         api('/tilit/' + id + '/tiedot').then(function (x) { lataaTiedosto('akveri-tili-' + id + '.json', JSON.stringify(x, null, 2)); }).catch(virhe());
       }));
-      pt.appendChild(el('p', 'Poisto: tili lakkaa toimimasta ja sen tunnistetiedot poistetaan. Avoimet testiluvat perutaan ja hyvityspyyntöjen tekstit poistetaan. Krediittien kirjanpito ja ostot säilytetään kirjanpitolain edellyttämän ajan (niissä on vain satunnainen tilitunnus). Rekisteröidyt raportit säilyvät tarkistusta varten, ellei niitä valita poistettaviksi. Anonyymi mittausaineisto ei sisällä tunnisteita, joten se ei muutu. Poistoa ei voi perua.'));
+      pt.appendChild(el('p', (HYLLY ? 'Poisto: tili lakkaa toimimasta ja sen tunnistetiedot poistetaan. Avoimet testiluvat perutaan. ' : 'Poisto: tili lakkaa toimimasta ja sen tunnistetiedot poistetaan. Avoimet testiluvat perutaan ja hyvityspyyntöjen tekstit poistetaan. Krediittien kirjanpito ja ostot säilytetään kirjanpitolain edellyttämän ajan (niissä on vain satunnainen tilitunnus). ') + 'Rekisteröidyt raportit säilyvät tarkistusta varten, ellei niitä valita poistettaviksi. Anonyymi mittausaineisto ei sisällä tunnisteita, joten se ei muutu. Poistoa ei voi perua.'));
       var pf = el('form', null, 'rivi-lomake'); var pv = el('input'); pv.placeholder = 'Kirjoita tilitunnus vahvistukseksi'; pv.setAttribute('aria-label', 'Vahvistus');
       var pr = el('label', null, 'valinta'); var prc = el('input'); prc.type = 'checkbox'; pr.appendChild(prc); pr.appendChild(el('span', ' Poista myös tilin raporttien tiedot tarkistuspalvelusta'));
       var pb = el('button', 'Poista tilin tiedot', 'nappi vaara'); pb.type = 'submit'; pf.appendChild(pv); pf.appendChild(pb);
       pf.addEventListener('submit', function (e) { e.preventDefault(); api('/tilit/' + id, { method: 'DELETE', body: { vahvista: pv.value.trim(), raportit: prc.checked } }).then(function (x) { ilmoita('Tilin tiedot poistettu' + (x.raportteja ? ' (raportteja ' + x.raportteja + ').' : '.'), true); $('#tilitiedot').classList.add('piilossa'); haeTilit(''); }).catch(virhe()); });
       pt.appendChild(el('p')).appendChild(pr); pt.appendChild(pf); k.appendChild(pt);
-      k.appendChild(el('h3', 'Kirjanpito'));
-      var t1 = el('table'); var w1 = el('div', null, 'taulukko'); w1.appendChild(t1); k.appendChild(w1);
+      var t1 = el('table'); var w1 = el('div', null, 'taulukko'); w1.appendChild(t1);
+      if (!HYLLY) { k.appendChild(el('h3', 'Kirjanpito')); k.appendChild(w1); }
       taulu(t1, ['Aika', 'Tili', '#Muutos', 'Syy', 'Viite', 'Selite', 'Tekijä'], d.kirjanpito, kirjanpitorivi);
       k.appendChild(el('h3', 'Testit'));
       var t2 = el('table'); var w2 = el('div', null, 'taulukko'); w2.appendChild(t2); k.appendChild(w2);
@@ -364,13 +383,13 @@
   }
   function piirraTestit(taulukko, testit) {
     var paivita = function () { if (taulukko.id === 'testitaulu') haeTestit(); else if (testit[0]) avaaTili(testit[0].tili); };
-    taulu(taulukko, ['Tunnus', 'Tili', 'Aloitettu', 'Tila', 'Auto ja tulos', 'Hyvityspyyntö', ''], testit, function (t) {
+    taulu(taulukko, HYLLY ? ['Tunnus', 'Tili', 'Aloitettu', 'Tila', 'Auto ja tulos', ''] : ['Tunnus', 'Tili', 'Aloitettu', 'Tila', 'Auto ja tulos', 'Hyvityspyyntö', ''], testit, function (t) {
       var tr = el('tr'); var a = el('a', tunnus(t.tunnus), 'tunnus'); a.href = '/v/' + t.tunnus; a.target = '_blank'; a.rel = 'noopener'; solu(tr, '').appendChild(a);
-      solu(tr, t.tili, 'tunnus'); solu(tr, aika(t.varattu)); solu(tr, (TILAT[t.tila] || t.tila) + (t.hyvitetty ? ' (hyvitetty)' : '') + (t.testi ? ' · testi' : ''));
+      solu(tr, t.tili, 'tunnus'); solu(tr, aika(t.varattu)); solu(tr, (TILAT[t.tila] || t.tila) + (t.hyvitetty && !HYLLY ? ' (hyvitetty)' : '') + (t.testi ? ' · testi' : ''));
       var r = t.raportti; solu(tr, r ? [r.merkki, r.malli, r.kuntoPct != null ? r.kuntoPct + ' %' : '', r.kapasiteettiKwh ? r.kapasiteettiKwh + ' kWh' : ''].filter(Boolean).join(' · ') : '');
-      var hp = t.hyvityspyynto; var hs = solu(tr, hp ? hp.tila + ' ' + aika(hp.aika) + (hp.syy ? ': ' + hp.syy : '') : ''); if (hp && hp.tiedot) { hs.appendChild(el('br')); hs.appendChild(el('small', hp.tiedot)); }
+      var hp = HYLLY ? null : t.hyvityspyynto; var hs = HYLLY ? null : solu(tr, hp ? hp.tila + ' ' + aika(hp.aika) + (hp.syy ? ': ' + hp.syy : '') : ''); if (hp && hp.tiedot) { hs.appendChild(el('br')); hs.appendChild(el('small', hp.tiedot)); }
       var tt = solu(tr, ''); var rr = el('div', null, 'toimintorivi'); tt.appendChild(rr);
-      if (!t.hyvitetty && !t.testi && t.tila !== 'peruttu') rr.appendChild(nappi('Hyvitä', function () {
+      if (!HYLLY && !t.hyvitetty && !t.testi && !t.maksuton && t.tila !== 'peruttu') rr.appendChild(nappi('Hyvitä', function () {
         rivilomake(tr, [{ otsikko: 'Hyvityksen syy' }].concat(t.tila === 'valmis' ? [{ vahvistus: 'Raportti mitätöidään' }] : []), 'Hyvitä krediitti', function (arvot, mitatoi) {
           api('/testit/' + t.tunnus + '/hyvita', { method: 'POST', body: { selite: arvot[0], mitatoi: mitatoi === true } }).then(function () { ilmoita('Krediitti palautettu tilille.', true); paivita(); }).catch(virhe());
         });
@@ -483,8 +502,8 @@
     $('#lisaa-tuote').addEventListener('click', function () { tuotteet.push({ tuote: '', krediitit: 1 }); piirraTuotteet(tuotteet); });
     $('#myyntilomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), tuotteet: tuotteet, hinnat: luetutHinnat() } })
-        .then(function (a) { piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat); ilmoita('Tallennettu.', true); }).catch(virhe());
+      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, tuotteet: tuotteet, hinnat: luetutHinnat() } })
+        .then(function (a) { piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat); asetaHylly(a.maksuton); $('#as-myynti').checked = !a.maksuton; ilmoita('Tallennettu.', true); }).catch(virhe());
     });
     $('#versiolomake').addEventListener('submit', function (e) {
       e.preventDefault();

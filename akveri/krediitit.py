@@ -72,7 +72,7 @@ def luvan_tila(t: dict) -> str:
 def tulos_odottaa(t: dict, nyt: float | None = None) -> bool:
     """Valmiin mittauksen tulos odottaa rekisteröintiä: luvan voi vielä perua (krediitit palautuisivat), joten tulosta ei
     näytetä ennen kuin raportti on rekisteröity tai perumisaika on varmasti kulunut myös palvelimen kellolla."""
-    if luvan_tila(t) != "varattu" or t.get("tila") != "valmis" or t.get("lupa_testi"):
+    if luvan_tila(t) != "varattu" or t.get("tila") != "valmis" or t.get("lupa_testi") or t.get("lupa_maksuton"):
         return False
     return (nyt or time.time()) <= float(t.get("lupa_peruttavissa") or 0) + 240
 
@@ -90,10 +90,14 @@ def live_kunto_sallittu(t: dict | None, simuloitu: bool, nyt: float | None = Non
         return True
     if not t or luvan_tila(t) != "varattu":
         return bool(t) and luvan_tila(t) == "rekisteroity"
+    if t.get("lupa_maksuton"):
+        return True    # maksuton mittaus: perumisella ei saa mitään takaisin
     return (nyt or time.time()) > float(t.get("lupa_peruttavissa") or 0)
 
 
 def peruttavissa(t: dict, nyt: float | None = None) -> bool:
+    if t.get("lupa_maksuton") or t.get("lupa_testi"):
+        return luvan_tila(t) == "varattu"     # maksuton tai testitilin lupa perutaan aina (ei avoimia lupia jää palvelimelle)
     return luvan_tila(t) == "varattu" and (nyt or time.time()) <= float(t.get("lupa_peruttavissa") or 0)
 
 
@@ -272,9 +276,17 @@ class Krediitit:
         nyt = _versio(VERSIO)
         return {"nykyinen": VERSIO, "vahimmaisversio": t.get("vahimmaisversio"), "uusin": t.get("uusinVersio") or "",
                 "paivitys_pakollinen": bool(t.get("vahimmaisversio")) and nyt < _versio(t["vahimmaisversio"]),
-                "paivitys_saatavilla": bool(t.get("uusinVersio")) and nyt < _versio(t["uusinVersio"])}
+                "paivitys_saatavilla": bool(t.get("uusinVersio")) and nyt < _versio(t["uusinVersio"]),
+                "maksuton": bool(t.get("maksuton"))}
 
     PAIVITYS_VALI_S = 1800.0
+
+    def hylly(self, t: dict | None = None) -> bool:
+        """Myynti hyllyllä (hallinnan asetus): tapahtumissa ja ilmoituksissa ei puhuta krediiteistä. Maksuton lupa on
+        aina hyllytilan lupa; muuten käytetään palvelimen viimeisintä tietoa (oletus hyllytila, kunnes tieto on saatu)."""
+        if t and t.get("lupa_maksuton"):
+            return True
+        return not (self._paivitys and self._paivitys.get("maksuton") is False)
 
     def paivitystila(self) -> dict | None:
         """Versiotieto käyttöliittymän tilaan ilman odottamista: haetaan taustalla käynnistyksessä ja puolen tunnin
@@ -315,6 +327,7 @@ class Krediitit:
         perumisaika = float(lupa.get("hyvitysaikaMin") or OLETUS_PERUMISAIKA_MIN) * 60
         self.storage.update_test(tid, lupa=lupa["tunnus"], lupa_tila="varattu", lupa_varattu=time.time(),
                                  lupa_testi=1 if lupa.get("testi") else None,
+                                 lupa_maksuton=1 if lupa.get("maksuton") else None,
                                  lupa_peruttavissa=time.time() + perumisaika - 120)  # pieni varmuusmarginaali kellolle
 
     def peru_mittauksen_lupa(self, tid: int, syy: str) -> str:
@@ -362,10 +375,11 @@ class Krediitit:
                 if e2.status != 409:
                     return "tarkistus_odottaa"
             self.storage.update_test(tid, lupa_tila="tarkistettava")
-            self.storage.add_event(tid, time.time(), "Hyvityspyyntö lähetettiin automaattisesti. Krediitit palautetaan, kun ylläpito on käsitellyt sen.")
+            self.storage.add_event(tid, time.time(), "Tulos lähetettiin ylläpidon tarkistettavaksi." if self.hylly(t) else
+                                   "Hyvityspyyntö lähetettiin automaattisesti. Krediitit palautetaan, kun ylläpito on käsitellyt sen.")
             return "tarkistettava"
         self.storage.update_test(tid, lupa_tila="peruttu")
-        self.storage.add_event(tid, time.time(), "Testilupa peruttiin, krediitit palautuivat tilille.")
+        self.storage.add_event(tid, time.time(), "Testilupa peruttiin." if self.hylly(t) else "Testilupa peruttiin, krediitit palautuivat tilille.")
         return "peruttu"
 
     def yhteenveto(self, t: dict) -> dict:

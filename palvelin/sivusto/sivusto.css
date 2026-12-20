@@ -119,6 +119,8 @@ td.luku, th.luku { text-align: right; font-variant-numeric: tabular-nums; }
 .tunnusluvut .kortti b { display: block; font-size: 28px; }
 .tunnusluvut .kortti span { color: var(--muted); font-size: 14px; }
 .piilossa { display: none !important; }
+/* Hallinta: myyntiin liittyvät osat näkyvät vain, kun myynti on käytössä (body.hylly = myynti hyllyllä) */
+body.hylly .myynti, body:not(.hylly) .vain-hylly { display: none !important; }
 .qr svg { width: 220px; height: 220px; }
 code, .tunnus { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: .95em; }
 @media (max-width: 820px) {

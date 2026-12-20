@@ -303,6 +303,25 @@ def test_krediitit():
             assert app.storage.test(tid4)["lupa_tila"] == "rekisteroity"
             assert api.mittaus({}, {}, tid4)["tulos"] is not None, "rekisteröinnin jälkeen tulos näkyy"
 
+            # 9b. Maksuton jakso: mittaus ei kuluta krediittejä, ostot piilotetaan, peruminen ei palauta mitään
+            palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"maksuton": True}, True)
+            saldo0 = api.krediitit({}, {})["saldo"]
+            assert api.krediitit({}, {})["maksuton"] is True
+            tid5 = app.start_test(vehicle_id=vid, tyyppi="kapasiteetti", mittarilukema=50040)
+            t5 = app.storage.test(tid5)
+            assert t5["lupa_maksuton"] == 1 and not t5["lupa_testi"], t5
+            assert api.krediitit({}, {})["saldo"] == saldo0, "maksuton mittaus ei kuluttanut krediittejä"
+            assert not api.tila({}, {})["live"].get("kunto_piilotettu"), "maksuttomassa mittauksessa kuntoa ei piiloteta"
+            app.storage.update_test(tid5, lupa_peruttavissa=time.time() - 3600)
+            r = api.keskeyta({}, {})
+            assert r["lupa"] == "peruttu", r
+            m5 = api.mittaus({}, {}, tid5)["lupa"]
+            assert m5["maksuton"] is True and m5["hyvitettavissa"] is False, m5
+            assert api.krediitit({}, {})["saldo"] == saldo0
+            assert palvelin.get("/api/v1/vahvistus/" + t5["lupa"])["tila"] == "peruttu"
+            palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"maksuton": False}, True)
+            assert api.krediitit({}, {})["maksuton"] is False
+
             # 10. Mittaustiedosto toiselle laitteelle: lupa ja QR säilyvät, toinen laite ei rekisteröi
             _, data = mittaustiedosto.export(app.storage, tid)
             app.disconnect()

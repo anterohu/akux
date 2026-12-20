@@ -56,14 +56,14 @@
 <section id="nakyma-hallinta" class="piilossa">
   <nav class="valilehdet" id="valilehdet" aria-label="Hallinnan näkymät">
     <button type="button" data-v="yleiskatsaus" class="valittu">Yleiskatsaus</button>
-    <button type="button" data-v="tilit">Tilit ja krediitit</button>
-    <button type="button" data-v="testit">Testit ja hyvitykset</button>
-    <button type="button" data-v="ostot">Ostot</button>
+    <button type="button" data-v="tilit" data-myynti="Tilit ja krediitit" data-hylly="Tilit">Tilit ja krediitit</button>
+    <button type="button" data-v="testit" data-myynti="Testit ja hyvitykset" data-hylly="Testit">Testit ja hyvitykset</button>
+    <button type="button" data-v="ostot" class="myynti">Ostot</button>
     <button type="button" data-v="viestit">Viestit</button>
     <button type="button" data-v="tietosuoja">Tietosuoja</button>
     <button type="button" data-v="asetukset">Sivusto ja ehdot</button>
     <button type="button" data-v="lataukset">Omat lataukset</button>
-    <button type="button" data-v="kirjanpito">Kirjanpito</button>
+    <button type="button" data-v="kirjanpito" class="myynti">Kirjanpito</button>
     <button type="button" data-v="tunnus">Tunnus</button>
   </nav>
   <div class="ilmoitus" id="ilmoitus" role="status"></div>
@@ -75,14 +75,15 @@
 
   <div data-nakyma="tilit" class="piilossa">
     <form class="rivi-lomake" id="tilihaku"><label class="vh" for="tili-haku">Hae tiliä</label><input id="tili-haku" placeholder="Tilitunnus tai muistiinpano"><button class="nappi" type="submit">Hae</button></form>
-    <p class="paivays">Tilitunnus näkyy sovelluksen Krediitit-näkymässä. Omat krediittisi (esim. Windows-versiota varten) lisäät omalle tilillesi tästä.</p>
+    <p class="paivays myynti">Tilitunnus näkyy sovelluksen Krediitit-näkymässä. Omat krediittisi (esim. Windows-versiota varten) lisäät omalle tilillesi tästä.</p>
+    <p class="paivays vain-hylly">Tilitunnus näkyy sovelluksen Tili-näkymässä.</p>
     <div class="taulukko"><table id="tilitaulu"></table></div>
     <div class="kortti piilossa" id="tilitiedot"></div>
   </div>
 
   <div data-nakyma="testit" class="piilossa">
     <form class="rivi-lomake" id="testihaku"><label class="vh" for="testi-haku">Hae testiä</label><input id="testi-haku" placeholder="Testin tai tilin tunnus">
-      <label class="vh" for="testi-suodatin">Suodatin</label><select id="testi-suodatin"><option value="">Kaikki</option><option value="hyvityspyynnot">Avoimet hyvityspyynnöt</option><option value="varattu">Kesken</option><option value="valmis">Rekisteröity</option><option value="peruttu">Peruttu</option><option value="mitatoity">Mitätöity</option></select>
+      <label class="vh" for="testi-suodatin">Suodatin</label><select id="testi-suodatin"><option value="">Kaikki</option><option value="hyvityspyynnot" class="myynti" id="suodatin-hyvitys">Avoimet hyvityspyynnöt</option><option value="varattu">Kesken</option><option value="valmis">Rekisteröity</option><option value="peruttu">Peruttu</option><option value="mitatoity">Mitätöity</option></select>
       <button class="nappi" type="submit">Hae</button></form>
     <div class="taulukko"><table id="testitaulu"></table></div>
   </div>
@@ -102,7 +103,7 @@
       <label for="ht-tila">Tila</label>
       <select id="ht-tila"><option value="pois">Pois: kaikki toimii normaalisti</option><option value="sivusto">Vain sivusto huollossa: sovellus toimii</option><option value="kaikki">Sivusto ja sovelluksen palvelu huollossa</option></select>
       <label for="ht-viesti">Kävijöille näytettävä viesti</label><input id="ht-viesti" maxlength="500">
-      <p class="paivays">Huollon aikana sivuston kävijät näkevät huoltoviestin (lisäksi lyhyesti englanniksi ja ruotsiksi). Kun myös sovelluksen palvelu on huollossa, sovellus ei voi aloittaa mittauksia, ostaa krediittejä eikä tarkistaa raportteja, ja se näyttää käyttäjälle huoltoilmoituksen. Tämä hallinta, käyttöehdot ja tietosuojaseloste toimivat aina. Kirjautuneena näet sivuston samassa selaimessa normaalisti.</p>
+      <p class="paivays">Huollon aikana sivuston kävijät näkevät huoltoviestin (lisäksi lyhyesti englanniksi ja ruotsiksi). Kun myös sovelluksen palvelu on huollossa, sovellus ei voi aloittaa mittauksia<span class="myynti">, ostaa krediittejä</span> eikä tarkistaa raportteja, ja se näyttää käyttäjälle huoltoilmoituksen. Tämä hallinta, käyttöehdot ja tietosuojaseloste toimivat aina. Kirjautuneena näet sivuston samassa selaimessa normaalisti.</p>
       <p><button class="nappi" type="submit">Tallenna huoltotila</button></p>
     </form>
     <form class="kortti" id="postilomake">
@@ -130,7 +131,7 @@
       <label for="po-pass">Salasana</label><input id="po-pass" type="password" maxlength="500" autocomplete="new-password" placeholder="Jätä tyhjäksi, jos haluat säilyttää tallennetun">
       <p class="paivays">Gmailissa sovellussalasana, webhotellissa postilaatikon salasana.</p>
       <label for="po-lahettaja">Ilmoitusten lähettäjä</label><input id="po-lahettaja" maxlength="200" placeholder="AKVERI &lt;osoite@gmail.com&gt;">
-      <p class="paivays">Sama osoite kuin käyttäjätunnus, nimen kanssa. Automaattiset ilmoitukset (uudet yhteydenotot ja hyvityspyynnöt); vastaukset niihin ohjataan omien viestien osoitteeseen.</p>
+      <p class="paivays">Sama osoite kuin käyttäjätunnus, nimen kanssa. Automaattiset ilmoitukset (uudet yhteydenotot<span class="myynti"> ja hyvityspyynnöt</span>); vastaukset niihin ohjataan omien viestien osoitteeseen.</p>
       <label for="po-omat">Omien viestien lähettäjä</label><input id="po-omat" maxlength="200" placeholder="Jätä tyhjäksi, jos sama kuin yllä">
       <p class="paivays">Vastaukset, jotka lähetät itse Viestit-näkymästä. Jätä tyhjäksi, niin käytetään ilmoitusten lähettäjää. Webhotellissa tähän voi antaa toisen saman verkkotunnuksen postilaatikon, esimerkiksi AKVERI &lt;info@akveri.fi&gt;.</p>
       <label for="po-vastaus">Vastausosoite (valinnainen)</label><input id="po-vastaus" type="email" maxlength="200" placeholder="info@akveri.fi">
@@ -150,9 +151,13 @@
       <p><button class="nappi" type="submit">Tallenna yhteystiedot</button></p>
     </form>
     <form class="kortti" id="myyntilomake">
-      <h2>Lataus ja hinnat</h2>
+      <h2><span class="myynti">Lataus ja hinnat</span><span class="vain-hylly">Lataus ja myynti</span></h2>
+      <label class="valinta-rivi"><input type="checkbox" id="as-myynti"> Myynti käytössä</label>
+      <p class="paivays vain-hylly">Myynti ei ole käytössä. Mittaukset kirjautuvat palvelimelle kuten ennenkin, ja raportit ovat aitoja ja tarkistettavissa. Kun otat myynnin käyttöön, se näkyy sovelluksessa ja sivustolla heti, eikä sovellusta tarvitse päivittää. Lisää tuotteet Play Consoleen ennen käyttöönottoa.</p>
+      <p class="paivays myynti">Kun poistat valinnan, sovellus, sivusto ja hallinta eivät näytä hintoja eivätkä ostoja. Mittaukset kirjautuvat palvelimelle kuten ennenkin.</p>
       <label for="as-play">Google Play -linkki</label><input id="as-play" placeholder="https://play.google.com/store/apps/details?id=fi.akveri.app">
       <p class="paivays">Kun linkki on asetettu, etusivun latauspainikkeet vievät Google Playhin. Ilman linkkiä ne vievät etusivun lataus-osioon, joten aseta linkki heti kun sovellus on julkaistu. Asennustiedostoja ei jaeta sivustolla.</p>
+      <div class="myynti">
       <label for="as-hinnasto">Hinnasto etusivulle</label><textarea id="as-hinnasto" maxlength="2000" placeholder="5 krediittiä 19,90 €&#10;20 krediittiä 69,00 €"></textarea>
       <p class="paivays">Hinnat asetetaan Play Consolessa. Pidä tämä teksti samana kuin Play Consolen hinnat.</p>
       <label for="as-hyvitysaika">Automaattisen perumisen aika (minuuttia)</label><input id="as-hyvitysaika" type="number" min="10" max="1440">
@@ -163,11 +168,12 @@
       <p class="paivays">Play Consolen kertakäyttöisten tuotteiden tunnukset ja montako krediittiä kukin antaa. Tunnusten pitää vastata Play Consolea täsmälleen.</p>
       <div class="taulukko"><table id="tuotetaulu"></table></div>
       <p><button class="nappi pieni toissijainen" type="button" id="lisaa-tuote">Lisää tuote</button></p>
+      </div>
       <p><button class="nappi" type="submit">Tallenna</button></p>
     </form>
     <form class="kortti" id="versiolomake">
       <h2>Sovelluksen versiot</h2>
-      <p class="paivays">Vähimmäisversiota vanhempi AKVERI ei voi aloittaa uusia mittauksia eikä ostaa krediittejä, vaan pyytää päivittämään sovelluksen (Androidissa avautuu Google Playn päivitysikkuna). Ennen nostoa aloitetun mittauksen voi viedä loppuun ja raportin rekisteröidä. Nosta vähimmäisversio vasta, kun uusi versio on Google Playssa saatavilla. Uusin versio näytetään sovelluksessa päivitysmuistutuksena.</p>
+      <p class="paivays">Vähimmäisversiota vanhempi AKVERI ei voi aloittaa uusia mittauksia<span class="myynti"> eikä ostaa krediittejä</span>, vaan pyytää päivittämään sovelluksen (Androidissa avautuu Google Playn päivitysikkuna). Ennen nostoa aloitetun mittauksen voi viedä loppuun ja raportin rekisteröidä. Nosta vähimmäisversio vasta, kun uusi versio on Google Playssa saatavilla. Uusin versio näytetään sovelluksessa päivitysmuistutuksena.</p>
       <label for="ve-min">Vähimmäisversio</label><input id="ve-min" placeholder="2.0.0" maxlength="11">
       <label for="ve-uusin">Uusin versio (valinnainen)</label><input id="ve-uusin" placeholder="2.0.0" maxlength="11">
       <p><button class="nappi" type="submit">Tallenna versiot</button></p>
@@ -185,8 +191,9 @@
     <div class="kortti">
       <h2>Tietosuojapyynnöt</h2>
       <ul class="lista">
-        <li><b>Tilin tiedot ja poisto:</b> Tilit ja krediitit → avaa tili → Lataa tilin tiedot tai Poista tilin tiedot. Asiakas voi tehdä saman itse sovelluksen Krediitit-näkymässä.</li>
-        <li><b>Raportin tiedot:</b> Testit ja hyvitykset → Poista tiedot (koko raportti tarkistuspalvelusta) tai Poista suorittajan nimi (raportti pysyy tarkistettavana).</li>
+        <li class="myynti"><b>Tilin tiedot ja poisto:</b> Tilit ja krediitit → avaa tili → Lataa tilin tiedot tai Poista tilin tiedot. Asiakas voi tehdä saman itse sovelluksen Krediitit-näkymässä.</li>
+        <li class="vain-hylly"><b>Tilin tiedot ja poisto:</b> Tilit → avaa tili → Lataa tilin tiedot tai Poista tilin tiedot. Asiakas voi tehdä saman itse sovelluksen Tili-näkymässä.</li>
+        <li><b>Raportin tiedot:</b> Testit<span class="myynti"> ja hyvitykset</span> → Poista tiedot (koko raportti tarkistuspalvelusta) tai Poista suorittajan nimi (raportti pysyy tarkistettavana).</li>
         <li><b>Yhteydenotot:</b> hae alla lähettäjän sähköpostiosoitteella.</li>
       </ul>
       <form class="rivi-lomake" id="tietosuoja-viestit"><label class="vh" for="ts-posti">Sähköpostiosoite</label><input id="ts-posti" type="email" placeholder="Pyytäjän sähköpostiosoite" required>
@@ -222,7 +229,7 @@
     </div>
     <div class="kortti">
       <h2>Mittaukset malleittain</h2>
-      <p class="paivays">Rekisteröidyt mittaukset anonyymistä aineistosta. Poikkeava kunto tai kapasiteetti uudella mallilla kertoo, että mallin tiedot kannattaa tarkistaa. Tulokset, jotka eivät läpäisseet ohjelman järkevyystarkistusta, eivät ole tässä: niistä tulee automaattinen hyvityspyyntö kohtaan Testit ja hyvitykset.</p>
+      <p class="paivays">Rekisteröidyt mittaukset anonyymistä aineistosta. Poikkeava kunto tai kapasiteetti uudella mallilla kertoo, että mallin tiedot kannattaa tarkistaa.<span class="myynti"> Tulokset, jotka eivät läpäisseet ohjelman järkevyystarkistusta, eivät ole tässä: niistä tulee automaattinen hyvityspyyntö kohtaan Testit ja hyvitykset.</span><span class="vain-hylly"> Tulokset, jotka eivät läpäisseet ohjelman järkevyystarkistusta, eivät ole tässä: sovellus peruu tällaisen mittauksen automaattisesti, ja syy näkyy kohdassa Testit.</span></p>
       <div class="taulukko"><table id="mallitaulu"></table></div>
     </div>
   </div>

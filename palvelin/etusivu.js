@@ -157,8 +157,18 @@ const IKONI_QR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H
 // Puhelimessa yläpalkissa näkyvät kielivalinta ja valikkopainike; valikko avautuu painikkeesta (sivusto.js).
 const valikkonappi = (t, kielet) => `<span class="kielet mobiili-kielet" role="group" aria-label="${e(t.kieliValikko)}">${kielet}</span><button class="valikkonappi" type="button" aria-expanded="false" aria-controls="paavalikko" aria-label="${e(t.valikkoNappi)}"><span></span><span></span><span></span></button>`;
 
-function sivu(kieli) {
+// Krediitit hyllyllä (hallinnan asetus): sivustolla ei puhuta hinnoista eikä krediiteistä. Palvelin näyttää silloin
+// <sivu>.hylly.html-version (ks. server.js). Kolmas peruste korvataan, ja Hinta-osio ja sen valikkokohta jäävät pois.
+const HYLLY_PERUSTE = {
+  fi: ['Toimii puhelimella', 'Mittaus tehdään Android-puhelimella ja OBDLink-lukulaitteella.'],
+  en: ['Works on your phone', 'The test is done with an Android phone and an OBDLink adapter.'],
+  sv: ['Fungerar med mobilen', 'Testet görs med en Android-telefon och en OBDLink-adapter.']
+};
+const hyllyTiedosto = (tiedosto) => tiedosto.replace(/\.html$/, '.hylly.html');
+
+function sivu(kieli, hylly = false) {
   const t = KIELET[kieli];
+  const perusteet = hylly ? [...t.perusteet.slice(0, 2), HYLLY_PERUSTE[kieli]] : t.perusteet;
   const playNappi = (iso) => `<a class="play-nappi${iso ? ' iso' : ''}" data-play href="#lataa">${PLAY}<span><small>${e(t.lataa)}</small>${e(t.play)}</span></a>`;
   const playTila = `<p class="play-tila" data-play-tila hidden><span class="piste"></span><span data-play-teksti></span></p>`;
   const kielet = JARJESTYS.map(k => k === kieli
@@ -180,7 +190,7 @@ ${JARJESTYS.map(k => `<link rel="alternate" hreflang="${k}" href="https://akveri
 <div class="yla-tausta"><header class="leveys yla">
   <a class="logo" href="${t.polku}" aria-label="${e(t.logo)}">${LOGO}<span>AKVERI</span></a>
   ${valikkonappi(t, kielet)}
-  <nav class="valikko" id="paavalikko" aria-label="${e(t.paavalikko)}"><a href="#miten">${e(t.valikko[0])}</a><a href="#hinta">${e(t.valikko[1])}</a><a href="#tarkista">${e(t.valikko[2])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(t.valikko[3])}</a><span class="kielet" role="group" aria-label="${e(t.kieliValikko)}">${kielet}</span><a class="nappi pieni" href="#lataa">${e(t.valikko[4])}</a></nav>
+  <nav class="valikko" id="paavalikko" aria-label="${e(t.paavalikko)}"><a href="#miten">${e(t.valikko[0])}</a>${hylly ? '' : `<a href="#hinta">${e(t.valikko[1])}</a>`}<a href="#tarkista">${e(t.valikko[2])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(t.valikko[3])}</a><span class="kielet" role="group" aria-label="${e(t.kieliValikko)}">${kielet}</span><a class="nappi pieni" href="#lataa">${e(t.valikko[4])}</a></nav>
 </header></div>
 <main>
 
@@ -204,7 +214,7 @@ ${JARJESTYS.map(k => `<link rel="alternate" hreflang="${k}" href="https://akveri
 </section>
 
 <section class="leveys perusteet">
-${t.perusteet.map(([o, s]) => `  <div><b>${e(o)}</b><span>${e(s)}</span></div>`).join('\n')}
+${perusteet.map(([o, s]) => `  <div><b>${e(o)}</b><span>${e(s)}</span></div>`).join('\n')}
 </section>
 
 <section class="osio" id="miten"><div class="leveys">
@@ -244,12 +254,12 @@ ${t.kaapelit.autot.map(([a, l, tr]) => `    <div class="kortti kytkenta"><h4>${e
   <p class="huomio">${e(t.kaapelit.huom)}</p>
 </div></section>
 
-<section class="osio" id="hinta"><div class="leveys">
+${hylly ? '' : `<section class="osio" id="hinta"><div class="leveys">
   <h2>${e(t.hintaOtsikko)}</h2>
   <p class="selite">${e(t.hinta)}</p>
   <p class="selite"${kieli === 'fi' ? ' id="hinnasto"' : ''}>${e(t.hinnasto)}</p>
 </div></section>
-
+`}
 <section class="osio" id="tarkista"><div class="leveys">
   <h2>${e(t.tarkistaOtsikko)}</h2>
   <p class="selite">${e(t.tarkistaOhje)}</p>
@@ -268,9 +278,12 @@ ${t.kaapelit.autot.map(([a, l, tr]) => `    <div class="kortti kytkenta"><h4>${e
 `;
 }
 
-function kaikki() { return JARJESTYS.map(k => ({ tiedosto: KIELET[k].tiedosto, sisalto: sivu(k) })); }
+function kaikki() {
+  return JARJESTYS.flatMap(k => [{ tiedosto: KIELET[k].tiedosto, sisalto: sivu(k) },
+    { tiedosto: hyllyTiedosto(KIELET[k].tiedosto), sisalto: sivu(k, true) }]);
+}
 
-module.exports = { KIELET, JARJESTYS, SIVUPOLUT, LOGO, e, valikkonappi, kaikki };
+module.exports = { KIELET, JARJESTYS, SIVUPOLUT, LOGO, e, valikkonappi, kaikki, hyllyTiedosto };
 
 if (require.main === module) {
   for (const s of kaikki()) fs.writeFileSync(path.join(__dirname, 'sivusto', s.tiedosto), s.sisalto);

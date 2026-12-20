@@ -76,6 +76,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   };
   const tuotteet = () => (Array.isArray(asetukset().tuotteet) && asetukset().tuotteet.length ? asetukset().tuotteet : OLETUSTUOTTEET);
   const vahimmaisversio = () => (VERSIO_RE.test(String(asetukset().vahimmaisversio)) ? asetukset().vahimmaisversio : OLETUS_VAHIMMAISVERSIO);
+  const maksutonJakso = () => asetukset().maksuton === true;
   const uusinVersio = () => (VERSIO_RE.test(String(asetukset().uusinVersio)) ? asetukset().uusinVersio : '');
   // Sovellus kertoo versionsa otsakkeessa X-AKVERI-Versio. Liian vanha versio ei saa luoda tiliä, ostaa krediittejä
   // eikä aloittaa uutta mittausta (426). Ennen vähimmäisversion nostoa aloitetun mittauksen voi viedä loppuun
@@ -118,7 +119,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   }
 
   function saldo(tili) {
-    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, hinnat: hinnat() };
+    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, hinnat: hinnat(), maksuton: maksutonJakso() };
   }
 
   async function osto(tili, body) {
@@ -147,19 +148,21 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   function varaa(tili, body) {
     if (vapaatLuvat(tili.id) >= 5) throw new Virhe('Tilillä on jo viisi avointa testilupaa. Viimeistele tai peru aiemmat mittaukset ensin.', 409);
     const testi = !!tili.testitili;
+    // Maksuton jakso (hallinnan asetus): mittaus ei kuluta krediittejä, mutta raportti on aito (ei testileimaa).
+    const maksuton = !testi && maksutonJakso();
     // Vanhempi sovellus ei kerro mittaustyyppiä: silloin käytetään oletushintaa.
     const tyyppi = MITTAUSTYYPIT.includes(body.tyyppi) ? body.tyyppi : '';
     if (body.tyyppi !== undefined && !tyyppi) throw new Virhe('Tuntematon mittaustyyppi.');
     const hinta = tyyppi ? hinnat()[tyyppi] : OLETUSHINTA;
-    if (!testi && varasto.saldo(tili.id) < hinta) throw new Virhe(`Krediitit eivät riitä. Tämä mittaus maksaa ${hinta} ${hinta === 1 ? 'krediitin' : 'krediittiä'}. Osta krediittejä Krediitit-näkymässä.`, 402);
+    if (!testi && !maksuton && varasto.saldo(tili.id) < hinta) throw new Virhe(`Krediitit eivät riitä. Tämä mittaus maksaa ${hinta} ${hinta === 1 ? 'krediitin' : 'krediittiä'}. Osta krediittejä Krediitit-näkymässä.`, 402);
     let tunnus;
     do { tunnus = 'AK' + satunnaisTunnus(10); } while (testit()[tunnus]);
     const varattu = new Date(nyt()).toISOString();
     const allekirjoitus = allekirjoita(`AKVERI-LUPA|${tunnus}|${tili.id}|${varattu}`);
-    testit()[tunnus] = { tunnus, tili: tili.id, tila: 'varattu', varattu, alusta: puhdista(body.alusta, 20), sovellusversio: puhdista(body.versio, 20), allekirjoitus, ...(tyyppi ? { mittaustyyppi: tyyppi } : {}), ...(testi ? { testi: true } : { krediitit: hinta }) };
+    testit()[tunnus] = { tunnus, tili: tili.id, tila: 'varattu', varattu, alusta: puhdista(body.alusta, 20), sovellusversio: puhdista(body.versio, 20), allekirjoitus, ...(tyyppi ? { mittaustyyppi: tyyppi } : {}), ...(testi ? { testi: true } : maksuton ? { krediitit: 0, maksuton: true } : { krediitit: hinta }) };
     varasto.tallenna('testit');
-    if (!testi) varasto.kirjaa({ tili: tili.id, muutos: -hinta, syy: 'testi', viite: tunnus, ...(tyyppi ? { selite: tyyppi } : {}) });
-    return { testi, hinta: testi ? 0 : hinta, tunnus, tunnusNaytto: muotoileTunnus(tunnus), varattu, allekirjoitus, osoite: julkinenOsoite() + '/v/' + tunnus, saldo: varasto.saldo(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000 };
+    if (!testi && !maksuton) varasto.kirjaa({ tili: tili.id, muutos: -hinta, syy: 'testi', viite: tunnus, ...(tyyppi ? { selite: tyyppi } : {}) });
+    return { testi, maksuton, hinta: testi || maksuton ? 0 : hinta, tunnus, tunnusNaytto: muotoileTunnus(tunnus), varattu, allekirjoitus, osoite: julkinenOsoite() + '/v/' + tunnus, saldo: varasto.saldo(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000 };
   }
 
   function haeOmaTesti(tili, tunnus) {
@@ -172,16 +175,17 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     const t = haeOmaTesti(tili, body.tunnus);
     if (t.tila === 'peruttu') return { ok: true, jo: true, saldo: varasto.saldo(tili.id) };
     if (t.tila !== 'varattu') throw new Virhe('Raportti on jo rekisteröity, joten lupaa ei voi perua.', 409);
-    if (nyt() - Date.parse(t.varattu) > hyvitysaikaMs()) throw new Virhe(`Luvan voi perua ${hyvitysaikaMs() / 60000} minuutin kuluessa. Lähetä hyvityspyyntö, niin ylläpito käsittelee sen.`, 409);
+    if (!t.maksuton && !t.testi && nyt() - Date.parse(t.varattu) > hyvitysaikaMs()) throw new Virhe(`Luvan voi perua ${hyvitysaikaMs() / 60000} minuutin kuluessa. Lähetä hyvityspyyntö, niin ylläpito käsittelee sen.`, 409);
     t.tila = 'peruttu'; t.peruttu = new Date(nyt()).toISOString(); t.perumisenSyy = yksiRivi(puhdista(body.syy, 300));
     varasto.tallenna('testit');
-    if (!t.testi) varasto.kirjaa({ tili: tili.id, muutos: t.krediitit || 1, syy: 'peruutus', viite: t.tunnus, selite: t.perumisenSyy });
+    if (!t.testi && !t.maksuton) varasto.kirjaa({ tili: tili.id, muutos: t.krediitit || 1, syy: 'peruutus', viite: t.tunnus, selite: t.perumisenSyy });
     return { ok: true, saldo: varasto.saldo(tili.id) };
   }
 
   function hyvityspyynto(tili, body) {
     const t = haeOmaTesti(tili, body.tunnus);
     if (t.tila !== 'varattu') throw new Virhe('Hyvitystä voi pyytää vain keskeytyneestä mittauksesta, jonka raporttia ei ole rekisteröity.', 409);
+    if (t.maksuton || t.testi) throw new Virhe('Mittauksesta ei ole hyvitettävää.', 409);
     if (t.hyvityspyynto) return { ok: true, jo: true };
     t.hyvityspyynto = { aika: new Date(nyt()).toISOString(), syy: puhdista(body.syy, 1500), tiedot: puhdista(body.tiedot, 4000), tila: 'avoin' };
     varasto.tallenna('testit');
@@ -559,7 +563,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   async function kasittele(req, res, polku, kysely) {
     try {
-      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio() });
+      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso() });
       if (polku === '/api/v1/avain' && req.method === 'GET') return json(res, 200, { algoritmi: 'Ed25519', julkinen: avain.julkinen });
       if (polku === '/api/v1/tuotteet' && req.method === 'GET') return json(res, 200, { tuotteet: tuotteet(), hinnat: hinnat() });
       const vm = /^\/api\/v1\/vahvistus\/([A-Za-z0-9-]{10,20})$/.exec(polku);
@@ -614,7 +618,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     return maara;
   }
 
-  return { kasittele, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, muokkaaPalautetta };
+  return { kasittele, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, muokkaaPalautetta };
 }
 
 module.exports = { luoSovellusRajapinta, MITTAUSTYYPIT, OLETUSHINTA, OLETUSHINNAT, muotoileTunnus, normalisoiTunnus, TUNNUS_RE, TILI_RE, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, vertaaVersioita, VERSIO_RE };

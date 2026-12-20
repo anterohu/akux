@@ -446,12 +446,62 @@ SANASTO = [
 SANASTO.sort(key=lambda x: x[0].lower())
 
 
+# Myynti hyllyllä (hallinnan asetus): ohjeessa ei puhuta krediiteistä, ostoista eikä hyvityksistä. Kokonaiset tekstit
+# korvataan tai jätetään pois (None), ja pidemmistä teksteistä korvataan osat. Testi varmistaa, että jokainen kohta löytyy.
+HYLLY_OTSIKOT = {"Krediitit ja raportin tarkistus": "Raportin tarkistus"}
+HYLLY_KOKONAISET = {
+    "Mittaukset maksetaan krediiteillä. Kunkin mittauksen hinta näkyy ennen aloitusta. Krediitit ostetaan "
+    "Android-sovelluksen <b>Krediitit</b>-sivulla Google Playn kautta. Krediitit veloitetaan, kun mittaus aloitetaan.": None,
+    "Mittaukset maksetaan krediiteillä. Kunkin mittauksen hinta näkyy ennen aloitusta. Krediitit ostetaan "
+    "<b>Krediitit</b>-sivulla Google Playn kautta. Krediitit veloitetaan, kun mittaus aloitetaan.": None,
+    "<b>Järkevyystarkistus:</b> jos mittauksen tulos on mahdoton, esimerkiksi auton malli on valittu väärin, "
+    "raporttia ei rekisteröidä ja krediitit palautetaan automaattisesti. Syy näkyy mittauksen sivulla.":
+        "<b>Järkevyystarkistus:</b> jos mittauksen tulos on mahdoton, esimerkiksi auton malli on valittu väärin, "
+        "raporttia ei rekisteröidä. Syy näkyy mittauksen sivulla.",
+    "<b>Keskeytys:</b> jos mittaus keskeytyy heti alussa, sen krediitit palautuvat automaattisesti. "
+    "Jos mittaus keskeytyy myöhemmin AKVERIsta johtuvasta syystä, lähetä mittauksen sivulta hyvityspyyntö.":
+        "<b>Keskeytys:</b> keskeytetystä mittauksesta ei tehdä raporttia.",
+    "<b>Uudelleenlaskenta:</b> kun AKVERI päivittyy, aiemman mittauksen voi laskea uudelleen ilman uutta krediittiä. "
+    "Tarkistussivun tulos päivittyy samalla.":
+        "<b>Uudelleenlaskenta:</b> kun AKVERI päivittyy, aiemman mittauksen voi laskea uudelleen. "
+        "Tarkistussivun tulos päivittyy samalla.",
+    "Satunnainen tilitunnus, jolla krediitit pidetään tallessa. Tiliin ei liitetä nimeä, sähköpostia eikä puhelinnumeroa.":
+        "Satunnainen tilitunnus, joka yksilöi sovelluksen tilin. Tiliin ei liitetä nimeä, sähköpostia eikä puhelinnumeroa.",
+    "Google Play -oston tunniste, jolla palvelu tarkistaa maksun Googlelta. Maksukortin tietoja AKVERI ei näe.": None,
+    "Hyvityspyynnössä kirjoittamasi kuvaus ja mittauksen tapahtumaloki.": None,
+    "<b>Lataa tietoni</b> (Krediitit): akveri.fi-palvelun kaikki tämän tilin tiedot yhtenä tiedostona.":
+        "<b>Lataa tietoni</b> (Tili): akveri.fi-palvelun kaikki tämän tilin tiedot yhtenä tiedostona.",
+    "<b>Poista tili</b> (Krediitit): tili ja sen krediitit poistuvat. Voit poistaa samalla rekisteröityjen raporttien "
+    "tiedot. Krediittien kirjanpito säilyy kirjanpitolain edellyttämän ajan ilman muita tunnisteita.":
+        "<b>Poista tili</b> (Tili): tili poistuu. Voit poistaa samalla rekisteröityjen raporttien tiedot.",
+    "Tili on tallennettu ohjelman tietoihin. Varmuuskopio sisältää tilin, joten kun palautat varmuuskopion uuteen "
+    "laitteeseen, krediitit siirtyvät mukana. Säilytä varmuuskopio huolellisesti.":
+        "Tili on tallennettu ohjelman tietoihin. Varmuuskopio sisältää tilin, joten kun palautat varmuuskopion uuteen "
+        "laitteeseen, tili siirtyy mukana. Säilytä varmuuskopio huolellisesti.",
+}
+HYLLY_OSAT = [
+    (" Krediitit ostetaan sovelluksessa.", ""),
+    ("Autot, mittaukset, raportit, asetukset ja krediitit säilyvät.", "Autot, mittaukset, raportit ja asetukset säilyvät."),
+    ("Autot, mittaukset, raportit, asetukset "
+     "ja krediitit säilyvät.", "Autot, mittaukset, raportit ja asetukset säilyvät."),
+    ("myös sen tiedot ja krediittitilin.", "myös sen tiedot ja tilin."),
+]
+
+
+def _hyllyksi(teksti: str) -> str | None:
+    if teksti in HYLLY_KOKONAISET:
+        return HYLLY_KOKONAISET[teksti]
+    for mista, mihin in HYLLY_OSAT:
+        teksti = teksti.replace(mista, mihin)
+    return teksti
+
+
 def _alusta(alusta: str | None) -> str:
     return AND if alusta == "android" else PC
 
 
-def osiot(alusta: str | None = None) -> list[dict]:
-    """Ohjeen osiot alustalle suodatettuina: (laji, sisältö) ja listat merkkijonoina."""
+def osiot(alusta: str | None = None, hylly: bool = False) -> list[dict]:
+    """Ohjeen osiot alustalle suodatettuina: (laji, sisältö) ja listat merkkijonoina. hylly: myynti hyllyllä."""
     a = _alusta(alusta)
     out = []
     for sec in OHJE:
@@ -465,14 +515,22 @@ def osiot(alusta: str | None = None) -> list[dict]:
             if isinstance(body, list):
                 body = [x[0] if isinstance(x, tuple) else x for x in body
                         if not (isinstance(x, tuple) and x[1] != a)]
+            if hylly:
+                if isinstance(body, list):
+                    body = [y for y in (_hyllyksi(x) for x in body) if y]
+                else:
+                    body = _hyllyksi(body)
+                    if body is None:
+                        continue
             osat.append((kind, body))
-        out.append({"id": sec["id"], "otsikko": sec["otsikko"], "osat": osat})
+        otsikko = HYLLY_OTSIKOT.get(sec["otsikko"], sec["otsikko"]) if hylly else sec["otsikko"]
+        out.append({"id": sec["id"], "otsikko": otsikko, "osat": osat})
     return out
 
 
-def as_html(alusta: str | None = None) -> list[dict]:
+def as_html(alusta: str | None = None, hylly: bool = False) -> list[dict]:
     out = []
-    for sec in osiot(alusta):
+    for sec in osiot(alusta, hylly):
         html = []
         for kind, body in sec["osat"]:
             if kind == "p":
@@ -488,7 +546,7 @@ def as_html(alusta: str | None = None) -> list[dict]:
     return out
 
 
-def build_pdf(path, settings=None, alusta=None):
+def build_pdf(path, settings=None, alusta=None, hylly=False):
     from . import kielet  # noqa: PLC0415  ohje ohjelman kielellä
 
     def _P(text, *a, **kw):
@@ -514,7 +572,7 @@ def build_pdf(path, settings=None, alusta=None):
     E = [_P(f"{NIMI}", ST["h1"]), _P("Käyttöohje", ST["sub"]), Spacer(1, 4 * mm),
          _P(f"Versio {VERSIO}", ST["small"]), Spacer(1, 8 * mm)]
     E.append(_P("Sisältö", ST["h3"]))
-    OSIOT = osiot(alusta)
+    OSIOT = osiot(alusta, hylly)
     for i, sec in enumerate(OSIOT, 1):
         E.append(_P(f"{i}. {sec['otsikko']}", ST["body"]))
     E.append(_P(f"{len(OSIOT) + 1}. Sanasto", ST["body"]))

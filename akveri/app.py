@@ -172,7 +172,9 @@ class App:
                 pass
             raise
         self.krediitit.kiinnita(tid, lupa)
+        hylly = bool(lupa.get("maksuton")) or self.krediitit.hylly()
         self.storage.add_event(tid, time.time(), f"Testilupa {lupa.get('tunnusNaytto') or lupa['tunnus']}" + (
+            ("" if not lupa.get("testi") else " (testitili: raportti merkitään testimittaukseksi)") if hylly else
             " (testitili: ei kuluta krediittiä, raportti merkitään testimittaukseksi)" if lupa.get("testi") else f" (krediittejä jäljellä {lupa.get('saldo')})"))
         _keep_awake(True)
         return tid
@@ -202,7 +204,8 @@ class App:
         except Exception:  # noqa: BLE001
             return ""
         if tila == "peruttu":
-            self.storage.add_event(tid, time.time(), "Testilupa peruttiin, krediitit palautuivat tilille.")
+            self.storage.add_event(tid, time.time(), "Testilupa peruttiin." if self.krediitit.hylly(self.storage.test(tid))
+                                   else "Testilupa peruttiin, krediitit palautuivat tilille.")
         elif tila == "peru_odottaa":
             self.storage.add_event(tid, time.time(), "Testiluvan peruminen lähetetään, kun verkkoyhteys palaa.")
         elif tila == "hyvitettavissa":
@@ -237,7 +240,8 @@ class App:
             if syyt:
                 tila = self.krediitit.hylkaa_epauskottava(tid, syyt)
                 self.notify("ongelmat", "Tulosta ei voitu varmistaa",
-                            " ".join(syyt) + (" Krediitit palautuivat tilille." if tila == "peruttu" else
+                            " ".join(syyt) + ("" if self.krediitit.hylly(self.storage.test(tid)) else
+                                              " Krediitit palautuivat tilille." if tila == "peruttu" else
                                               " Krediitit palautetaan, kun hyvitys on käsitelty."))
                 return
             try:

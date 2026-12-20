@@ -165,6 +165,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       ostot30: ostot.filter(o => Date.parse(o.aika) > kk && !o.testiosto).length,
       testiostot30: ostot.filter(o => Date.parse(o.aika) > kk && o.testiosto).length,
       uudetViestit: Object.values(varasto.get('viestit')).filter(v => !v.kasitelty).length,
+      hylly: sovellus.maksutonJakso(),
       kirjanpitoEhja: varasto.kirjanpitoEhja, kirjanpitoRiveja: varasto.kirjanpitoRiveja,
       googleKaytossa: sovellus.google.kaytossa, googleVirhe: sovellus.google.virhe || '',
       tilastoRiveja: sovellus.tilasto().length,
@@ -265,6 +266,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (!selite) throw new Virhe('Kirjoita hyvityksen syy.');
     if (t.hyvitetty) throw new Virhe('Testi on jo hyvitetty.', 409);
     if (t.testi) throw new Virhe('Testitilin mittaus ei kuluttanut krediittiä, joten sitä ei hyvitetä.', 409);
+    if (t.maksuton) throw new Virhe('Mittaus ei kuluttanut krediittiä, joten sitä ei hyvitetä.', 409);
     if (t.tila === 'peruttu') throw new Virhe('Lupa on jo peruttu ja krediitti palautettu.', 409);
     if (t.tila === 'valmis' && body.mitatoi !== true) throw new Virhe('Raportti on rekisteröity. Hyvitys mitätöi raportin: vahvista mitätöinti.', 409);
     if (t.tila === 'valmis' || t.tila === 'mitatoity') { t.tila = 'mitatoity'; t.mitatoinninSyy = t.mitatoinninSyy || 'Mittaus on hyvitetty asiakkaalle.'; }
@@ -304,6 +306,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       tuotteet: Array.isArray(a.tuotteet) && a.tuotteet.length ? a.tuotteet : OLETUSTUOTTEET,
       hinnat: Object.fromEntries(MITTAUSTYYPIT.map(t => [t, Number.isInteger((a.hinnat || {})[t]) && a.hinnat[t] >= 1 ? a.hinnat[t] : OLETUSHINNAT[t]])),
       hyvitysaikaMin: Number(a.hyvitysaikaMin) > 0 ? Number(a.hyvitysaikaMin) : 60,
+      maksuton: a.maksuton === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
       asiakirjat: { ehdot: a.asiakirjat && a.asiakirjat.ehdot || null, tietosuoja: a.asiakirjat && a.asiakirjat.tietosuoja || null },
       huoltotila: huoltotila(),
@@ -350,6 +353,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       a.playLinkki = l;
     }
     if (body.hinnasto !== undefined) a.hinnasto = puhdista(body.hinnasto, 2000);
+    // Maksuton jakso: mittaukset eivät kuluta krediittejä, ja sovellus piilottaa ostot.
+    if (body.maksuton !== undefined) a.maksuton = body.maksuton === true;
     if (body.hyvitysaikaMin !== undefined) {
       const m = Number(body.hyvitysaikaMin);
       if (!Number.isInteger(m) || m < 10 || m > 24 * 60) throw new Virhe('Automaattisen perumisen aika on 10–1440 minuuttia.');
@@ -492,7 +497,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (p === '/tila' && req.method === 'GET') {
         const i = istunto(req);
         const k = i && kayttajat.tiedot(varasto).kayttajat[i.kayttaja];
-        return json(res, 200, { alustettu: onKayttajia(), kirjautunut: !!k, nimi: k ? k.nimi : null, alkutunnusAsetettu: String(env.AKVERI_ALKUTUNNUS || '').length >= 32 });
+        return json(res, 200, { alustettu: onKayttajia(), kirjautunut: !!k, nimi: k ? k.nimi : null, ...(k ? { hylly: sovellus.maksutonJakso() } : {}), alkutunnusAsetettu: String(env.AKVERI_ALKUTUNNUS || '').length >= 32 });
       }
       if (p === '/kutsu' && req.method === 'POST') {
         // Kutsulinkin tarkistus ennen käyttöönottoa: kertoo vain nimen ja sähköpostin, jolle kutsu on tehty.

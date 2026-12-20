@@ -211,7 +211,7 @@ class Api:
         return {"ok": True}
 
     def ohjeet(self, q, body):
-        return {"osiot": docs.as_html(platform_name())}
+        return {"osiot": docs.as_html(platform_name(), self.app.krediitit.hylly())}
 
     def tietoja(self, q, body):
         import platform
@@ -577,7 +577,8 @@ class Api:
         return {"lupa": {"tunnus": krediittimoduuli.muotoile_tunnus(t.get("lupa")), "tila": tila, "testi": bool(t.get("lupa_testi")),
                          "peruttavissa": krediittimoduuli.peruttavissa(t),
                          "hyvitettavissa": tila == "varattu" and t.get("tila") in ("keskeytetty", "keskeytynyt")
-                         and not krediittimoduuli.peruttavissa(t)}}
+                         and not krediittimoduuli.peruttavissa(t) and not t.get("lupa_maksuton") and not t.get("lupa_testi"),
+                         "maksuton": bool(t.get("lupa_maksuton"))}}
 
     def aloita(self, q, body):
         vid = int(body.get("ajoneuvo_id") or 0)
@@ -1148,6 +1149,9 @@ def make_handler(api: Api):
                 with _zip.ZipFile(buf, "w", _zip.ZIP_DEFLATED) as z:
                     z.writestr("akveri-tietoni.json", _json.dumps(tiedot, ensure_ascii=False, indent=2))
                     z.writestr("LUEMINUT.txt", kielet.t(
+                        "Tiedosto sisältää kaikki akveri.fi-palvelussa tähän sovelluksen tiliin liittyvät tiedot: tili ja "
+                        "rekisteröityjen raporttien tiedot. Mittaukset ja autot ovat vain tällä laitteella."
+                        if api.app.krediitit.hylly() else
                         "Tiedosto sisältää kaikki akveri.fi-palvelussa tähän sovelluksen tiliin liittyvät tiedot: tili, "
                         "krediittien kirjanpito, ostot ja rekisteröityjen raporttien tiedot. Mittaukset ja autot ovat vain "
                         "tällä laitteella.") + "\n")
@@ -1218,7 +1222,7 @@ def make_handler(api: Api):
                 return True
             if path == "/api/ohjeet.pdf":
                 p = st.dir / "AKVERI-kayttoohje.pdf"
-                docs.build_pdf(p, alusta=platform_name())
+                docs.build_pdf(p, alusta=platform_name(), hylly=api.app.krediitit.hylly())
                 self._send(200, p.read_bytes(), "application/pdf",
                            {"Content-Disposition": 'inline; filename="AKVERI-kayttoohje.pdf"'})
                 return True

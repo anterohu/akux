@@ -202,19 +202,25 @@ function renderConn() {
 // ---------- pakollinen päivitys ----------
 // Palvelin ilmoittaa vähimmäisversion. Liian vanhalla versiolla ei voi aloittaa uusia mittauksia eikä ostaa
 // krediittejä; kesken olevan mittauksen voi viedä loppuun. Androidissa avataan Google Playn päivitysikkuna.
+// Myynti on hyllyllä (hallinnan asetus), kunnes palvelin ilmoittaa sen olevan käytössä: silloin sovellus ei näytä
+// hintoja, ostoja eikä krediittejä. Ennen kuin palvelimen tieto on saatu, oletus on hyllytila.
+function maksutonJakso() { return !(S && S.paivitys && S.paivitys.maksuton === false); }
 function paivitysPakollinen() { return !!(S && S.paivitys && S.paivitys.paivitys_pakollinen); }
 function paivitaNappi() {
   return ANDROID && window.AkveriAndroid.paivita ? `<button class="btn primary" type="button" data-paivita>Päivitä nyt</button>` : "";
 }
 let paivitysKysytty = false;
 function renderPaivitys() {
+  // Myynnin ollessa hyllyllä Krediitit-näkymässä on vain tilin tiedot: valikossa se on "Tili".
+  const kn = $('#nav a[data-v="krediitit"]');
+  if (kn) kn.textContent = maksutonJakso() ? "Tili" : "Krediitit";
   let b = $("#paivitysBanneri");
   if (!paivitysPakollinen()) { if (b) b.remove(); return; }
   if (!b) {
     b = document.createElement("div");
     b.id = "paivitysBanneri";
     b.className = "notice bad paivitys-banneri";
-    b.innerHTML = `<div><b>Päivitä AKVERI.</b> Versio ${esc(S.paivitys.nykyinen)} on liian vanha. Uusia mittauksia ja krediittiostoja voi tehdä, kun AKVERI on päivitetty vähintään versioon ${esc(S.paivitys.vahimmaisversio)}. Kesken olevan mittauksen voi viedä loppuun.</div>${paivitaNappi()}`;
+    b.innerHTML = `<div><b>Päivitä AKVERI.</b> Versio ${esc(S.paivitys.nykyinen)} on liian vanha. ${maksutonJakso() ? "Uusia mittauksia voi tehdä" : "Uusia mittauksia ja krediittiostoja voi tehdä"}, kun AKVERI on päivitetty vähintään versioon ${esc(S.paivitys.vahimmaisversio)}. Kesken olevan mittauksen voi viedä loppuun.</div>${paivitaNappi()}`;
     view.prepend(b);
   }
   // Androidissa päivitysikkuna avataan kerran itsestään; myöhemmin napista.
@@ -759,11 +765,12 @@ views.mittaus = {
     this.type = null;
     rajaa();
     // Mittausten hinnat haetaan palvelimelta: hallinnassa tehty muutos näkyy tässä heti.
-    this.hinnat = null;
+    this.hinnat = null; this.maksuton = maksutonJakso();
     if (!(S && S.yhteys.simuloitu)) api("/api/krediitit").then(d => {
-      this.hinnat = d.hinnat || null; this.saldo = d.saldo; this.testitili = !!d.testitili;
-      // Hinta näkyy jokaisessa mittaustyypin kortissa, jotta valinnan voi tehdä hinnan perusteella
-      $$("[data-hinta]").forEach(e => { const h = this.hinnat && this.hinnat[e.dataset.hinta]; e.innerHTML = h ? ` · <b>${h}</b> ${h === 1 ? "krediitti" : "krediittiä"}` : ""; });
+      this.hinnat = d.hinnat || null; this.saldo = d.saldo; this.testitili = !!d.testitili; this.maksuton = "maksuton" in d ? !!d.maksuton : maksutonJakso();
+      // Hinta näkyy jokaisessa mittaustyypin kortissa, jotta valinnan voi tehdä hinnan perusteella (maksuttomalla
+      // jaksolla hintoja ei näytetä)
+      $$("[data-hinta]").forEach(e => { const h = !this.maksuton && this.hinnat && this.hinnat[e.dataset.hinta]; e.innerHTML = h ? ` · <b>${h}</b> ${h === 1 ? "krediitti" : "krediittiä"}` : ""; });
       this.updateNew(S);
     }).catch(() => {});
     $("#mStart").onclick = () => !$("#mWho").value.trim() ? ilmoita("Kirjoita mittauksen suorittaja (nimi tai yritys). Se näkyy raportissa.") : act(() => api("/api/mittaukset", { method: "POST", body: {
@@ -802,7 +809,10 @@ views.mittaus = {
     const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !vinEri && !vanha && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
     st.disabled = !ready;
     const hinta = this.hinnat && this.hinnat[this.type];
-    $("#mStartHint").textContent = !this.type ? "Valitse mittauksen tyyppi." : S.yhteys.simuloitu ? "Esittelytilan mittaus ei käytä krediittejä."
+    const hylly = this.maksuton || (S.yhteys.simuloitu && maksutonJakso());
+    $("#mStartHint").textContent = !this.type ? "Valitse mittauksen tyyppi."
+      : hylly ? (S.yhteys.simuloitu ? "Esittelytilan mittaus. Raporttiin tulee ESIMERKKI-leima." : this.testitili ? "Testitili: raporttiin tulee TESTIMITTAUS-leima." : "")
+      : S.yhteys.simuloitu ? "Esittelytilan mittaus ei käytä krediittejä."
       : this.testitili ? "Testitili: mittaus ei käytä krediittejä."
       : hinta ? `Hinta ${hinta} ${hinta === 1 ? "krediitti" : "krediittiä"}${this.saldo != null ? ` (sinulla ${this.saldo})` : ""}. Jos mittaus keskeytyy heti alussa, krediitit palautuvat.`
       : "Mittauksen hinta näytetään, kun yhteys AKVERI-palveluun on muodostettu.";
@@ -822,7 +832,7 @@ views.mittaus = {
     $("#aCancel").onclick = async () => {
       if (!(await kysy("Peruutetaanko mittaus? Peruutetusta mittauksesta ei tehdä raporttia.", { ok: "Peruuta mittaus", peru: "Jatka mittausta", vaara: true }))) return;
       act(() => api("/api/mittaukset/aktiivinen/keskeyta", { method: "POST" })).then(r => {
-        toast({ peruttu: "Mittaus peruutettu. Krediitti palautui tilillesi.", peru_odottaa: "Mittaus peruutettu. Krediitti palautuu, kun verkkoyhteys palaa.",
+        toast(maksutonJakso() ? "Mittaus peruutettu." : { peruttu: "Mittaus peruutettu. Krediitti palautui tilillesi.", peru_odottaa: "Mittaus peruutettu. Krediitti palautuu, kun verkkoyhteys palaa.",
           hyvitettavissa: "Mittaus peruutettu. Jos peruutus johtui AKVERIsta, pyydä hyvitystä mittauksen sivulla." }[r.lupa] || "Mittaus peruutettu");
         this.lastId = null; poll(); });
     };
@@ -1248,7 +1258,15 @@ const LUPA_TILAT = {
 };
 function lupaKortti(t) {
   const l = t.lupa || {};
-  const [cls, otsikko, teksti] = LUPA_TILAT[l.tila] || LUPA_TILAT.vanha;
+  const [cls, otsikko, teksti0] = LUPA_TILAT[l.tila] || LUPA_TILAT.vanha;
+  // Myynti hyllyllä tai maksuton mittaus: selitteissä ei puhuta krediiteistä eikä hyvityksistä.
+  const HYLLY_TEKSTIT = {
+    peruttu: "Mittaus peruttiin. Siitä ei tehdä raporttia.",
+    peru_odottaa: "Mittaus perutaan, kun verkkoyhteys palaa.",
+    tarkistus_odottaa: "Mitatut arvot eivät läpäisseet järkevyystarkistusta, joten raporttia ei tehdä. Syy näkyy mittauksen tapahtumissa.",
+    tarkistettava: "Mitatut arvot eivät läpäisseet järkevyystarkistusta, joten raporttia ei tehdä. Syy näkyy mittauksen tapahtumissa.",
+  };
+  const teksti = (l.maksuton || maksutonJakso()) && HYLLY_TEKSTIT[l.tila] ? HYLLY_TEKSTIT[l.tila] : teksti0;
   const linkki = l.tunnus && ["rekisteroity", "varattu", "osa", "tuotu"].includes(l.tila) ? `<a href="https://akveri.fi/v/${esc(l.tunnus)}" target="_blank" rel="noopener">${esc(l.tunnus)}</a>` : "";
   return `<div class="card" style="margin-top:16px"><h2>Raportin tarkistus ${cls ? `<span class="pill ${cls}">${otsikko}</span>` : `<span class="pill">${otsikko}</span>`}</h2>
     <p class="small">${esc(teksti)}${linkki}</p>
@@ -1256,7 +1274,7 @@ function lupaKortti(t) {
       const e = [...(t.tapahtumat || [])].reverse().find(x => /^Tulosta ei voitu varmistaa: /.test(x.teksti || ""));
       return e ? `<div class="notice bad small">${esc(e.teksti.replace(/^Tulosta ei voitu varmistaa: /, ""))}</div>` : "";
     })() : ""}
-    ${l.testi ? `<div class="notice warn">Testimittaus: tehty testitilillä, ei kuluttanut krediittiä. Raporttiin tulee TESTIMITTAUS-leima, eikä sitä voi käyttää todistuksena.</div>` : ""}
+    ${l.testi ? `<div class="notice warn">${maksutonJakso() ? "Testimittaus: tehty testitilillä." : "Testimittaus: tehty testitilillä, ei kuluttanut krediittiä."} Raporttiin tulee TESTIMITTAUS-leima, eikä sitä voi käyttää todistuksena.</div>` : ""}
     ${l.tunnus ? `<p class="small muted">Raportin tunnus ${esc(l.tunnus)}</p>` : ""}
     ${l.hyvitettavissa ? `<h3>Pyydä hyvitystä</h3><p class="small muted">Jos mittaus keskeytyi AKVERIsta johtuvasta syystä (esimerkiksi ohjelma pysähtyi tai yhteys katkesi ohjelman virheen vuoksi), kerro mitä tapahtui. Mittauksen tapahtumaloki lähetetään pyynnön mukana.</p>
       <textarea id="tRefundTxt" rows="3" style="width:100%" maxlength="1500" placeholder="Mitä tapahtui?"></textarea>
@@ -1267,51 +1285,57 @@ function lupaKortti(t) {
 
 views.krediitit = {
   async render() {
-    view.innerHTML = `<div class="head"><div><h1>Krediitit</h1><div class="muted">Mittaukset maksetaan krediiteillä. Kunkin mittauksen hinta näkyy ennen aloitusta.</div></div></div><div id="kBody"><div class="card">Haetaan…</div></div>`;
+    const otsikko = mk => `<div class="head"><div><h1>${mk ? "Tili" : "Krediitit"}</h1><div class="muted">${mk ? "Tilin tunnus ja tietosuoja." : "Mittaukset maksetaan krediiteillä. Kunkin mittauksen hinta näkyy ennen aloitusta."}</div></div></div>`;
+    view.innerHTML = `${otsikko(maksutonJakso())}<div id="kBody"><div class="card">Haetaan…</div></div>`;
     let d;
     try { d = await api("/api/krediitit"); }
-    catch (e) { $("#kBody").innerHTML = `<div class="notice warn"><b>Krediittitilannetta ei saatu.</b> ${esc(e.message)}</div>`; return; }
+    catch (e) { $("#kBody").innerHTML = `<div class="notice warn"><b>${maksutonJakso() ? "Tilin tietoja ei saatu." : "Krediittitilannetta ei saatu."}</b> ${esc(e.message)}</div>`; return; }
     const ostot = ANDROID && window.AkveriAndroid.osta;
     const kpl = x => `${x} ${x === 1 ? "krediitti" : "krediittiä"}`;
     const hyvitys = d.hyvitysaikaMin || 60;
+    const maksuton = "maksuton" in d ? !!d.maksuton : maksutonJakso();
+    // Näkymän otsikko palvelimen tiedon mukaan (myynti hyllyllä: vain tilin tiedot)
+    const head = $(".head"); if (head) head.outerHTML = otsikko(maksuton);
+    const nav = $('#nav a[data-v="krediitit"]'); if (nav) nav.textContent = maksuton ? "Tili" : "Krediitit";
     $("#kBody").innerHTML = `
-      <div class="card ksaldo">
+      ${maksuton ? "" : `<div class="card ksaldo">
         <div class="lbl">Krediittejä käytettävissä</div>
         <div class="ksaldo-arvo">${esc(d.saldo)}</div>
         ${d.avoimetLuvat ? `<div class="small muted">${d.avoimetLuvat} mittausta kesken</div>` : ""}
-      </div>
+      </div>`}
       ${d.versiot && d.versiot.paivitys_pakollinen ? `<div class="notice bad kvali"><b>Päivitä AKVERI.</b> Versio ${esc(d.versiot.nykyinen)} on liian vanha. Mittauksia voi aloittaa vasta, kun AKVERI on päivitetty vähintään versioon ${esc(d.versiot.vahimmaisversio)}.${paivitaNappi() ? `<div style="margin-top:10px">${paivitaNappi()}</div>` : ""}</div>`
         : d.versiot && d.versiot.paivitys_saatavilla ? `<div class="notice kvali">Uusi versio ${esc(d.versiot.uusin)} on saatavilla.${paivitaNappi() ? `<div style="margin-top:10px">${paivitaNappi().replace("btn primary", "btn")}</div>` : ""}</div>` : ""}
-      ${d.testitili ? `<div class="notice warn kvali"><b>Testitili.</b> Mittaukset eivät kuluta krediittejä. Raportteihin tulee TESTIMITTAUS-leima, ja tarkistussivu näyttää ne testimittauksina.</div>` : ""}
-      <div class="card kvali"><h2>Osta krediittejä</h2>
+      ${d.testitili ? `<div class="notice warn kvali"><b>Testitili.</b> ${maksuton ? "" : "Mittaukset eivät kuluta krediittejä. "}Raportteihin tulee TESTIMITTAUS-leima, ja tarkistussivu näyttää ne testimittauksina.</div>` : ""}
+      ${maksuton ? "" : `<div class="card kvali"><h2>Osta krediittejä</h2>
         ${ostot ? `<p class="muted">Maksu tehdään Google Playssa. Krediitit tulevat tilillesi heti, kun Google on vahvistanut maksun.</p>
           <div class="ktuotteet" id="kTuotteet">${(d.tuotteet || []).map(p => `<button class="btn ktuote" data-tuote="${esc(p.tuote)}"><span class="ktuote-n">${p.krediitit}</span><span>${p.krediitit === 1 ? "krediitti" : "krediittiä"}</span></button>`).join("")}</div>
           <p class="small muted" id="kHinnat">Hinnat näkyvät Google Playn ostoikkunassa.</p>`
         : `<p>Krediitit ostetaan AKVERIn Android-sovelluksessa Google Playn kautta. Tällä laitteella käytetään tilin krediittejä.</p>`}
         <div id="kViesti"></div>
-      </div>
-      ${d.hinnat ? `<div class="card kvali"><h2>Mittausten hinnat</h2>
+      </div>`}
+      ${d.hinnat && !maksuton ? `<div class="card kvali"><h2>Mittausten hinnat</h2>
         <table class="t khinnat">${["pikatarkastus", "kapasiteetti", "taysi", "ajotesti", "pika_ajo", "kuormitus", "pikalataus", "itsepurkaus"].filter(k => d.hinnat[k]).map(k => `<tr><td>${esc(tyyppi(k))}</td><td class="num"><b>${kpl(d.hinnat[k])}</b></td></tr>`).join("")}</table>
         <p class="small muted">Krediitit veloitetaan, kun mittaus aloitetaan. Jos mittaus keskeytyy ${hyvitys} minuutin kuluessa alusta, krediitit palautuvat automaattisesti. Myöhemmin keskeytyneestä mittauksesta voit lähettää hyvityspyynnön mittauksen sivulta.</p></div>` : ""}
       <div class="card kvali tietosuoja"><h2>Tili ja tietosuoja</h2>
         <dl class="kv"><dt>Tilitunnus</dt><dd><code>${esc(d.tili)}</code></dd></dl>
-        <p class="small muted">Tilitunnus yksilöi tämän laitteen krediitit. Kerro se asiakaspalvelulle, jos kysyt ostosta tai hyvityksestä. Tilin salaista avainta ei näytetä.</p>
+        <p class="small muted">${maksuton ? "Tilitunnus yksilöi tämän laitteen tilin akveri.fi-palvelussa. Kerro se asiakaspalvelulle, jos otat yhteyttä mittauksista tai raporteista. Tilin salaista avainta ei näytetä." : "Tilitunnus yksilöi tämän laitteen krediitit. Kerro se asiakaspalvelulle, jos kysyt ostosta tai hyvityksestä. Tilin salaista avainta ei näytetä."}</p>
         <details class="kvali"><summary>Mitä tietoja tilistä tallennetaan</summary>
-          <p class="small muted">akveri.fi-palvelussa on tästä tilistä vain satunnainen tilitunnus, krediittien kirjanpito, ostot ja rekisteröityjen raporttien tiedot. Mittaukset ja autot ovat vain tällä laitteella.</p>
-          <p class="small muted">Krediittien kirjanpito ja ostot säilytetään kirjanpitolain edellyttämän ajan ilman muita tunnisteita. Anonyymi mittausaineisto ei sisällä tunnisteita, joten se ei muutu.</p>
+          ${maksuton ? `<p class="small muted">akveri.fi-palvelussa on tästä tilistä vain satunnainen tilitunnus ja rekisteröityjen raporttien tiedot. Mittaukset ja autot ovat vain tällä laitteella.</p>
+          <p class="small muted">Anonyymi mittausaineisto ei sisällä tunnisteita, joten se ei muutu.</p>` : `<p class="small muted">akveri.fi-palvelussa on tästä tilistä vain satunnainen tilitunnus, krediittien kirjanpito, ostot ja rekisteröityjen raporttien tiedot. Mittaukset ja autot ovat vain tällä laitteella.</p>
+          <p class="small muted">Krediittien kirjanpito ja ostot säilytetään kirjanpitolain edellyttämän ajan ilman muita tunnisteita. Anonyymi mittausaineisto ei sisällä tunnisteita, joten se ei muutu.</p>`}
           <p class="small"><a href="https://akveri.fi${({ en: "/en/privacy", sv: "/sv/dataskydd" })[typeof KIELI === "string" ? KIELI : "fi"] || "/tietosuoja"}" target="_blank" rel="noopener">Tietosuojaseloste</a></p>
         </details>
         <div class="ktoiminnot"><a class="btn" href="/api/tietosuoja/akveri-tietoni.zip">Lataa tietoni</a></div>
         <div class="vaaravyohyke">
-          <p class="small muted"><b>Tilin poisto:</b> tili ja sen jäljellä olevat krediitit poistuvat, eikä niitä voi palauttaa. Voit poistaa samalla rekisteröityjen raporttien tiedot.</p>
+          <p class="small muted"><b>Tilin poisto:</b> ${maksuton ? "tili poistuu, eikä sitä voi palauttaa." : "tili ja sen jäljellä olevat krediitit poistuvat, eikä niitä voi palauttaa."} Voit poistaa samalla rekisteröityjen raporttien tiedot.</p>
           <button class="btn danger" id="kPoistaTili">Poista tili</button>
         </div></div>`;
     $("#kPoistaTili").onclick = async () => {
-      if (!(await kysy(`Poistetaanko tili? Tilillä on ${d.saldo} krediittiä, jotka poistuvat tilin mukana eikä niitä voi palauttaa. Poistoa ei voi perua.`, { ok: "Poista tili", vaara: true }))) return;
+      if (!(await kysy(maksuton ? "Poistetaanko tili? Poistoa ei voi perua." : `Poistetaanko tili? Tilillä on ${d.saldo} krediittiä, jotka poistuvat tilin mukana eikä niitä voi palauttaa. Poistoa ei voi perua.`, { ok: "Poista tili", vaara: true }))) return;
       const raportit = await kysy("Poistetaanko myös rekisteröityjen raporttien tiedot tarkistuspalvelusta? Valitse Jätä raportit, jos ne jäävät tarkistettaviksi esimerkiksi auton ostajalle.", { ok: "Poista myös raportit", peru: "Jätä raportit", vaara: true });
       try {
         const r = await api("/api/tietosuoja/poista-tili", { method: "POST", body: { vahvista: true, raportit } });
-        toast((r.raportteja ? `Tili poistettu. Raportteja poistettu palvelusta: ${r.raportteja}.` : "Tili poistettu.") + " Sovellus luo uuden tyhjän tilin, kun käytät krediittejä seuraavan kerran.");
+        toast((r.raportteja ? `Tili poistettu. Raportteja poistettu palvelusta: ${r.raportteja}.` : "Tili poistettu.") + (maksuton ? " Sovellus luo uuden tilin, kun aloitat seuraavan mittauksen." : " Sovellus luo uuden tyhjän tilin, kun käytät krediittejä seuraavan kerran."));
         views.krediitit.render();
       } catch (e) { toast(e.message, true); }
     };
