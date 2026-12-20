@@ -374,3 +374,7 @@ table.khinnat + p { margin-top: 14px; }
 .pyorii { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2.4px solid var(--hero-line); border-top-color: var(--accent); animation: pyori 1s linear infinite; }
 @keyframes pyori { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pyorii { animation: none; } }
+
+/* Pakollinen päivitys: näkyy kaikkien näkymien yläpuolella */
+.paivitys-banneri { margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.paivitys-banneri .btn { align-self: flex-start; }

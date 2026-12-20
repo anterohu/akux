@@ -341,6 +341,28 @@ test('testitili: mittaus ei kuluta krediittiä ja tarkistus näyttää testimitt
   assert.equal((await pyynto('/api/hallinta/yhteenveto', { evaste: s.evaste })).d.testimittaukset30, 2);
 });
 
+test('hallinnan istunto päättyy 30 minuutin käyttämättömyyden jälkeen', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const hae = () => pyynto('/api/hallinta/yhteenveto', { evaste: s.evaste });
+  assert.equal((await hae()).status, 200);
+  // Käytössä oleva istunto jatkuu: 20 min välein tehdyt pyynnöt pitävät sen voimassa
+  for (let k = 0; k < 4; k++) { aika.t += 20 * 60000; assert.equal((await hae()).status, 200, `käyttö ${k}`); }
+  // 31 minuuttia ilman pyyntöjä: istunto on päättynyt eikä palaa, vaikka sivua käytettäisiin taas
+  aika.t += 31 * 60000;
+  assert.equal((await hae()).status, 401);
+  assert.equal((await hae()).status, 401);
+  assert.equal((await pyynto('/api/hallinta/tila', { evaste: s.evaste })).d.kirjautunut, false);
+  // Enimmäiskesto 8 h on voimassa käytöstä huolimatta
+  aika.t += 31000;
+  const k2 = await pyynto('/api/hallinta/kirjaudu', { method: 'POST', otsakkeet: s.otsakkeet, body: { sahkoposti: 'omistaja@akveri.fi', salasana: 'pitka-salasana-123', koodi: totp.koodiNyt(s.salaisuus, aika.t) } });
+  assert.equal(k2.status, 200);
+  const e2 = k2.h.get('set-cookie').split(';')[0];
+  for (let k = 0; k < 23; k++) { aika.t += 20 * 60000; assert.equal((await pyynto('/api/hallinta/yhteenveto', { evaste: e2 })).status, 200); }
+  aika.t += 25 * 60000;   // yhteensä yli 8 h kirjautumisesta, vaikka edellisestä pyynnöstä on alle 30 min
+  assert.equal((await pyynto('/api/hallinta/yhteenveto', { evaste: e2 })).status, 401, 'yli 8 h');
+});
+
 test('vanha sovellusversio ei saa krediittitoimintoja, ja vähimmäisversiota voi nostaa hallinnassa', async (t) => {
   const { pyynto, aika } = await kaynnista(t);
   assert.equal((await pyynto('/api/v1/tili', { method: 'POST', otsakkeet: { ilmanVersiota: true } })).status, 426);
@@ -355,9 +377,20 @@ test('vanha sovellusversio ei saa krediittitoimintoja, ja vähimmäisversiota vo
   assert.equal((await put({ vahimmaisversio: '2.1.0', uusinVersio: '2.2.0' })).status, 200);
   tila = (await pyynto('/api/v1/tila')).d;
   assert.equal(tila.uusinVersio, '2.2.0');
-  const r = await pyynto('/api/v1/saldo', { auth: tili });
-  assert.equal(r.status, 426); assert.match(r.d.virhe, /vähintään 2\.1\.0/);
-  assert.equal((await pyynto('/api/v1/saldo', { auth: tili, otsakkeet: { 'X-AKVERI-Versio': '2.1.0' } })).status, 200);
+  // Vanha versio ei voi luoda tiliä, ostaa eikä aloittaa uutta mittausta
+  for (const polku of ['/api/v1/testi/varaa', '/api/v1/osto']) {
+    const r = await pyynto(polku, { method: 'POST', auth: tili, body: {} });
+    assert.equal(r.status, 426, polku); assert.match(r.d.virhe, /vähintään 2\.1\.0/);
+  }
+  assert.equal((await pyynto('/api/v1/tili', { method: 'POST' })).status, 426);
+  // Saldon näkee, ja ennen nostoa aloitetun mittauksen voi viedä loppuun tai perua vanhallakin versiolla
+  assert.equal((await pyynto('/api/v1/saldo', { auth: tili })).status, 200);
+  for (const polku of ['/api/v1/testi/raportti', '/api/v1/testi/peru']) {
+    assert.notEqual((await pyynto(polku, { method: 'POST', auth: tili, body: {} })).status, 426, polku);
+  }
+  assert.notEqual((await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: {}, otsakkeet: { 'X-AKVERI-Versio': '2.1.0' } })).status, 426);
+  // Versio-otsake on silti pakollinen
+  assert.equal((await pyynto('/api/v1/saldo', { auth: tili, otsakkeet: { ilmanVersiota: true } })).status, 426);
   // Julkinen tarkistus toimii versiosta riippumatta (raportin vastaanottajalla ei ole sovellusta)
   assert.equal((await pyynto('/api/v1/vahvistus/AK0000000000', { otsakkeet: { ilmanVersiota: true } })).status, 200);
 });

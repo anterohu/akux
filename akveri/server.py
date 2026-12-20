@@ -260,6 +260,8 @@ class Api:
             # Akun kunto ja kapasiteetti näkyvät vain luvallisessa mittauksessa (ks. krediitit.py).
             "live": krediittimoduuli.suodata_live(snap, a.live_kunto_sallittu()),
             "auto_tunnettu": known,
+            # Palvelimen ilmoittama vähimmäisversio: liian vanha versio ei voi aloittaa mittauksia eikä ostaa.
+            "paivitys": a.krediitit.paivitystila(),
             "mittaus": a.recorder.progress(),
             "vaylatesti": self._bus_verdict(),
             # Sekuntia viimeisimmästä autosta saadusta tiedosta (None, jos tietoa ei ole saatu)

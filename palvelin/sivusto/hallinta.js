@@ -536,5 +536,24 @@
       }
     }).catch(function (e) { document.body.textContent = e.message; });
   }
+  // Istunto päättyy palvelimella, kun hallintaa ei ole käytetty 30 minuuttiin. Sivu kirjautuu silloin itse ulos.
+  // Kun käyttäjä kirjoittaa tai selaa (esim. muokkaa pitkää tekstiä), istuntoa pidetään yllä viiden minuutin välein.
+  var TOIMETON_MS = 30 * 60000, toiminta = Date.now(), pidetty = Date.now();
+  ['keydown', 'pointerdown', 'input', 'scroll', 'wheel'].forEach(function (t) {
+    document.addEventListener(t, function () { toiminta = Date.now(); }, { passive: true, capture: true });
+  });
+  setInterval(function () {
+    if ($('#nakyma-hallinta').classList.contains('piilossa')) return;
+    var nyt = Date.now();
+    if (nyt - toiminta > TOIMETON_MS) {
+      api('/ulos', { method: 'POST' }).catch(function () {}).then(function () {
+        naytaNakyma('kirjautuminen');
+        ilmoita('Sinut kirjattiin ulos, koska hallintaa ei käytetty 30 minuuttiin.', false, $('#kirjautumisilmoitus'));
+      });
+    } else if (nyt - toiminta < 5 * 60000 && nyt - pidetty > 5 * 60000) {
+      pidetty = nyt;
+      api('/tila').catch(function () {});
+    }
+  }, 60000);
   document.addEventListener('DOMContentLoaded', alusta);
 })();

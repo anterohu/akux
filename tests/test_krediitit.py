@@ -164,6 +164,11 @@ def test_krediitit():
                 raise AssertionError("vanha versio aloitti mittauksen")
             except RuntimeError as e:
                 assert "liian vanha" in str(e), e
+            # Saldon näkee yhä, ja käyttöliittymän tila kertoo pakollisesta päivityksestä (banneri, aloitus estetty)
+            k = api.krediitit({}, {})
+            assert k["saldo"] == 3 and k["versiot"]["paivitys_pakollinen"] is True, k["versiot"]
+            p = api.tila({}, {})["paivitys"]
+            assert p and p["paivitys_pakollinen"] and p["vahimmaisversio"] == "9.0.0", p
             palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"vahimmaisversio": "2.0.0", "uusinVersio": "9.0.0"}, True)
             assert api.krediitit({}, {})["versiot"]["paivitys_saatavilla"] is True
             palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"uusinVersio": ""}, True)

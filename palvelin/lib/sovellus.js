@@ -77,10 +77,13 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   const tuotteet = () => (Array.isArray(asetukset().tuotteet) && asetukset().tuotteet.length ? asetukset().tuotteet : OLETUSTUOTTEET);
   const vahimmaisversio = () => (VERSIO_RE.test(String(asetukset().vahimmaisversio)) ? asetukset().vahimmaisversio : OLETUS_VAHIMMAISVERSIO);
   const uusinVersio = () => (VERSIO_RE.test(String(asetukset().uusinVersio)) ? asetukset().uusinVersio : '');
-  // Sovellus kertoo versionsa otsakkeessa X-AKVERI-Versio. Liian vanha versio ei saa krediittitoimintoja (426).
-  function tarkistaVersio(req) {
+  // Sovellus kertoo versionsa otsakkeessa X-AKVERI-Versio. Liian vanha versio ei saa luoda tiliä, ostaa krediittejä
+  // eikä aloittaa uutta mittausta (426). Ennen vähimmäisversion nostoa aloitetun mittauksen voi viedä loppuun
+  // (raportin rekisteröinti, peruminen, hyvityspyyntö), ja saldon, palautteen ja tietojen poiston saa aina.
+  const VAIN_VAHIMMAISVERSIOLLE = new Set(['/api/v1/tili', '/api/v1/osto', '/api/v1/testi/varaa']);
+  function tarkistaVersio(req, polku) {
     const v = String(req.headers['x-akveri-versio'] || '');
-    if (!VERSIO_RE.test(v) || vertaaVersioita(v, vahimmaisversio()) < 0) {
+    if (!VERSIO_RE.test(v) || (VAIN_VAHIMMAISVERSIOLLE.has(polku) && vertaaVersioita(v, vahimmaisversio()) < 0)) {
       throw new Virhe(`AKVERIn versio ${v || '(tuntematon)'} on liian vanha. Päivitä AKVERI uusimpaan versioon (vähintään ${vahimmaisversio()}).`, 426);
     }
   }
@@ -562,7 +565,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       const vm = /^\/api\/v1\/vahvistus\/([A-Za-z0-9-]{10,20})$/.exec(polku);
       if (vm && req.method === 'GET') return json(res, 200, vahvistus(req, vm[1], kysely.get('vin')));
       if (req.method !== 'POST' && polku !== '/api/v1/saldo') throw new Virhe('Tuntematon pyyntö.', 404);
-      tarkistaVersio(req);
+      tarkistaVersio(req, polku);
       if (polku === '/api/v1/tili') return json(res, 200, luoTili(req));
       rajoita(req, 'api', 600, 3600000);
       const tili = tunnista(req);

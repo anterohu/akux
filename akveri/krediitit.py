@@ -202,6 +202,9 @@ class Krediitit:
         self.http = http
         self.lock = threading.Lock()
         self._rekisteroinnit: set[int] = set()
+        self._paivitys: dict | None = None      # viimeisin palvelimelta saatu versiotieto
+        self._paivitys_t = 0.0
+        self._paivitys_haku = False
 
     @property
     def osoite(self) -> str:
@@ -240,7 +243,7 @@ class Krediitit:
         d = self._kutsu("GET", "/api/v1/saldo")
         self._muista_esittely(d)
         d["tuotteet"] = self._kutsu("GET", "/api/v1/tuotteet", tunnistus=False).get("tuotteet", [])
-        d["versiot"] = self.versiot()
+        d["versiot"] = self._paivitys = self.versiot()
         return d
 
     # ------------------------------------------------------------ esittelytila
@@ -270,6 +273,26 @@ class Krediitit:
         return {"nykyinen": VERSIO, "vahimmaisversio": t.get("vahimmaisversio"), "uusin": t.get("uusinVersio") or "",
                 "paivitys_pakollinen": bool(t.get("vahimmaisversio")) and nyt < _versio(t["vahimmaisversio"]),
                 "paivitys_saatavilla": bool(t.get("uusinVersio")) and nyt < _versio(t["uusinVersio"])}
+
+    PAIVITYS_VALI_S = 1800.0
+
+    def paivitystila(self) -> dict | None:
+        """Versiotieto käyttöliittymän tilaan ilman odottamista: haetaan taustalla käynnistyksessä ja puolen tunnin
+        välein. Ilman yhteyttä palautetaan viimeisin tieto (tai None)."""
+        nyt = time.time()
+        if not self._paivitys_haku and nyt - self._paivitys_t >= (self.PAIVITYS_VALI_S if self._paivitys else 60.0):
+            self._paivitys_haku = True
+            self._paivitys_t = nyt
+
+            def hae():
+                try:
+                    self._paivitys = self.versiot()
+                except Exception:  # noqa: BLE001 – ilman yhteyttä yritetään minuutin päästä uudelleen
+                    pass
+                finally:
+                    self._paivitys_haku = False
+            threading.Thread(target=hae, name="akveri-versiot", daemon=True).start()
+        return self._paivitys
 
     def osto(self, tuote: str, ostotunnus: str) -> dict:
         return self._kutsu("POST", "/api/v1/osto", {"tuote": tuote, "ostotunnus": ostotunnus}, aikaraja=40.0)

@@ -172,6 +172,7 @@ async function poll() {
   try {
     S = await api("/api/tila");
     renderConn();
+    renderPaivitys();
     if (current && current.update) current.update(S);
   } catch (e) {
     $(".conn-txt").textContent = "Ohjelma ei vastaa";
@@ -197,6 +198,34 @@ function renderConn() {
   else if (S.mittaus) txt += " · mittaus käynnissä";
   $(".conn-txt").textContent = txt;
 }
+
+// ---------- pakollinen päivitys ----------
+// Palvelin ilmoittaa vähimmäisversion. Liian vanhalla versiolla ei voi aloittaa uusia mittauksia eikä ostaa
+// krediittejä; kesken olevan mittauksen voi viedä loppuun. Androidissa avataan Google Playn päivitysikkuna.
+function paivitysPakollinen() { return !!(S && S.paivitys && S.paivitys.paivitys_pakollinen); }
+function paivitaNappi() {
+  return ANDROID && window.AkveriAndroid.paivita ? `<button class="btn primary" type="button" data-paivita>Päivitä nyt</button>` : "";
+}
+let paivitysKysytty = false;
+function renderPaivitys() {
+  let b = $("#paivitysBanneri");
+  if (!paivitysPakollinen()) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement("div");
+    b.id = "paivitysBanneri";
+    b.className = "notice bad paivitys-banneri";
+    b.innerHTML = `<div><b>Päivitä AKVERI.</b> Versio ${esc(S.paivitys.nykyinen)} on liian vanha. Uusia mittauksia ja krediittiostoja voi tehdä, kun AKVERI on päivitetty vähintään versioon ${esc(S.paivitys.vahimmaisversio)}. Kesken olevan mittauksen voi viedä loppuun.</div>${paivitaNappi()}`;
+    view.prepend(b);
+  }
+  // Androidissa päivitysikkuna avataan kerran itsestään; myöhemmin napista.
+  if (!paivitysKysytty && ANDROID && window.AkveriAndroid.paivita && !S.mittaus) {
+    paivitysKysytty = true;
+    window.AkveriAndroid.paivita();
+  }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-paivita]") && ANDROID && window.AkveriAndroid.paivita) window.AkveriAndroid.paivita();
+});
 
 // ---------- valikko puhelimessa ----------
 $("#menuBtn").onclick = () => document.body.classList.toggle("menu-open");
@@ -456,11 +485,11 @@ views.yleiskuva = {
     const ac = $("#autoCard");
     // Aloituskortti: näkyy heti, kun yhteys toimii. Mittauksen voi aloittaa jo ennen kuin auto on tunnistettu
     // valmistenumerosta (osa autoista lähettää sen harvoin); valmistenumero tarkistetaan mittauksen aikana.
-    const yhteysOk = S.vaylatesti && S.vaylatesti.kunnossa && !vanha;
+    const yhteysOk = S.vaylatesti && S.vaylatesti.kunnossa && !vanha && !paivitysPakollinen();
     const aloitaNappi = `<a class="btn primary" href="#/mittaus">${S.mittaus ? "Näytä mittaus" : "Aloita mittaus"}</a>`;
     const tarkistus = `<svg class="ok-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     let key = "", html = "";
-    if (S.auto_tunnettu) {
+    if (S.auto_tunnettu && !paivitysPakollinen()) {
       key = "t" + S.auto_tunnettu.id + ":" + !!S.mittaus;
       html = `<div class="card aloitus tunnistettu"><div class="aloitus-tila"><span class="ok-pallo">${tarkistus}</span>Auto tunnistettu valmistenumerosta</div>
         <div class="aloitus-auto">${esc(S.auto_tunnettu.nimi)}</div>
@@ -760,7 +789,9 @@ views.mittaus = {
     if (sel && S.auto_tunnettu && !this.autoKasin && sel.value !== String(S.auto_tunnettu.id)) this.vaihdaAuto(S.auto_tunnettu.id);
     const valittu = sel && (this.ajoneuvot || []).find(v => String(v.id) === sel.value);
     const vinEri = !!(S.live && S.live.vin && valittu && valittu.vin && valittu.vin !== S.live.vin);
-    if (vinEri) msg = `<div class="notice warn"><b>Valittu auto ei ole kytketty auto.</b> Autosta luettiin valmistenumero ${esc(S.live.vin)}, valitun auton valmistenumero on ${esc(valittu.vin)}. Valitse oikea auto.</div>`;
+    const vanha = paivitysPakollinen();
+    if (vanha) msg = "";   // sivun yläreunan päivitysilmoitus kertoo syyn; aloitus on estetty
+    else if (vinEri) msg = `<div class="notice warn"><b>Valittu auto ei ole kytketty auto.</b> Autosta luettiin valmistenumero ${esc(S.live.vin)}, valitun auton valmistenumero on ${esc(valittu.vin)}. Valitse oikea auto.</div>`;
     else if (puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type)) msg = `<div class="notice warn"><b>Mittaus ei ole saatavilla tälle autolle.</b> Auton akunhallinta ei ilmoita akun kuntoa. Valitse ajotesti tai kapasiteettimittaus.</div>`;
     else if (!S.yhteys.kaynnissa) msg = `<div class="notice warn"><b>Ei yhteyttä autoon.</b> Yhdistä sovittimeen <a href="#/yleiskuva">Yleiskuva</a>-sivulla.</div>`;
     else if (!S.vaylatesti || !S.vaylatesti.kunnossa) msg = `<div class="notice warn">Odotetaan akun tietoja autosta…</div>`;
@@ -768,7 +799,7 @@ views.mittaus = {
     else if ((this.type === "taysi" || this.type === "ajotesti") && S.live.soc_ui != null && S.live.soc_ui < 80) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun ajo aloitetaan vähintään 80 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
     else if (this.type === "pikalataus" && S.live.soc_ui != null && S.live.soc_ui > 30) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Latauskäyrä saadaan kattavimmin, kun lataus aloitetaan alle 30 %:n varauksesta.</div>`;
     if (w.innerHTML !== msg) w.innerHTML = msg;
-    const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !vinEri && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
+    const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !vinEri && !vanha && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
     st.disabled = !ready;
     const hinta = this.hinnat && this.hinnat[this.type];
     $("#mStartHint").textContent = !this.type ? "Valitse mittauksen tyyppi." : S.yhteys.simuloitu ? "Esittelytilan mittaus ei käytä krediittejä."
@@ -1249,8 +1280,8 @@ views.krediitit = {
         <div class="ksaldo-arvo">${esc(d.saldo)}</div>
         ${d.avoimetLuvat ? `<div class="small muted">${d.avoimetLuvat} mittausta kesken</div>` : ""}
       </div>
-      ${d.versiot && d.versiot.paivitys_pakollinen ? `<div class="notice bad kvali"><b>Päivitä AKVERI.</b> Versio ${esc(d.versiot.nykyinen)} on liian vanha. Mittauksia voi aloittaa vasta, kun AKVERI on päivitetty vähintään versioon ${esc(d.versiot.vahimmaisversio)}.${ANDROID ? ` <a href="https://play.google.com/store/apps/details?id=fi.akveri.app" target="_blank" rel="noopener">Avaa Google Play</a>` : ""}</div>`
-        : d.versiot && d.versiot.paivitys_saatavilla ? `<div class="notice kvali">Uusi versio ${esc(d.versiot.uusin)} on saatavilla.${ANDROID ? ` <a href="https://play.google.com/store/apps/details?id=fi.akveri.app" target="_blank" rel="noopener">Avaa Google Play</a>` : ""}</div>` : ""}
+      ${d.versiot && d.versiot.paivitys_pakollinen ? `<div class="notice bad kvali"><b>Päivitä AKVERI.</b> Versio ${esc(d.versiot.nykyinen)} on liian vanha. Mittauksia voi aloittaa vasta, kun AKVERI on päivitetty vähintään versioon ${esc(d.versiot.vahimmaisversio)}.${paivitaNappi() ? `<div style="margin-top:10px">${paivitaNappi()}</div>` : ""}</div>`
+        : d.versiot && d.versiot.paivitys_saatavilla ? `<div class="notice kvali">Uusi versio ${esc(d.versiot.uusin)} on saatavilla.${paivitaNappi() ? `<div style="margin-top:10px">${paivitaNappi().replace("btn primary", "btn")}</div>` : ""}</div>` : ""}
       ${d.testitili ? `<div class="notice warn kvali"><b>Testitili.</b> Mittaukset eivät kuluta krediittejä. Raportteihin tulee TESTIMITTAUS-leima, ja tarkistussivu näyttää ne testimittauksina.</div>` : ""}
       <div class="card kvali"><h2>Osta krediittejä</h2>
         ${ostot ? `<p class="muted">Maksu tehdään Google Playssa. Krediitit tulevat tilillesi heti, kun Google on vahvistanut maksun.</p>

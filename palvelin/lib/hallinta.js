@@ -20,7 +20,8 @@ const kayttajat = require('./kayttajat');
 const KIELTEN_NIMET = { fi: 'suomi', en: 'englanti', sv: 'ruotsi' };
 const { normalisoiTunnus, muotoileTunnus, MITTAUSTYYPIT, OLETUSHINNAT, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, VERSIO_RE, vertaaVersioita } = require('./sovellus');
 
-const ISTUNTO_MS = 8 * 3600000;
+const ISTUNTO_MS = 8 * 3600000;          // istunnon enimmäiskesto
+const TOIMETON_MS = 30 * 60000;          // istunto päättyy, jos hallintaa ei käytetä 30 minuuttiin
 const EVASTE = 'akveri_hallinta';
 const SAHKOPOSTI = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
 const LATAUS_NIMI = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(exe|zip|apk|aab|msi)$/;
@@ -65,7 +66,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   function istunto(req) {
     const t = evasteet(req)[EVASTE];
     const i = t && istunnot.get(t);
-    if (!i || i.vanhenee < nyt() || !kayttajat.tiedot(varasto).kayttajat[i.kayttaja]) { if (t) istunnot.delete(t); return null; }
+    if (!i || i.vanhenee < nyt() || nyt() - (i.viimeksi || 0) > TOIMETON_MS || !kayttajat.tiedot(varasto).kayttajat[i.kayttaja]) { if (t) istunnot.delete(t); return null; }
+    i.viimeksi = nyt();
     return i;
   }
   function asetaEvaste(res, arvo, ikaS) {
@@ -126,7 +128,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     k.viimeisinAskel = askel; k.viimeksiKirjautunut = new Date(nyt()).toISOString();
     varasto.tallenna('omistaja');
     const t = crypto.randomBytes(32).toString('base64url');
-    istunnot.set(t, { vanhenee: nyt() + ISTUNTO_MS, kayttaja: rivi[0] });
+    istunnot.set(t, { vanhenee: nyt() + ISTUNTO_MS, viimeksi: nyt(), kayttaja: rivi[0] });
     asetaEvaste(res, t, ISTUNTO_MS / 1000);
     return { ok: true, nimi: k.nimi };
   }

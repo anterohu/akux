@@ -45,6 +45,11 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.UpdateAvailability
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -115,6 +120,41 @@ class MainActivity : ComponentActivity() {
     private fun reportPurchaseError(msg: String) = js("window.akveriOstoVirhe && window.akveriOstoVirhe(${JSONObject.quote(msg)})")
 
     private fun js(code: String) = runOnUiThread { if (pageReady) web.evaluateJavascript(code, null) }
+
+    // Pakollinen päivitys (Google Playn In-App Updates, välitön päivitys). Toimii vain Google Playsta asennetussa
+    // sovelluksessa; muuten avataan sovelluksen Play-sivu.
+    private val appUpdateManager: AppUpdateManager by lazy { AppUpdateManagerFactory.create(this) }
+    private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
+
+    private fun avaaPlaySivu() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun aloitaPaivitys() {
+        appUpdateManager.appUpdateInfo
+            .addOnSuccessListener { info ->
+                val saatavilla = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE ||
+                    info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+                if (saatavilla && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
+                    try {
+                        appUpdateManager.startUpdateFlowForResult(info, updateLauncher,
+                            AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build())
+                    } catch (_: Exception) {
+                        avaaPlaySivu()
+                    }
+                } else {
+                    avaaPlaySivu()
+                }
+            }
+            .addOnFailureListener { avaaPlaySivu() }
+    }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
@@ -350,6 +390,12 @@ class MainActivity : ComponentActivity() {
             withBilling {
                 billing.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(token).build()) { _, _ -> }
             }
+        }
+
+        /** Avaa Google Playn päivitysikkunan (pakollinen päivitys) tai sovelluksen Play-sivun. */
+        @JavascriptInterface
+        fun paivita() {
+            runOnUiThread { aloitaPaivitys() }
         }
 
         /** Käyttöliittymä pyytää kirjaamaan kesken jääneet ostot (sivun latauduttua). */
