@@ -329,13 +329,16 @@ const TEKSTIT = {
 // Muunnos tehdään tarkoilla korvauksilla: jos lähdeteksti muuttuu eikä kohta enää löydy, generointi pysähtyy.
 const HYLLY = {
   ehdot: {
-    fi: [['3. Krediitit ja maksaminen', null], [' Vastuu rajoittuu kaikissa tapauksissa kyseisestä mittauksesta maksettuun hintaan, ellei pakottava lainsäädäntö muuta edellytä.', ''],
+    fi: [['3. Krediitit ja maksaminen', null], [' Vastuu rajoittuu kaikissa tapauksissa kyseisestä mittauksesta maksettuun hintaan, ellei pakottava lainsäädäntö muuta edellytä.',
+        ' Palveluntarjoaja ei vastaa välillisistä vahingoista, kuten ajoneuvokaupasta tai kaupan purkamisesta aiheutuvista menetyksistä. Muista vahingoista palveluntarjoaja vastaa vain, jos ne on aiheutettu tahallisesti tai törkeällä huolimattomuudella, ellei pakottava lainsäädäntö muuta edellytä.'],
       ['kierretään krediittien veloitus tai raportin tarkistus', 'kierretään raportin tarkistus'],
       [' Digitaalisen sisällön toimitus alkaa heti oston jälkeen, kun asiakas on ostaessaan antanut siihen suostumuksensa.', '']],
-    en: [['3. Credits and payment', null], [' In all cases, liability is limited to the price paid for the test in question, unless mandatory law requires otherwise.', ''],
+    en: [['3. Credits and payment', null], [' In all cases, liability is limited to the price paid for the test in question, unless mandatory law requires otherwise.',
+        ' The service provider is not liable for indirect damage, such as losses arising from a vehicle sale or the cancellation of a sale. The service provider is liable for other damage only if it was caused intentionally or through gross negligence, unless mandatory law requires otherwise.'],
       ['circumvents the charging of credits or the verification of reports', 'circumvents the verification of reports'],
       [' Delivery of digital content begins immediately after purchase when the customer has given consent to this at the time of purchase.', '']],
-    sv: [['3. Krediter och betalning', null], [' Ansvaret är i alla fall begränsat till det pris som betalats för testet i fråga, om inte tvingande lagstiftning kräver annat.', ''],
+    sv: [['3. Krediter och betalning', null], [' Ansvaret är i alla fall begränsat till det pris som betalats för testet i fråga, om inte tvingande lagstiftning kräver annat.',
+        ' Tjänsteleverantören ansvarar inte för indirekta skador, såsom förluster till följd av ett fordonsköp eller hävning av köpet. För andra skador ansvarar tjänsteleverantören endast om de har orsakats uppsåtligen eller av grov oaktsamhet, om inte tvingande lagstiftning kräver annat.'],
       ['kringgår debiteringen av krediter eller kontrollen av rapporter', 'kringgår kontrollen av rapporter'],
       [' Leveransen av digitalt innehåll börjar direkt efter köpet, när kunden har gett sitt samtycke till det vid köpet.', '']]
   },
