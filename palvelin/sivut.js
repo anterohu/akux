@@ -242,9 +242,9 @@ const TEKSTIT = {
 <li><b>Tekniset lokit:</b> IP-osoite käsitellään väliaikaisesti väärinkäytösten estämiseksi (pyyntöjen rajoitus).</li>
 </ul>
 <h2>Käsittelyn tarkoitus ja peruste</h2>
-<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous) yhteydenottoihin vastaamiseksi (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus).</p>
+<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous), yhteydenottoihin vastaamiseksi (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus).</p>
 <h2>Säilytysaika</h2>
-<p>Rekisteröity raportti säilytetään, jotta sen voi tarkistaa myös myöhemmin auton myynnin yhteydessä, kuitenkin enintään kymmenen vuotta. Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan. Yhteydenotot poistetaan, kun asia on käsitelty, viimeistään kahden vuoden kuluttua.</p>
+<p>Sovelluksen tili säilyy, kunnes poistat sen. Rekisteröity raportti säilytetään, jotta sen voi tarkistaa myös myöhemmin auton myynnin yhteydessä, kuitenkin enintään kymmenen vuotta. Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan. Yhteydenotot poistetaan, kun asia on käsitelty, viimeistään kahden vuoden kuluttua.</p>
 <h2>Ongelmailmoitukset</h2>
 <p>Jos lähetät sovelluksesta ongelmailmoituksen, tallennamme kuvauksesi, sovelluksen version sekä auton merkin ja mallin. Sähköpostiosoite tallennetaan vain, jos annat sen, ja sitä käytetään vain ilmoitukseen vastaamiseen. Mittaustiedosto liitetään vain, jos valitset sen. Siinä on auton valmistenumero ja mittauksen tiedot. Ilmoitukset ja liitteet poistetaan 12 kuukauden kuluttua, ja voit pyytää niiden poistamista aiemmin.</p>
 <h2>Anonyymi mittausaineisto</h2>
@@ -253,7 +253,7 @@ const TEKSTIT = {
 <h2 id="kehitys">Mittaustiedostot kehitykseen (suostumus)</h2>
 <p>Jos annat sovelluksessa suostumuksen, rekisteröidyistä mittauksistasi lähetetään lisäksi mittaustiedosto ohjelmiston kehittämiseen. Tiedostossa on mittauksen koko data, myös auton akunhallinnan raa'at viestit, mutta siitä poistetaan valmistenumero, mittarilukema (pyöristetään tuhansiin kilometreihin), ohjainlaitteiden ja akun sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Koska raakadatasta ei voida kaikissa automalleissa sulkea pois kaikkia mahdollisia tunnisteita, tiedostoja käsitellään henkilötietoina. Käsittelyn peruste on suostumuksesi. Suostumus on vapaaehtoinen eikä vaikuta sovelluksen käyttöön, ja voit perua sen milloin tahansa sovelluksen asetuksista. Peruminen poistaa jo lähetetyt tiedostot. Tiedostot poistetaan myös, kun poistat raportin tiedot tai tilisi, ja viimeistään 12 kuukauden kuluttua. Tiedostoja käytetään vain ohjelmiston kehittämiseen, eikä niitä luovuteta eteenpäin.</p>
 <h2>Tietojen luovutus ja siirrot</h2>
-<p>Tietoja ei myydä eikä luovuteta markkinointiin. Ostojen tarkistuksessa palvelu on yhteydessä Googlen rajapintaan. Palvelin sijaitsee EU:ssa.</p>
+<p>Tietoja ei myydä eikä luovuteta markkinointiin. Ostojen tarkistuksessa palvelu on yhteydessä Googlen rajapintaan. Palvelin sijaitsee EU:ssa. Palvelun tekniset toimittajat, kuten palvelimen ylläpitäjä, käsittelevät tietoja vain palveluntarjoajan lukuun.</p>
 <h2>Evästeet ja seuranta</h2>
 <p>Sivusto ei käytä seuranta- eikä mainosevästeitä eikä ulkopuolisia analytiikkapalveluita. Ylläpidon kirjautumisessa käytetään vain kirjautumisen edellyttämää välttämätöntä evästettä.</p>
 <h2 id="poisto">Oikeutesi ja tietojen poisto</h2>
@@ -273,9 +273,9 @@ const TEKSTIT = {
 <li><b>Technical logs:</b> IP addresses are processed temporarily to prevent misuse (rate limiting).</li>
 </ul>
 <h2>Purpose and legal basis</h2>
-<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine) to reply to messages (legitimate interest) and to use measurement files sent with consent for developing the software (consent).</p>
+<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine), to reply to messages (legitimate interest) and to use measurement files sent with consent for developing the software (consent).</p>
 <h2>Retention</h2>
-<p>A registered report is kept so that it can also be verified later when the car is sold, but for no longer than ten years. Records of credits are kept for the period required by the Finnish Accounting Act. Messages are deleted once the matter has been dealt with, at the latest after two years.</p>
+<p>The app account is kept until you delete it. A registered report is kept so that it can also be verified later when the car is sold, but for no longer than ten years. Records of credits are kept for the period required by the Finnish Accounting Act. Messages are deleted once the matter has been dealt with, at the latest after two years.</p>
 <h2>Problem reports</h2>
 <p>If you send a problem report from the app, we store your description, the app version and the car's make and model. The email address is stored only if you provide it, and it is used only to reply to the report. The measurement file is attached only if you choose so. It contains the car's VIN and the measurement data. Reports and attachments are deleted after 12 months, and you can ask for earlier deletion.</p>
 <h2>Anonymous test data</h2>
@@ -284,7 +284,7 @@ const TEKSTIT = {
 <h2 id="kehitys">Measurement files for development (consent)</h2>
 <p>If you give your consent in the app, the measurement file of your registered tests is also sent for developing the software. The file contains all the measurement data, including the raw messages from the car's battery management system, but the VIN, the odometer reading (rounded to thousands of kilometres), control unit and battery serial numbers, names, the registration plate, the report and clock times are removed. Because it cannot be ruled out for every car model that the raw data contains some other identifier, the files are treated as personal data. The legal basis is your consent. Consent is voluntary and does not affect the use of the app, and you can withdraw it at any time in the app's settings. Withdrawing consent deletes the files already sent. The files are also deleted when you delete the report data or your account, and at the latest after 12 months. The files are used only for developing the software and are not disclosed to anyone.</p>
 <h2>Disclosure and transfers</h2>
-<p>Data is not sold or disclosed for marketing. To verify purchases, the service connects to Google's interface. The server is located in the EU.</p>
+<p>Data is not sold or disclosed for marketing. To verify purchases, the service connects to Google's interface. The server is located in the EU. Technical suppliers, such as the hosting provider, process data only on behalf of the service provider.</p>
 <h2>Cookies and tracking</h2>
 <p>The website does not use tracking or advertising cookies or third-party analytics. Only a strictly necessary cookie is used when the administrator signs in.</p>
 <h2 id="poisto">Your rights and deletion of data</h2>
@@ -304,9 +304,9 @@ const TEKSTIT = {
 <li><b>Tekniska loggar:</b> IP-adresser behandlas tillfälligt för att förhindra missbruk (begränsning av förfrågningar).</li>
 </ul>
 <h2>Ändamål och rättslig grund</h2>
-<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta) för att svara på kontakter (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke).</p>
+<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta), för att svara på kontakter (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke).</p>
 <h2>Lagringstid</h2>
-<p>En registrerad rapport sparas så att den kan kontrolleras även senare när bilen säljs, dock högst tio år. Bokföringen av krediter sparas den tid som bokföringslagen kräver. Kontakter raderas när ärendet har behandlats, senast efter två år.</p>
+<p>Appkontot sparas tills du raderar det. En registrerad rapport sparas så att den kan kontrolleras även senare när bilen säljs, dock högst tio år. Bokföringen av krediter sparas den tid som bokföringslagen kräver. Kontakter raderas när ärendet har behandlats, senast efter två år.</p>
 <h2>Problemrapporter</h2>
 <p>Om du skickar en problemrapport från appen sparas din beskrivning, appversionen samt bilens märke och modell. E-postadressen sparas endast om du anger den, och den används bara för att svara på rapporten. Mätfilen bifogas endast om du väljer det. Den innehåller bilens chassinummer och mätuppgifterna. Rapporter och bilagor raderas efter 12 månader, och du kan begära att de raderas tidigare.</p>
 <h2>Anonyma mätdata</h2>
@@ -315,7 +315,7 @@ const TEKSTIT = {
 <h2 id="kehitys">Mätfiler för utveckling (samtycke)</h2>
 <p>Om du ger ditt samtycke i appen skickas dessutom mätfilen från dina registrerade test för utveckling av programvaran. Filen innehåller alla mätuppgifter, även de råa meddelandena från bilens batterihanteringssystem, men chassinummer, mätarställning (avrundas till tusentals kilometer), styrenheternas och batteriets serienummer, namn, registreringsskylt, rapport och klockslag tas bort. Eftersom det inte för alla bilmodeller kan uteslutas att rådata innehåller någon annan identifierare behandlas filerna som personuppgifter. Den rättsliga grunden är ditt samtycke. Samtycket är frivilligt och påverkar inte användningen av appen, och du kan när som helst återkalla det i appens inställningar. Återkallelse raderar redan skickade filer. Filerna raderas också när du raderar rapportens uppgifter eller ditt konto, och senast efter 12 månader. Filerna används endast för utveckling av programvaran och lämnas inte ut till någon.</p>
 <h2>Utlämnande och överföringar</h2>
-<p>Uppgifterna säljs inte och lämnas inte ut för marknadsföring. Vid kontrollen av köp kommunicerar tjänsten med Googles gränssnitt. Servern finns inom EU.</p>
+<p>Uppgifterna säljs inte och lämnas inte ut för marknadsföring. Vid kontrollen av köp kommunicerar tjänsten med Googles gränssnitt. Servern finns inom EU. Tjänstens tekniska leverantörer, såsom serverleverantören, behandlar uppgifterna endast för tjänsteleverantörens räkning.</p>
 <h2>Kakor och spårning</h2>
 <p>Webbplatsen använder inte spårnings- eller reklamkakor och inga utomstående analystjänster. Endast en nödvändig kaka används när administratören loggar in.</p>
 <h2 id="poisto">Dina rättigheter och radering av uppgifter</h2>
