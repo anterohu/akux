@@ -143,7 +143,7 @@ const TEKSTIT = {
     fi: {
       otsikko: 'Käyttöehdot – AKVERI', kuvaus: 'AKVERI-sovelluksen ja akveri.fi-palvelun käyttöehdot.', h1: 'Käyttöehdot',
       teksti: `<h2>1. Palveluntarjoaja</h2>
-<p>Palvelun tarjoaa ${YT.nimi} (Y-tunnus ${YT.yTunnus}), ${YT.osoite}. Yhteydenotot: ${YT.posti}.</p>
+<p>Palvelun tarjoaa ${YT.nimi}<span data-yt-rivi="yTunnus"> (Y-tunnus ${YT.yTunnus})</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Yhteydenotot: ${YT.posti}.</p>
 <h2>2. Palvelun sisältö</h2>
 <p>AKVERI on sovellus, joka lukee sähköauton ajoakun tietoja auton akunhallinnasta ja muodostaa niistä raportin. akveri.fi-palvelussa raportin aitouden voi tarkistaa raportin tunnuksella.</p>
 <h2>3. Krediitit ja maksaminen</h2>
@@ -172,7 +172,7 @@ const TEKSTIT = {
       otsikko: 'Terms of use – AKVERI', kuvaus: 'Terms of use for the AKVERI app and the akveri.fi service.', h1: 'Terms of use',
       huomio: 'This is a translation. If the language versions differ, the Finnish version applies.',
       teksti: `<h2>1. Service provider</h2>
-<p>The service is provided by ${YT.nimi} (Business ID ${YT.yTunnus}), ${YT.osoite}. Contact: ${YT.posti}.</p>
+<p>The service is provided by ${YT.nimi}<span data-yt-rivi="yTunnus"> (Business ID ${YT.yTunnus})</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Contact: ${YT.posti}.</p>
 <h2>2. The service</h2>
 <p>AKVERI is an app that reads data on an electric car's traction battery from the car's battery management system and compiles it into a report. On akveri.fi, anyone can check that a report is genuine using its report ID.</p>
 <h2>3. Credits and payment</h2>
@@ -201,7 +201,7 @@ const TEKSTIT = {
       otsikko: 'Användarvillkor – AKVERI', kuvaus: 'Användarvillkor för appen AKVERI och tjänsten akveri.fi.', h1: 'Användarvillkor',
       huomio: 'Detta är en översättning. Om språkversionerna skiljer sig åt gäller den finska versionen.',
       teksti: `<h2>1. Tjänsteleverantör</h2>
-<p>Tjänsten tillhandahålls av ${YT.nimi} (FO-nummer ${YT.yTunnus}), ${YT.osoite}. Kontakt: ${YT.posti}.</p>
+<p>Tjänsten tillhandahålls av ${YT.nimi}<span data-yt-rivi="yTunnus"> (FO-nummer ${YT.yTunnus})</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Kontakt: ${YT.posti}.</p>
 <h2>2. Tjänstens innehåll</h2>
 <p>AKVERI är en app som läser uppgifter om elbilens drivbatteri från bilens batterihanteringssystem och sammanställer dem i en rapport. På akveri.fi kan vem som helst kontrollera att en rapport är äkta med rapportens kod.</p>
 <h2>3. Krediter och betalning</h2>
@@ -232,7 +232,7 @@ const TEKSTIT = {
     fi: {
       otsikko: 'Tietosuojaseloste – AKVERI', kuvaus: 'AKVERI-sovelluksen ja akveri.fi-palvelun tietosuojaseloste.', h1: 'Tietosuojaseloste',
       teksti: `<h2>Rekisterinpitäjä</h2>
-<p>${YT.nimi}, Y-tunnus ${YT.yTunnus}, ${YT.osoite}. Tietosuoja-asiat: ${YT.posti}.</p>
+<p>${YT.nimi}<span data-yt-rivi="yTunnus">, Y-tunnus ${YT.yTunnus}</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Tietosuoja-asiat: ${YT.posti}.</p>
 <h2>Mitä tietoja käsitellään</h2>
 <ul>
 <li><b>Sovelluksen tili:</b> satunnainen tilitunnus ja sen salaisen avaimen tiiviste. Tiliin ei liitetä nimeä, sähköpostia eikä puhelinnumeroa.</li>
@@ -263,7 +263,7 @@ const TEKSTIT = {
       otsikko: 'Privacy policy – AKVERI', kuvaus: 'Privacy policy for the AKVERI app and the akveri.fi service.', h1: 'Privacy policy',
       huomio: 'This is a translation. If the language versions differ, the Finnish version applies.',
       teksti: `<h2>Controller</h2>
-<p>${YT.nimi}, Business ID ${YT.yTunnus}, ${YT.osoite}. Privacy matters: ${YT.posti}.</p>
+<p>${YT.nimi}<span data-yt-rivi="yTunnus">, Business ID ${YT.yTunnus}</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Privacy matters: ${YT.posti}.</p>
 <h2>What data is processed</h2>
 <ul>
 <li><b>App account:</b> a random account ID and a hash of its secret key. No name, email address or phone number is linked to the account.</li>
@@ -294,7 +294,7 @@ const TEKSTIT = {
       otsikko: 'Dataskyddsbeskrivning – AKVERI', kuvaus: 'Dataskyddsbeskrivning för appen AKVERI och tjänsten akveri.fi.', h1: 'Dataskyddsbeskrivning',
       huomio: 'Detta är en översättning. Om språkversionerna skiljer sig åt gäller den finska versionen.',
       teksti: `<h2>Personuppgiftsansvarig</h2>
-<p>${YT.nimi}, FO-nummer ${YT.yTunnus}, ${YT.osoite}. Dataskyddsfrågor: ${YT.posti}.</p>
+<p>${YT.nimi}<span data-yt-rivi="yTunnus">, FO-nummer ${YT.yTunnus}</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Dataskyddsfrågor: ${YT.posti}.</p>
 <h2>Vilka uppgifter behandlas</h2>
 <ul>
 <li><b>Konto i appen:</b> ett slumpmässigt konto-id och en hash av dess hemliga nyckel. Inget namn, ingen e-postadress och inget telefonnummer kopplas till kontot.</li>
@@ -375,6 +375,9 @@ function hyllyksi(nimi, kieli, teksti) {
   return x;
 }
 
+// Oletustekstien voimaantulopäivä. Päivitä, kun käyttöehtojen tai tietosuojaselosteen sisältö muuttuu.
+// Hallinnassa muokatulle tekstille näytetään sen tallennuspäivä (sivusto.js).
+const VOIMASSA = { fi: 'Voimassa 22.12.2026 alkaen.', en: 'Effective from 22 December 2026.', sv: 'Gäller från och med den 22 december 2026.' };
 const SIVUT = ['tarkista', 'yhteystiedot', 'ehdot', 'tietosuoja'];
 const TIEDOSTO = (sivu, kieli) => kieli === 'fi' ? `${sivu}.html` : `${sivu}-${kieli}.html`;
 
@@ -392,7 +395,7 @@ function sivu(nimi, kieli, hylly = false) {
   } else {
     // Käyttöehdot ja tietosuojaseloste: suomenkielinen teksti voidaan korvata hallinnassa muokatulla (data-asiakirja).
     sisalto = `<section class="leveys"><article class="proosa"${kieli === 'fi' ? ` data-asiakirja="${nimi}"` : ''}>
-<h1>${e(t.h1)}</h1><p class="paivays" id="asiakirja-versio">${t.huomio ? e(t.huomio) : ''}</p>
+<h1>${e(t.h1)}</h1><p class="paivays" id="asiakirja-versio">${e([VOIMASSA[kieli], t.huomio].filter(Boolean).join(' '))}</p>
 <div class="asiakirja-teksti">
 ${(hylly ? hyllyksi(nimi, kieli, t.teksti) : t.teksti).replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])}
 </div></article></section>`;
