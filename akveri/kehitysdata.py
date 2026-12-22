@@ -10,7 +10,7 @@ import base64
 import time
 from pathlib import Path
 
-EHDOT_VERSIO = "2026-12-01"          # käyttöehtojen ja tietosuojaselosteen versio, joka on hyväksyttävä
+EHDOT_VERSIO = "2026-12-22"          # käyttöehtojen ja tietosuojaselosteen versio, joka on hyväksyttävä
 ENIMMAISKOKO = 7 * 1024 * 1024       # palvelun pyyntöraja 8 Mt (base64 kasvattaa kokoa kolmanneksella)
 
 

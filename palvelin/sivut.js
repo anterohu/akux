@@ -145,7 +145,7 @@ const TEKSTIT = {
       teksti: `<h2>1. Palveluntarjoaja</h2>
 <p>Palvelun tarjoaa ${YT.nimi}<span data-yt-rivi="yTunnus"> (Y-tunnus ${YT.yTunnus})</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Yhteydenotot: ${YT.posti}.</p>
 <h2>2. Palvelun sisältö</h2>
-<p>AKVERI on sovellus, joka lukee sähköauton ajoakun tietoja auton akunhallinnasta ja muodostaa niistä raportin. akveri.fi-palvelussa raportin aitouden voi tarkistaa raportin tunnuksella.</p>
+<p>AKVERI on sovellus, joka lukee sähköauton ajoakun tietoja auton akunhallinnasta ja muodostaa niistä raportin. akveri.fi-palvelussa raportin aitouden voi tarkistaa raportin tunnuksella. Palveluntarjoaja kehittää palvelua jatkuvasti eikä takaa, että se toimii keskeytyksettä tai kaikissa automalleissa.</p>
 <h2>3. Krediitit ja maksaminen</h2>
 <ul>
 <li>Mittaukset maksetaan krediiteillä, jotka ostetaan sovelluksessa Google Playn kautta. Maksun käsittelee Google, ja ostoon sovelletaan myös Google Playn ehtoja.</li>
@@ -174,7 +174,7 @@ const TEKSTIT = {
       teksti: `<h2>1. Service provider</h2>
 <p>The service is provided by ${YT.nimi}<span data-yt-rivi="yTunnus"> (Business ID ${YT.yTunnus})</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Contact: ${YT.posti}.</p>
 <h2>2. The service</h2>
-<p>AKVERI is an app that reads data on an electric car's traction battery from the car's battery management system and compiles it into a report. On akveri.fi, anyone can check that a report is genuine using its report ID.</p>
+<p>AKVERI is an app that reads data on an electric car's traction battery from the car's battery management system and compiles it into a report. On akveri.fi, anyone can check that a report is genuine using its report ID. The service provider develops the service continuously and does not guarantee that it works without interruption or with every car model.</p>
 <h2>3. Credits and payment</h2>
 <ul>
 <li>Tests are paid for with credits bought in the app through Google Play. Payments are processed by Google, and Google Play's terms also apply to purchases.</li>
@@ -203,7 +203,7 @@ const TEKSTIT = {
       teksti: `<h2>1. Tjänsteleverantör</h2>
 <p>Tjänsten tillhandahålls av ${YT.nimi}<span data-yt-rivi="yTunnus"> (FO-nummer ${YT.yTunnus})</span><span data-yt-rivi="osoite">, ${YT.osoite}</span>. Kontakt: ${YT.posti}.</p>
 <h2>2. Tjänstens innehåll</h2>
-<p>AKVERI är en app som läser uppgifter om elbilens drivbatteri från bilens batterihanteringssystem och sammanställer dem i en rapport. På akveri.fi kan vem som helst kontrollera att en rapport är äkta med rapportens kod.</p>
+<p>AKVERI är en app som läser uppgifter om elbilens drivbatteri från bilens batterihanteringssystem och sammanställer dem i en rapport. På akveri.fi kan vem som helst kontrollera att en rapport är äkta med rapportens kod. Tjänsteleverantören utvecklar tjänsten kontinuerligt och garanterar inte att den fungerar utan avbrott eller med alla bilmodeller.</p>
 <h2>3. Krediter och betalning</h2>
 <ul>
 <li>Testerna betalas med krediter som köps i appen via Google Play. Betalningen hanteras av Google, och Google Plays villkor gäller också för köpet.</li>
@@ -242,7 +242,7 @@ const TEKSTIT = {
 <li><b>Tekniset lokit:</b> IP-osoite käsitellään väliaikaisesti väärinkäytösten estämiseksi (pyyntöjen rajoitus).</li>
 </ul>
 <h2>Käsittelyn tarkoitus ja peruste</h2>
-<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous), yhteydenottoihin vastaamiseksi (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus).</p>
+<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous), yhteydenottoihin ja ongelmailmoituksiin vastaamiseksi (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus). Tietojen perusteella ei tehdä automaattisia päätöksiä eikä profilointia.</p>
 <h2>Säilytysaika</h2>
 <p>Sovelluksen tili säilyy, kunnes poistat sen. Rekisteröity raportti säilytetään, jotta sen voi tarkistaa myös myöhemmin auton myynnin yhteydessä, kuitenkin enintään kymmenen vuotta. Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan. Yhteydenotot poistetaan, kun asia on käsitelty, viimeistään kahden vuoden kuluttua.</p>
 <h2>Ongelmailmoitukset</h2>
@@ -257,7 +257,7 @@ const TEKSTIT = {
 <h2>Evästeet ja seuranta</h2>
 <p>Sivusto ei käytä seuranta- eikä mainosevästeitä eikä ulkopuolisia analytiikkapalveluita. Ylläpidon kirjautumisessa käytetään vain kirjautumisen edellyttämää välttämätöntä evästettä.</p>
 <h2 id="poisto">Oikeutesi ja tietojen poisto</h2>
-<p>Sinulla on oikeus saada pääsy tietoihisi, oikaista ne, pyytää niiden poistamista tai käsittelyn rajoittamista sekä vastustaa käsittelyä. Sovelluksen Krediitit-näkymässä voit itse ladata tilisi tiedot, poistaa raportin tarkistuspalvelusta ja poistaa tilisi. Suostumuksen mittaustiedostojen lähettämiseen voit perua sovelluksen asetuksista. Pyynnön voit lähettää myös yhteystietosivun lomakkeella tai sähköpostilla. Kerro pyynnössä sovelluksen tilitunnus (sovelluksen Krediitit-sivulla) tai raportin tunnus. Tilin poiston jälkeen krediittien kirjanpito ja ostotiedot säilytetään kirjanpitolain edellyttämän ajan; niissä on vain satunnainen tilitunnus. Voit tehdä valituksen tietosuojavaltuutetulle (tietosuoja.fi).</p>`
+<p>Sinulla on oikeus saada pääsy tietoihisi, oikaista ne, pyytää niiden poistamista tai käsittelyn rajoittamista, saada ne siirrettäväksi sekä vastustaa käsittelyä. Sovelluksen Krediitit-näkymässä voit itse ladata tilisi tiedot, poistaa raportin tarkistuspalvelusta ja poistaa tilisi. Suostumuksen mittaustiedostojen lähettämiseen voit perua sovelluksen asetuksista. Pyynnön voit lähettää myös yhteystietosivun lomakkeella tai sähköpostilla. Kerro pyynnössä sovelluksen tilitunnus (sovelluksen Krediitit-sivulla) tai raportin tunnus. Tilin poiston jälkeen krediittien kirjanpito ja ostotiedot säilytetään kirjanpitolain edellyttämän ajan; niissä on vain satunnainen tilitunnus. Voit tehdä valituksen tietosuojavaltuutetulle (tietosuoja.fi).</p>`
     },
     en: {
       otsikko: 'Privacy policy – AKVERI', kuvaus: 'Privacy policy for the AKVERI app and the akveri.fi service.', h1: 'Privacy policy',
@@ -273,7 +273,7 @@ const TEKSTIT = {
 <li><b>Technical logs:</b> IP addresses are processed temporarily to prevent misuse (rate limiting).</li>
 </ul>
 <h2>Purpose and legal basis</h2>
-<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine), to reply to messages (legitimate interest) and to use measurement files sent with consent for developing the software (consent).</p>
+<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine), to reply to messages and problem reports (legitimate interest) and to use measurement files sent with consent for developing the software (consent). No automated decisions or profiling are based on the data.</p>
 <h2>Retention</h2>
 <p>The app account is kept until you delete it. A registered report is kept so that it can also be verified later when the car is sold, but for no longer than ten years. Records of credits are kept for the period required by the Finnish Accounting Act. Messages are deleted once the matter has been dealt with, at the latest after two years.</p>
 <h2>Problem reports</h2>
@@ -288,7 +288,7 @@ const TEKSTIT = {
 <h2>Cookies and tracking</h2>
 <p>The website does not use tracking or advertising cookies or third-party analytics. Only a strictly necessary cookie is used when the administrator signs in.</p>
 <h2 id="poisto">Your rights and deletion of data</h2>
-<p>You have the right to access your data, have it corrected, request its deletion or restriction of processing, and object to processing. In the app's Credits view you can download your account data, remove a report from the verification service and delete your account yourself. You can withdraw your consent to sending measurement files in the app's settings. You can also send a request using the contact form or by email. Please include the app account ID (shown on the Credits page in the app) or the report ID. After an account is deleted, credit records and purchase details are kept for the period required by the Accounting Act; they contain only the random account ID. You may lodge a complaint with the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>`
+<p>You have the right to access your data, have it corrected, request its deletion or restriction of processing, receive it for transfer to another service, and object to processing. In the app's Credits view you can download your account data, remove a report from the verification service and delete your account yourself. You can withdraw your consent to sending measurement files in the app's settings. You can also send a request using the contact form or by email. Please include the app account ID (shown on the Credits page in the app) or the report ID. After an account is deleted, credit records and purchase details are kept for the period required by the Accounting Act; they contain only the random account ID. You may lodge a complaint with the Finnish Data Protection Ombudsman (tietosuoja.fi).</p>`
     },
     sv: {
       otsikko: 'Dataskyddsbeskrivning – AKVERI', kuvaus: 'Dataskyddsbeskrivning för appen AKVERI och tjänsten akveri.fi.', h1: 'Dataskyddsbeskrivning',
@@ -304,7 +304,7 @@ const TEKSTIT = {
 <li><b>Tekniska loggar:</b> IP-adresser behandlas tillfälligt för att förhindra missbruk (begränsning av förfrågningar).</li>
 </ul>
 <h2>Ändamål och rättslig grund</h2>
-<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta), för att svara på kontakter (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke).</p>
+<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta), för att svara på kontakter och felanmälningar (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke). Uppgifterna används inte för automatiserade beslut eller profilering.</p>
 <h2>Lagringstid</h2>
 <p>Appkontot sparas tills du raderar det. En registrerad rapport sparas så att den kan kontrolleras även senare när bilen säljs, dock högst tio år. Bokföringen av krediter sparas den tid som bokföringslagen kräver. Kontakter raderas när ärendet har behandlats, senast efter två år.</p>
 <h2>Problemrapporter</h2>
@@ -319,7 +319,7 @@ const TEKSTIT = {
 <h2>Kakor och spårning</h2>
 <p>Webbplatsen använder inte spårnings- eller reklamkakor och inga utomstående analystjänster. Endast en nödvändig kaka används när administratören loggar in.</p>
 <h2 id="poisto">Dina rättigheter och radering av uppgifter</h2>
-<p>Du har rätt att få tillgång till dina uppgifter, få dem rättade, begära att de raderas eller att behandlingen begränsas samt att invända mot behandlingen. I appens vy Krediter kan du själv ladda ner kontots uppgifter, ta bort en rapport från kontrolltjänsten och radera ditt konto. Samtycket till att skicka mätfiler kan du återkalla i appens inställningar. Du kan också skicka en begäran via kontaktformuläret eller per e-post. Ange appens konto-id (på sidan Krediter i appen) eller rapportens kod. När ett konto har raderats sparas bokföringen av krediter och köpuppgifterna den tid som bokföringslagen kräver; de innehåller endast det slumpmässiga konto-id:t. Du kan lämna in ett klagomål till dataombudsmannen (tietosuoja.fi).</p>`
+<p>Du har rätt att få tillgång till dina uppgifter, få dem rättade, begära att de raderas eller att behandlingen begränsas, få dem överförda samt att invända mot behandlingen. I appens vy Krediter kan du själv ladda ner kontots uppgifter, ta bort en rapport från kontrolltjänsten och radera ditt konto. Samtycket till att skicka mätfiler kan du återkalla i appens inställningar. Du kan också skicka en begäran via kontaktformuläret eller per e-post. Ange appens konto-id (på sidan Krediter i appen) eller rapportens kod. När ett konto har raderats sparas bokföringen av krediter och köpuppgifterna den tid som bokföringslagen kräver; de innehåller endast det slumpmässiga konto-id:t. Du kan lämna in ett klagomål till dataombudsmannen (tietosuoja.fi).</p>`
     }
   }
 };
