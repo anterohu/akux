@@ -16,8 +16,24 @@ from .storage import Storage
 from . import krediitit as krediittimoduuli
 
 
+# Android: mittauksen ajaksi etualapalvelu ja herätyslukko (android.py asettaa). Kutsu saa palauttaa False, jos
+# etualalle siirtyminen ei onnistunut (esim. sovellus oli taustalla): silloin yritetään uudelleen seuraavalla kierroksella.
+KEEP_AWAKE_HOOK = None
+_hereilla = None
+
+
 def _keep_awake(on: bool):
-    """Estää Windowsin lepotilan mittauksen aikana."""
+    """Pitää laitteen hereillä mittauksen aikana: Windowsissa estää lepotilan, Androidissa pitää mittauksen etualalla."""
+    global _hereilla
+    if KEEP_AWAKE_HOOK is not None:
+        on = bool(on)
+        if on != _hereilla:
+            try:
+                ok = KEEP_AWAKE_HOOK(on)
+            except Exception:  # noqa: BLE001
+                ok = False
+            _hereilla = on if ok is not False else None
+        return
     if not sys.platform.startswith("win"):
         return
     try:
@@ -315,6 +331,7 @@ class App:
                 threading.Thread(target=kehitysdata.poista_palvelusta, args=(self,),
                                  name="akveri-kehitysdata-poisto", daemon=True).start()
         if self.recorder.active:
+            _keep_awake(True)
             self.recorder.flush()
             if (self.source and not self.source.simulated and self.last_frame_wall
                     and time.time() - self.last_frame_wall > 300 and not self._outage_notified):

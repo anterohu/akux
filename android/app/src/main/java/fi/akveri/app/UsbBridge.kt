@@ -202,4 +202,11 @@ class UsbBridge(private val context: Context) {
     fun onStopped() {
         stoppedListener?.invoke()
     }
+
+    /**
+     * Python kutsuu tätä, kun mittaus alkaa tai päättyy. Mittauksen ajaksi AKVERI siirtyy etualapalveluksi
+     * (ilmoitus näkyy ja puhelin pysyy hereillä), jotta mittaus jatkuu näytön sammuessa. Palauttaa false, jos
+     * etualalle siirtyminen ei onnistunut (esim. sovellus oli taustalla); Python yrittää silloin myöhemmin uudelleen.
+     */
+    fun setMeasuring(on: Boolean): Boolean = AkveriService.asetaMittaus(context, on)
 }

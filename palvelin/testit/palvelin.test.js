@@ -40,14 +40,15 @@ function googleKorvike() {
   return { haku, tili, ostot, perutut, kutsut };
 }
 
-async function kaynnista(t, { lisaEnv = {}, kello, oletukset = false } = {}) {
+async function kaynnista(t, { lisaEnv = {}, kello, oletukset = false, asetuksia = {} } = {}) {
   const kansio = fs.mkdtempSync(path.join(os.tmpdir(), 'akveri-palvelin-'));
   if (!oletukset) {
     // Testit käyttävät kiinteitä testituotteita ja yhden krediitin hintoja; oletushinnat testataan erikseen.
     fs.mkdirSync(path.join(kansio, 'data'), { recursive: true });
     fs.writeFileSync(path.join(kansio, 'data', 'asetukset.json'), JSON.stringify({
       tuotteet: [{ tuote: 'akveri_testi_1', krediitit: 1 }, { tuote: 'akveri_testi_5', krediitit: 5 }, { tuote: 'akveri_testi_20', krediitit: 20 }],
-      hinnat: { pikatarkastus: 1, kapasiteetti: 1, taysi: 1, ajotesti: 1, pika_ajo: 1, kuormitus: 1, pikalataus: 1, itsepurkaus: 1 }
+      hinnat: { pikatarkastus: 1, kapasiteetti: 1, taysi: 1, ajotesti: 1, pika_ajo: 1, kuormitus: 1, pikalataus: 1, itsepurkaus: 1 },
+      ...asetuksia
     }));
   }
   const g = googleKorvike();
@@ -65,7 +66,7 @@ async function kaynnista(t, { lisaEnv = {}, kello, oletukset = false } = {}) {
     const h = { ...otsakkeet };
     if (body !== undefined) h['Content-Type'] = 'application/json';
     if (auth) h.Authorization = `AKVERI ${auth.tili}.${auth.avain}`;
-    if (polku.startsWith('/api/v1/') && !('X-AKVERI-Versio' in h) && !otsakkeet.ilmanVersiota) h['X-AKVERI-Versio'] = '2.0.0';
+    if (polku.startsWith('/api/v1/') && !('X-AKVERI-Versio' in h) && !otsakkeet.ilmanVersiota) h['X-AKVERI-Versio'] = '1.0.0';
     delete h.ilmanVersiota;
     if (evaste) h.Cookie = evaste;
     const r = await fetch(osoite + polku, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
@@ -426,10 +427,10 @@ test('hallinnan istunto päättyy 30 minuutin käyttämättömyyden jälkeen', a
 test('vanha sovellusversio ei saa krediittitoimintoja, ja vähimmäisversiota voi nostaa hallinnassa', async (t) => {
   const { pyynto, aika } = await kaynnista(t);
   assert.equal((await pyynto('/api/v1/tili', { method: 'POST', otsakkeet: { ilmanVersiota: true } })).status, 426);
-  assert.equal((await pyynto('/api/v1/tili', { method: 'POST', otsakkeet: { 'X-AKVERI-Versio': '1.9.1' } })).status, 426);
+  assert.equal((await pyynto('/api/v1/tili', { method: 'POST', otsakkeet: { 'X-AKVERI-Versio': '0.9.1' } })).status, 426);
   const tili = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
   let tila = (await pyynto('/api/v1/tila')).d;
-  assert.equal(tila.vahimmaisversio, '2.0.0'); assert.equal(tila.rajapinta, 1);
+  assert.equal(tila.vahimmaisversio, '1.0.0'); assert.equal(tila.rajapinta, 1);
   const s = await kirjauduHallintaan(pyynto, aika);
   const put = (body) => pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body });
   assert.equal((await put({ vahimmaisversio: '2.1' })).status, 400);
@@ -978,4 +979,29 @@ test('kehitystiedostot: vain rekisteröidystä mittauksesta, hallinnassa ilman t
   aika.t += 366 * 86400e3;
   assert.equal(palvelin.sovellus.kehitystiedostot().length, 0);
   assert.equal(fs.readdirSync(kansio).length, 0);
+});
+
+test('versiointi alusta: hallintaan tallennettu 2.x-versio poistuu, kun palvelin on 1.x, ja sovellus 1.0.0 toimii', async (t) => {
+  const vanha = { vahimmaisversio: '2.0.33', uusinVersio: '2.0.33' };
+  const { pyynto } = await kaynnista(t, { asetuksia: vanha });
+  const tila = (await pyynto('/api/v1/tila')).d;
+  assert.equal(tila.versio, require('../package.json').version);
+  assert.equal(tila.vahimmaisversio, '1.0.0');
+  assert.equal(tila.uusinVersio, '');
+  const a = (await pyynto('/api/v1/tili', { method: 'POST', otsakkeet: { 'X-AKVERI-Versio': '1.0.0' } })).d;
+  const v = await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: { 'X-AKVERI-Versio': '1.0.0' }, body: { versio: '1.0.0', tyyppi: 'pikatarkastus' } });
+  assert.notEqual(v.status, 426);
+  // Kun numerointi myöhemmin luonnostaan ylittää 2.0.0, tallennettuja versioita ei enää poisteta
+  const k2 = await kaynnista(t, { asetuksia: vanha, lisaEnv: { AKVERI_VERSIO: '2.1.0' } });
+  assert.equal((await k2.pyynto('/api/v1/tila')).d.vahimmaisversio, '2.0.33');
+});
+
+test('raportin mittaustyyppi vaaditaan versiolta 1.0.0', async (t) => {
+  const { pyynto } = await kaynnista(t, { asetuksia: { maksuton: true } });
+  const V = { 'X-AKVERI-Versio': '1.0.0' };
+  const a = (await pyynto('/api/v1/tili', { method: 'POST', otsakkeet: V })).d;
+  const l = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: V, body: { alusta: 'android', versio: '1.0.0', tyyppi: 'ajotesti' } })).d;
+  assert.ok(l.tunnus, JSON.stringify(l));
+  const r = await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l.tunnus, tarkiste: TARKISTE, versio: '1.0.0', yhteenveto: { kunto_pct: 90 } } });
+  assert.equal(r.status, 409);
 });

@@ -156,7 +156,7 @@ def test_krediitit():
             palvelin.pyynto("POST", f"/api/hallinta/tilit/{tili}/krediitit", {"muutos": 3, "selite": "Testi"}, True)
             assert api.krediitit({}, {})["saldo"] == 3
             v = api.krediitit({}, {})["versiot"]
-            assert v["vahimmaisversio"] == "2.0.0" and not v["paivitys_pakollinen"] and not v["paivitys_saatavilla"], v
+            assert v["vahimmaisversio"] == "1.0.0" and not v["paivitys_pakollinen"] and not v["paivitys_saatavilla"], v
             # Vähimmäisversion nosto: tämä versio ei saa enää krediittitoimintoja ja ohjelma kertoo päivityksestä
             palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"vahimmaisversio": "9.0.0", "uusinVersio": "9.0.0"}, True)
             try:
@@ -169,7 +169,7 @@ def test_krediitit():
             assert k["saldo"] == 3 and k["versiot"]["paivitys_pakollinen"] is True, k["versiot"]
             p = api.tila({}, {})["paivitys"]
             assert p and p["paivitys_pakollinen"] and p["vahimmaisversio"] == "9.0.0", p
-            palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"vahimmaisversio": "2.0.0", "uusinVersio": "9.0.0"}, True)
+            palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"vahimmaisversio": "1.0.0", "uusinVersio": "9.0.0"}, True)
             assert api.krediitit({}, {})["versiot"]["paivitys_saatavilla"] is True
             palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"uusinVersio": ""}, True)
 
@@ -299,7 +299,7 @@ def test_krediitit():
             except RuntimeError as e:
                 assert "yhteyttä" in str(e), e
             os.environ["AKVERI_PALVELU"] = palvelin.osoite
-            assert kr.kasittele_odottavat(app.krediitit, "2.0.0") == 1
+            assert kr.kasittele_odottavat(app.krediitit, "1.0.0") == 1
             assert app.storage.test(tid4)["lupa_tila"] == "rekisteroity"
             assert api.mittaus({}, {}, tid4)["tulos"] is not None, "rekisteröinnin jälkeen tulos näkyy"
 

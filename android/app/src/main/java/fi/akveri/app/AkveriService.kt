@@ -8,15 +8,24 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
+import android.content.Context
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 
 /**
- * AKVERI toimii etualapalveluna, jotta mittaus jatkuu myös näytön ollessa
- * sammuksissa tai sovelluksen ollessa taustalla. Pitkä kapasiteettimittaus
- * kestää kymmenkunta tuntia.
+ * AKVERIn mittausohjelma (Python) toimii tässä palvelussa. Palvelu on tavallinen taustapalvelu, kun sovellusta
+ * käytetään. Kun mittaus alkaa, palvelu siirtyy etualalle (ilmoitus näkyy ja puhelin pysyy hereillä), jotta mittaus
+ * jatkuu, vaikka näyttö sammuu tai sovellus on taustalla. Pitkä kapasiteettimittaus kestää kymmenkunta tuntia.
+ * Kun mittaus päättyy, ilmoitus poistuu ja herätyslukko vapautetaan.
  */
 class AkveriService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
@@ -24,41 +33,61 @@ class AkveriService : Service() {
     companion object {
         const val CHANNEL = "akveri_kaynnissa"
         const val ACTION_STOPPED = "fi.akveri.app.PYSAYTETTY"
+        const val ACTION_MITTAUS_ALKAA = "fi.akveri.app.MITTAUS_ALKAA"
+        private const val TAG = "AKVERI"
 
         @Volatile
         var started = false
+
+        /** Onko palvelu etualalla (mittaus käynnissä). Testit lukevat tämän. */
+        @Volatile
+        var etualalla = false
+            private set
+
+        @Volatile
+        private var instance: AkveriService? = null
+
+        /** Mittauksen alku (true) tai loppu (false). Kutsutaan Pythonista (UsbBridge.setMeasuring). */
+        fun asetaMittaus(context: Context, on: Boolean): Boolean {
+            if (!on) {
+                val s = instance ?: run { etualalla = false; return true }
+                Handler(Looper.getMainLooper()).post { s.lopetaEtuala() }
+                return true
+            }
+            if (etualalla) return true
+            // Palvelu on jo käynnissä: siirrytään etualalle suoraan pääsäikeessä ja odotetaan tulos.
+            instance?.let { s ->
+                val ok = AtomicBoolean(false)
+                val valmis = CountDownLatch(1)
+                Handler(Looper.getMainLooper()).post { ok.set(s.aloitaEtuala()); valmis.countDown() }
+                return valmis.await(5, TimeUnit.SECONDS) && ok.get()
+            }
+            // Järjestelmä on pysäyttänyt palvelun (sovellus oli taustalla): käynnistetään se etualapalveluna.
+            return try {
+                ContextCompat.startForegroundService(context, Intent(context, AkveriService::class.java).setAction(ACTION_MITTAUS_ALKAA))
+                true
+            } catch (e: Exception) {
+                // Android ei salli etualalle siirtymistä taustalta (esim. ForegroundServiceStartNotAllowedException).
+                Log.w(TAG, "Etualalle siirtyminen ei onnistunut: $e")
+                false
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, Kieli.t(this, "AKVERI käynnissä", "AKVERI running", "AKVERI körs"), NotificationManager.IMPORTANCE_LOW).apply {
-                description = Kieli.t(this@AkveriService, "Näkyy, kun AKVERI on käynnissä ja voi mitata", "Shown when AKVERI is running and can measure", "Visas när AKVERI körs och kan mäta")
-            }
-        )
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val n: Notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle(Kieli.t(this, "AKVERI on käynnissä", "AKVERI is running", "AKVERI körs"))
-            .setContentText(Kieli.t(this, "Mittaus jatkuu, vaikka näyttö sammuu.", "The test continues even when the screen turns off.", "Testet fortsätter även när skärmen släcks."))
-            .setSmallIcon(R.drawable.ic_stat_akveri)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .build()
-        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-
-        if (wakeLock == null) {
-            val pm = getSystemService(PowerManager::class.java)
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AKVERI::mittaus").apply {
-                setReferenceCounted(false)
-                acquire()
-            }
+        if (intent?.action == ACTION_MITTAUS_ALKAA && !aloitaEtuala()) {
+            // Etualapalvelua pyydettiin, mutta sitä ei voitu aloittaa: palvelu lopetetaan, jotta Android ei kaada sovellusta.
+            // Mittausohjelma jatkaa toimintaansa, ja etualaa yritetään uudelleen seuraavalla tarkistuskierroksella.
+            stopSelf()
+            if (started) return START_NOT_STICKY
         }
-
         if (!started) {
             started = true
             if (!Python.isStarted()) Python.start(AndroidPlatform(this))
@@ -75,12 +104,55 @@ class AkveriService : Service() {
             }
             Python.getInstance().getModule("akveri.android").callAttr("start", filesDir.absolutePath, bridge)
         }
-        return START_STICKY
+        // Palvelua ei käynnistetä uudelleen taustalla: sovellus käynnistää sen, kun se avataan.
+        return START_NOT_STICKY
+    }
+
+    private fun aloitaEtuala(): Boolean {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, Kieli.t(this, "Mittaus käynnissä", "Test in progress", "Test pågår"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = Kieli.t(this@AkveriService, "Näkyy mittauksen aikana", "Shown while a test is in progress", "Visas medan ett test pågår")
+            }
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val n: Notification = Notification.Builder(this, CHANNEL)
+            .setContentTitle(Kieli.t(this, "AKVERI mittaa", "AKVERI is testing", "AKVERI testar"))
+            .setContentText(Kieli.t(this, "Mittaus jatkuu, vaikka näyttö sammuu.", "The test continues even when the screen turns off.", "Testet fortsätter även när skärmen släcks."))
+            .setSmallIcon(R.drawable.ic_stat_akveri)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+        try {
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } catch (e: Exception) {
+            Log.w(TAG, "Etualapalvelu ei käynnistynyt: $e")
+            return false
+        }
+        etualalla = true
+        if (wakeLock == null) {
+            val pm = getSystemService(PowerManager::class.java)
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AKVERI::mittaus").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
+        return true
+    }
+
+    private fun lopetaEtuala() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        if (etualalla) stopForeground(STOP_FOREGROUND_REMOVE)
+        etualalla = false
     }
 
     override fun onDestroy() {
-        wakeLock?.let { if (it.isHeld) it.release() }
-        wakeLock = null
+        lopetaEtuala()
+        instance = null
         super.onDestroy()
     }
 }

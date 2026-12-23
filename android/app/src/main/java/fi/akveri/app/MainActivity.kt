@@ -180,7 +180,8 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) needed += Manifest.permission.BLUETOOTH_CONNECT
         if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 1)
-        ContextCompat.startForegroundService(this, Intent(this, AkveriService::class.java))
+        // Mittausohjelma käynnistyy tavallisena palveluna. Etualalle se siirtyy vasta mittauksen ajaksi (AkveriService).
+        startService(Intent(this, AkveriService::class.java))
         ContextCompat.registerReceiver(
             this, stoppedReceiver, IntentFilter(AkveriService.ACTION_STOPPED), ContextCompat.RECEIVER_NOT_EXPORTED
         )

@@ -43,7 +43,7 @@ const OLETUS_HYVITYSAIKA_MIN = 60;
 // Sovelluksen versiot: palvelin hyväksyy krediittitoiminnot vain sovellukselta, joka on vähintään vahimmaisversio.
 // Rajapinta /api/v1 pidetään taaksepäin yhteensopivana. Jos sitä joskus muutetaan yhteensopimattomasti, uusi rajapinta
 // tehdään polkuun /api/v2 ja vanhaa pidetään yllä, kunnes vähimmäisversio on nostettu sen yli.
-const OLETUS_VAHIMMAISVERSIO = '2.0.0';
+const OLETUS_VAHIMMAISVERSIO = '1.0.0';
 const VERSIO_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
 function vertaaVersioita(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; }
 
@@ -68,6 +68,17 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   const testit = () => varasto.get('testit');
   const ostot = () => varasto.get('ostot');
   const asetukset = () => varasto.get('asetukset');
+  // Versiointi aloitettiin alusta versiolla 1.0.0 (aiemmat kehitysversiot 2.0.x). Hallintaan tallennettu 2.x-versio
+  // estäisi uudet 1.x-sovellukset, joten se poistetaan kerran, kun palvelin itse on 1.x-versiossa.
+  (() => {
+    const a = asetukset(), oma = String(env.AKVERI_VERSIO || '');
+    if (!/^1\./.test(oma)) return;
+    let muuttui = false;
+    for (const k of ['vahimmaisversio', 'uusinVersio']) {
+      if (VERSIO_RE.test(String(a[k] || '')) && Number(String(a[k]).split('.')[0]) >= 2) { delete a[k]; muuttui = true; }
+    }
+    if (muuttui) varasto.tallenna('asetukset');
+  })();
   const hinnat = () => {
     const a = asetukset().hinnat || {};
     const h = {};
@@ -385,10 +396,10 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!/^[0-9a-f]{64}$/.test(tarkiste)) throw new Virhe('Raakadatan tarkiste puuttuu.');
     if (t.raportti && t.raportti.tarkiste !== tarkiste) throw new Virhe('Tällä testiluvalla on jo rekisteröity toinen mittaus. Yksi lupa kelpaa yhteen mittaukseen.', 409);
     const y = body.yhteenveto && typeof body.yhteenveto === 'object' ? body.yhteenveto : {};
-    // Raportin mittaustyypin on vastattava ostettua lupaa (hinta määräytyy tyypin mukaan). Versiosta 2.0.3 alkaen
-    // sovellus kertoo tyypin aina; vanhemmat versiot eivät kerro sitä raportissa.
+    // Raportin mittaustyypin on vastattava ostettua lupaa (hinta määräytyy tyypin mukaan). Sovellus kertoo tyypin
+    // aina, paitsi varhaiset kehitysversiot 2.0.0–2.0.2. Versiointi alkoi alusta versiosta 1.0.0, ja 1.x kertoo tyypin.
     const rv = String(body.versio || '');
-    const vaatiiTyypin = !/^\d+\.\d+\.\d+$/.test(rv) || vertaaVersioita(rv, '2.0.3') >= 0;
+    const vaatiiTyypin = !/^2\.0\.[0-2]$/.test(rv);
     if (t.mittaustyyppi && (y.mittaustyyppi || vaatiiTyypin) && y.mittaustyyppi !== t.mittaustyyppi) {
       throw new Virhe('Mittauksen tyyppi ei vastaa testilupaa, joten raporttia ei voi rekisteröidä.', 409);
     }

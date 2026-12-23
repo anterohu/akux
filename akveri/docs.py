@@ -376,7 +376,7 @@ OHJE = [
                 "Paina <b>Yleiskuva</b>-sivulla <b>Yhdistä autoon</b>.",
             ]),
             ("ul", [
-                "AKVERI toimii taustalla, ja ilmoitusalueella näkyy merkintä <b>AKVERI on käynnissä</b>. Mittaus jatkuu, vaikka näyttö sammuu tai vaihdat toiseen sovellukseen.",
+                "Mittauksen aikana ilmoitusalueella näkyy merkintä <b>AKVERI mittaa</b>. Mittaus jatkuu, vaikka näyttö sammuu tai vaihdat toiseen sovellukseen.",
                 "Kapasiteettimittaus kestää 8–14 tuntia, joten puhelimen on oltava laturissa. Bluetooth-sovittimen kanssa puhelimen voi pitää suoraan laturissa. Koska EX käyttää puhelimen USB-C-portin, tarvitaan sen kanssa OTG-sovitin, jossa on latausportti (USB-C-hubi, jossa lataus läpi eli PD).",
                 "Raportit ja mittaustiedostot tallentuvat puhelimen <b>Lataukset/AKVERI</b>-kansioon, josta ne voi jakaa sähköpostilla tai viestillä.",
             ]),

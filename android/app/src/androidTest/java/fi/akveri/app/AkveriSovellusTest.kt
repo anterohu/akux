@@ -2,7 +2,9 @@ package fi.akveri.app
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import android.app.NotificationManager
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,6 +62,11 @@ class AkveriSovellusTest {
         return false
     }
 
+    private fun ilmoitusNakyy(): Boolean {
+        val nm = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(NotificationManager::class.java)
+        return nm.activeNotifications.any { it.id == 1 }
+    }
+
     @Test
     fun kokoMittausketju() {
         assertTrue("Palvelin ei käynnistynyt", waitFor(240) { request("/api/tietoja").first == 200 })
@@ -72,10 +79,16 @@ class AkveriSovellusTest {
             !t.isNull("vaylatesti") && t.getJSONObject("vaylatesti").getBoolean("kunnossa") &&
                 !t.getJSONObject("live").isNull("vin")
         })
+        // Ennen mittausta AKVERI ei ole etualapalveluna eikä ilmoitusta näy
+        assertTrue("Etualapalvelu oli käynnissä ennen mittausta", !AkveriService.etualalla && !ilmoitusNakyy())
         val vin = json("/api/tila").getJSONObject("live").getString("vin")
         val vid = json("/api/ajoneuvot", """{"vin":"$vin","rekisteri":"TEST-1"}""").getInt("id")
         val tid = json("/api/mittaukset", """{"ajoneuvo_id":$vid,"tyyppi":"pikatarkastus"}""").getInt("id")
+        // Mittauksen ajaksi palvelu siirtyy etualalle ja ilmoitus tulee näkyviin
+        assertTrue("Etualapalvelu ei käynnistynyt mittauksen alkaessa", waitFor(30) { AkveriService.etualalla && ilmoitusNakyy() })
         assertTrue("Pikatarkastus ei valmistunut", waitFor(180) { json("/api/tila").isNull("mittaus") })
+        // Mittauksen päätyttyä ilmoitus poistuu (ohjelma tarkistaa tilan 15 sekunnin välein)
+        assertTrue("Etualapalvelu jäi päälle mittauksen jälkeen", waitFor(45) { !AkveriService.etualalla && !ilmoitusNakyy() })
         val test = json("/api/mittaukset/$tid")
         assertEquals("valmis", test.getString("tila"))
         val kunto = test.getJSONObject("tulos").getJSONObject("yhteenveto").getDouble("kunto_pct")

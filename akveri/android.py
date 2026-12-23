@@ -116,6 +116,12 @@ def start(data_dir: str, bridge, port: int = 8765):
     def save(name, mime, data):
         return _bridge.saveToDownloads(name, mime, bytes(data))
     mittaustiedosto.SAVE_HOOK = save
+    from . import app as app_module
+
+    def etuala(on):
+        # Etualapalvelu ja herätyslukko vain mittauksen ajaksi (AkveriService)
+        return bool(_bridge.setMeasuring(bool(on)))
+    app_module.KEEP_AWAKE_HOOK = etuala
     t = threading.Thread(target=_run, args=(port,), daemon=True, name="akveri-palvelin")
     t.start()
     return True

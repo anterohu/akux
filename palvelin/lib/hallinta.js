@@ -364,7 +364,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (body[k] === undefined) continue;
       const v = puhdista(body[k], 20);
       if (k === 'uusinVersio' && !v) { a.uusinVersio = ''; continue; }
-      if (!VERSIO_RE.test(v)) throw new Virhe('Versio on muotoa 2.0.0.');
+      if (!VERSIO_RE.test(v)) throw new Virhe('Versio on muotoa 1.0.0.');
       a[k] = v;
     }
     if (a.uusinVersio && vertaaVersioita(a.uusinVersio, a.vahimmaisversio || OLETUS_VAHIMMAISVERSIO) < 0) throw new Virhe('Uusin versio ei voi olla pienempi kuin vähimmäisversio.');

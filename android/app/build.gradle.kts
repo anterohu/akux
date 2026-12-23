@@ -10,7 +10,9 @@ plugins {
 val akveriVersion: String = Regex("VERSIO\\s*=\\s*\"([^\"]+)\"")
     .find(rootDir.resolve("../akveri/__init__.py").readText())!!.groupValues[1]
 val versionParts = akveriVersion.split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
-val akveriVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+// Versiokoodin viisi viimeistä numeroa kertovat version (1.2.3 -> 110203). Alun 100000 pitää koodin suurempana kuin
+// Playhin aiemmin ladatut kehitysversiot 2.0.x (koodit 20000–20099), koska koodi ei saa koskaan pienentyä.
+val akveriVersionCode = 100000 + versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
 val signing = Properties().apply {
     val f = rootDir.resolve("signing.properties")
