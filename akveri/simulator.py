@@ -115,6 +115,7 @@ class BatterySimulator(Source):
         self.charge_kw = 7.0
         self.drive_kw = 15.0
         self.current = 0.0
+        self.lepo_a = 0.35          # pysäköidyn, hereillä olevan auton virta (A); testit muuttavat tätä
         self.total_dis = 41250.0
         self.total_chg = 44410.0
         self.odo = 112_345.0
@@ -196,7 +197,7 @@ class BatterySimulator(Source):
                     p *= max(0.15, (0.999 - smax) / 0.069)
                 self.current = -p * 1000 / v_est
         elif self.mode == "park":
-            self.current = 0.35 + self.rng.uniform(-0.05, 0.05)
+            self.current = self.lepo_a + self.rng.uniform(-0.05, 0.05)
         else:
             self.current = 0.0
         # tasapainotus lähellä täyttä akkua

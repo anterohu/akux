@@ -731,10 +731,14 @@ def _analyze_quick(res, snaps, samples, meta=None):
                                   "levossa mitattuna.")
         if d.get("kennot_naytteita") and res["kennot"]:
             res["kennot"]["naytteita"] = d["kennot_naytteita"]
+        kuorma = ((meta or {}).get("merkinnat") or {}).get("pika_kuorma_a")
+        if kuorma and res["kennot"]:
+            res["huomiot"].append(f"Akun virta ei laskenut lepotasolle (alle 3 A), joten kennoryhmät verrattiin "
+                                  f"{fmt(kuorma)} A:n kuormassa. Kennoryhmien ero voi olla hieman todellista suurempi.")
     if res["ajoneuvo"].get("kemia") == "LFP":
         res["huomiot"].append("LFP-akun akunhallinta arvioi kapasiteetin luotettavimmin, kun akku on ladattu täyteen "
-                              "viime päivinä. Tesla suosittelee LFP-akun lataamista täyteen vähintään kerran viikossa. "
-                              "Tarkin tulos saadaan kapasiteettimittauksella.")
+                              "viime päivinä. Valmistajat suosittelevat LFP-akun lataamista täyteen säännöllisesti, "
+                              "esimerkiksi kerran viikossa. Tarkin tulos saadaan kapasiteettimittauksella.")
 
 
 def _analyze_cells_other(res, snaps, meta, tyyppi):

@@ -66,6 +66,9 @@ LEPO_VIRTA_A = 3.0        # tätä pienempi virta = auto levossa
 LEPO_MIN_S = 60.0          # lepo vähintään (s), vaikka erot näyttäisivät heti vakailta (karkea lukutarkkuus)
 LEPO_MAX_S = 600.0         # tämän jälkeen lepo riittää, vaikka lukemat vaihtelisivat (kohina)
 TASAANTUMINEN_IKKUNA_S = 30.0
+PIKA_VARA_S = 60.0         # pikatarkastus: jos virta ei laske alle LEPO_VIRTA_A minuutissa (kyselyalustat) ...
+PIKA_LAMPO_S = 120.0       # Tesla: jos virta ei laske lepotasolle näin kauan, akun lämmitys tai jäähdytys on käynnissä
+PIKA_VARA_A = 10.0         # ... kennoryhmät verrataan enintään tällä virralla, ja kuorma kerrotaan raportissa
 PIKA_TAYDENNYS_S = 60.0    # pikatarkastus: tasaantumisen jälkeen odotetaan harvoin lähetettyjä kennoryhmiä näin kauan
 PIKA_TAYDENNYS_MAX_S = 180.0  # ... ja kokonaan lukematta jääneitä ryhmiä enintään näin kauan
 TAYDENNYS_S = 60.0         # tasaantumisen jälkeen odotetaan enintään näin kauan levossa lukematta jääneitä kennoryhmiä
@@ -254,6 +257,8 @@ class Recorder:
         self._lepo_kennot: dict[int, list[tuple[float, float]]] = {}
         self.quick_started = None
         self._pika_tas_t = None      # pikatarkastus: hetki, jolloin jännitteet tasaantuivat
+        self._pika_vara = False      # pikatarkastus tehdään pienessä kuormassa (virta ei laskenut lepotasolle)
+        self._pika_virrat = []       # ... ja virrat kuormassa tehdyn levon aikana
         self.notes: list[str] = []
         self.finishing = False
         self.odo_kysytty = False     # mittarilukema kysytty lopussa (auto ei ilmoittanut sitä)
@@ -314,6 +319,7 @@ class Recorder:
             if tyyppi in (PIKA, KUORMITUS, ITSEPURKAUS):
                 self.quick_started = now
                 self._pika_tas_t = None
+                self._pika_vara, self._pika_virrat = False, []
                 self.brick_acc = {}
             if tyyppi == KUORMITUS:
                 d = self.app.decoder.state
@@ -766,9 +772,19 @@ class Recorder:
         enough_energy = st.nfp_kwh is not None and st.soc_avg is not None
         # Jos auto ei ilmoita akun kuntoa lainkaan, sitä ei jäädä odottamaan (tulos hylätään ja krediitit palautetaan).
         kunto_puuttuu = getattr(self.app, "kunto_puuttuu", lambda: False)()
-        # Kennoryhmät verrataan vasta, kun erot ovat tasaantuneet (esim. heti ajon jälkeen aloitettu tarkastus).
-        # Pieni kulutus (ilmastointi) ei estä tasaantumista; ajo tai lataus aloittaa seurannan alusta.
-        tasaantunut = self._lepo_paivita(t, abs(i) < 20)
+        # Kennoryhmät verrataan levossa, kun erot ovat tasaantuneet. Lepo = akun virta alle 3 A kuten muissa
+        # mittauksissa (ilmastointi ja muut sähkölaitteet pois päältä). Merkeillä, joiden akunhallinta vastaa vain auton
+        # ollessa päällä (kyselyalustat), pumput ja 12 V:n akun lataus voivat pitää virran tämän yli: niillä
+        # hyväksytään minuutin jälkeen enintään PIKA_VARA_A, ja kuorma kerrotaan raportissa. Teslalla virta laskee
+        # aina lepotasolle, kun ilmastointi sammutetaan, joten vaatimus on aina 3 A.
+        if not self._pika_vara and self._pika_vara_sallittu() and self.rest_since is None and elapsed >= PIKA_VARA_S:
+            self._pika_vara = True
+        lepo = abs(i) < (PIKA_VARA_A if self._pika_vara else LEPO_VIRTA_A)
+        if lepo and self._pika_vara:
+            self._pika_virrat.append(abs(i))
+            if len(self._pika_virrat) > 2000:
+                del self._pika_virrat[::2]
+        tasaantunut = self._lepo_paivita(t, lepo)
         self.marks["pika_tasaantunut"] = bool(tasaantunut)
         tiedot = enough_cells and (enough_energy or kunto_puuttuu)
         if tasaantunut:
@@ -789,7 +805,16 @@ class Recorder:
                 self.notes.append("Kaikkien kennoryhmien jännitteitä ei saatu luettua mittausaikana.")
             if not enough_energy:
                 self.notes.append("Akunhallinnan energiatietoja ei saatu luettua mittausaikana.")
+            if self._pika_virrat:
+                ka = sum(self._pika_virrat) / len(self._pika_virrat)
+                if ka >= LEPO_VIRTA_A:
+                    self.marks["pika_kuorma_a"] = round(ka, 1)
             self._finish(t)
+
+    def _pika_vara_sallittu(self) -> bool:
+        """Kuormassa tehty pikatarkastus sallitaan vain merkeille, joiden akunhallinta vastaa vain auton ollessa päällä."""
+        from . import polled  # noqa: PLC0415
+        return polled.module(self.app.decoder.platform) is not None
 
     # -- tasaantuminen ---------------------------------------------------
     def _ika_kerroin(self) -> float:
@@ -1372,6 +1397,19 @@ class Recorder:
                     elif got < n:
                         raja = PIKA_TAYDENNYS_S if min(counts) >= 1 else PIKA_TAYDENNYS_MAX_S
                         out["pika_taydennys"] = {"puuttuu": n - got, "jaljella_s": max(0.0, (raja * k - tas_s) / k)}
+                # Virta ei ole lepotasolla: pyydetään sammuttamaan ilmastointi ja kerrotaan, mitä tapahtuu.
+                if self.vaihe == "keruu" and st.pack_i is not None and self.quick_started is not None:
+                    raja_a = PIKA_VARA_A if self._pika_vara else LEPO_VIRTA_A
+                    if abs(st.pack_i) >= raja_a:
+                        vara = self._pika_vara_sallittu() and not self._pika_vara
+                        out["pika_virta"] = {"a": abs(st.pack_i), "raja": raja_a, "kuormassa": self._pika_vara,
+                                             "vara_s": max(0.0, PIKA_VARA_S - (t - self.quick_started)) if vara else None,
+                                             # Teslalla virta laskee lepotasolle, kun ilmastointi sammutetaan. Jos se ei
+                                             # laske kahdessa minuutissa, auto todennäköisesti lämmittää tai jäähdyttää akkua.
+                                             "lampohallinta": (not self._pika_vara_sallittu() and self.rest_since is None
+                                                               and t - self.quick_started >= PIKA_LAMPO_S)}
+                    elif self._pika_vara and abs(st.pack_i) >= LEPO_VIRTA_A:
+                        out["pika_virta"] = {"a": abs(st.pack_i), "raja": raja_a, "kuormassa": True, "vara_s": None}
             # Auto ei ole ilmoittanut mittarilukemaa: sen voi kirjoittaa jo mittauksen aikana.
             if self.vaihe != "mittarilukema" and self.t_start and t - self.t_start >= 30 \
                     and self._mittarilukema_puuttuu():
@@ -1448,7 +1486,14 @@ class Recorder:
             # Latauksessa virta näytetään positiivisena ja nimetään latausvirraksi (sisäisesti lataus on negatiivinen).
             lataa = st.pack_i < -0.5
             lepo = self.vaihe in ("lepo_alku", "lepo_loppu", "keruu", "lepo_ajo_alku", "lepo_ajo_loppu", "lepo_itse_alku")
-            add("Latausvirta" if lataa else "Akun virta", abs(st.pack_i) < LEPO_VIRTA_A if lepo else None,
-                f"{fmt(-st.pack_i if lataa else st.pack_i)} A",
-                "Sammuta ilmastointi ja muut sähkölaitteet, niin akun virta laskee ja lepoaika alkaa." if lepo and st.pack_i >= LEPO_VIRTA_A else "")
+            raja = PIKA_VARA_A if (self.tyyppi == PIKA and self._pika_vara) else LEPO_VIRTA_A
+            vihje = ""
+            if lepo and abs(st.pack_i) >= raja:
+                vihje = ("Sammuta ilmastointi ja muut sähkölaitteet, jotta akun virta saadaan mahdollisimman pieneksi. "
+                         "Lepoaika alkaa, kun virta on alle 3 A.") if raja == LEPO_VIRTA_A else \
+                        "Sammuta ilmastointi ja muut sähkölaitteet, jotta akun virta saadaan mahdollisimman pieneksi."
+            elif lepo and abs(st.pack_i) >= LEPO_VIRTA_A:
+                vihje = "Virta ei laskenut alle 3 A:n, joten kennoryhmät verrataan pienessä kuormassa."
+            add("Latausvirta" if lataa else "Akun virta", abs(st.pack_i) < raja if lepo else None,
+                f"{fmt(-st.pack_i if lataa else st.pack_i)} A", vihje)
         return out

@@ -610,7 +610,7 @@ const PHASE_TEXT_KYSELY = {
 };
 const PHASE_TEXT = {
   mittarilukema: ["Mittarilukema", "Auto ei ilmoittanut mittarilukemaa. Kirjoita lukema mittaristosta, niin se tulee raporttiin."],
-  keruu: ["Tietoja luetaan", "Ohjelma lukee akunhallinnan tiedot ja kaikkien kennoryhmien jännitteet. Pidä auto paikallaan. Tarkastus kestää yleensä 1–3 minuuttia."],
+  keruu: ["Tietoja luetaan", "Ohjelma lukee akunhallinnan tiedot ja kaikkien kennoryhmien jännitteet. Pidä auto paikallaan ja sammuta ilmastointi. Tarkastus kestää yleensä 1–3 minuuttia."],
   lepo_alku: ["Akku lepää ennen latausta", "Pidä auto pysäköitynä ja hereillä, mutta sammuta ilmastointi, jotta akun virta laskee alle 3 A. Lepo tasaa kennojännitteet ja antaa tarkan lähtötason. Jos kytket latauksen jo nyt, mittaus siirtyy suoraan lataukseen."],
   odota_lataus: ["Aloita lataus", "Aseta latausrajaksi 100 % Tesla-sovelluksessa tai auton näytöllä. Kytke latauskaapeli ja aloita lataus. Käytä tavallista vaihtovirtalatausta, enintään 11 kW. Pikalatausta ei käytetä, koska suuri virta lisää häviöitä ja lämpenemistä. Ohjelma tunnistaa latauksen alkamisen itse."],
   lataus: ["Lataus käynnissä", "Mittaus jatkuu itsestään, kunnes akunhallinta ilmoittaa akun täydeksi. Älä irrota sovitinta. " + (ANDROID
@@ -929,6 +929,20 @@ views.mittaus = {
     } else if (m.vaihe === "odotus") {
       const p = Math.min(100, m.odotus_s / m.odotus_tavoite_s * 100);
       prog = `<div class="row small"><span>Seisonta ${dur(m.odotus_s)}</span><span class="spacer"></span><span class="muted">tavoite ${dur(m.odotus_tavoite_s)}</span></div><div class="bar"><i style="width:${p}%"></i></div>`;
+    }
+    // Pikatarkastus: akun virta ei ole lepotasolla. Pyydetään sammuttamaan kulutus ja kerrotaan, mitä seuraavaksi tapahtuu.
+    const pv = m.pika_virta;
+    if (pv) {
+      const a = n(pv.a);
+      const viesti = pv.lampohallinta
+        ? `<b>Akun virta ei laske.</b> Akun virta on nyt ${a} A. Jos ilmastointi on pois päältä, auto todennäköisesti lämmittää tai jäähdyttää akkua. Odota, kunnes se loppuu, tai tee tarkastus myöhemmin. Tarkastus alkaa itsestään, kun virta on alle 3 A.`
+        : pv.kuormassa && pv.a < pv.raja
+        ? `Akun virta ei laskenut alle 3 A:n, joten kennoryhmät verrataan pienessä kuormassa (nyt ${a} A). Sammuta ilmastointi ja muut sähkölaitteet, jos mahdollista.`
+        : pv.kuormassa
+          ? `<b>Sammuta ilmastointi ja muut sähkölaitteet.</b> Akun virta on nyt ${a} A. Tarkastus jatkuu, kun virta on alle ${n(pv.raja, 0)} A.`
+          : `<b>Sammuta ilmastointi ja muut sähkölaitteet.</b> Akun virta on nyt ${a} A. Tarkastus alkaa, kun virta on alle 3 A.` +
+            (pv.vara_s != null && pv.vara_s >= 1 ? ` Jos virta ei laske, tarkastus tehdään pienessä kuormassa ${dur(Math.ceil(pv.vara_s))} kuluttua.` : "");
+      prog = `<div class="notice warn" style="margin-bottom:12px">${viesti}</div>` + prog;
     }
     if (m.vaihe === "mittarilukema") {
       // Auto ei ilmoittanut mittarilukemaa: se kysytään ennen raportin tekemistä. Kenttää ei piirretä uudelleen kirjoittaessa.
