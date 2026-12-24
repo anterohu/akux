@@ -2215,6 +2215,8 @@
 "Varaustilassa {} %": "Vid {} % laddning",
 "Varaustilassa {} %.": "Vid {} % laddning.",
 "Varmista välikaapelin myyjältä, että kaapeli on tehty juuri tälle mallille.": "Kontrollera med säljaren av adapterkabeln att kabeln är gjord för just den här modellen.",
+"Varmistetaan kennoryhmien lukemat (enintään {}).": "Bekräftar cellgruppernas mätvärden (högst {}).",
+"Varmistetaan kennoryhmien lukemat.": "Bekräftar cellgruppernas mätvärden.",
 "Varmuuskopio": "Säkerhetskopia",
 "Varmuuskopio sisältää tilin, joten kun palautat varmuuskopion uuteen laitteeseen, krediitit siirtyvät mukana.": "Säkerhetskopian innehåller kontot, så när du återställer den på en ny enhet följer krediterna med.",
 "Varmuuskopio sisältää tilin, joten kun palautat varmuuskopion uuteen laitteeseen, tili siirtyy mukana.": "Säkerhetskopian innehåller kontot, så när du återställer säkerhetskopian på en ny enhet följer kontot med.",

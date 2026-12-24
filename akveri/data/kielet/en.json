@@ -2215,6 +2215,8 @@
 "Varaustilassa {} %": "At {} % charge",
 "Varaustilassa {} %.": "At {} % charge.",
 "Varmista välikaapelin myyjältä, että kaapeli on tehty juuri tälle mallille.": "Make sure with the seller of the adapter cable that the cable is made for exactly this model.",
+"Varmistetaan kennoryhmien lukemat (enintään {}).": "Confirming the cell group readings (up to {}).",
+"Varmistetaan kennoryhmien lukemat.": "Confirming the cell group readings.",
 "Varmuuskopio": "Backup",
 "Varmuuskopio sisältää tilin, joten kun palautat varmuuskopion uuteen laitteeseen, krediitit siirtyvät mukana.": "The backup contains the account, so when you restore the backup on a new device, your credits are transferred too.",
 "Varmuuskopio sisältää tilin, joten kun palautat varmuuskopion uuteen laitteeseen, tili siirtyy mukana.": "The backup includes the account, so when you restore the backup to a new device, the account moves with it.",

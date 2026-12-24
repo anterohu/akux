@@ -42,6 +42,13 @@ def _aja(car, tmp, harva):
 
     def suodata(t, k, v):
         r = app.recorder
+        if harva == "hidas":
+            # Auto lähettää kaikkia kennotietoja hitaasti (mittaus 00015): vain joka viides viesti tulee perille
+            laskuri["i"] += 1
+            if laskuri["i"] % 5:
+                return
+            alkuperainen(t, k, v)
+            return
         if k in pois and r.active and r.t_start is not None:
             if harva == "ei_koskaan" or t - r.t_start < 150:
                 return
@@ -78,13 +85,20 @@ def tarkista(car, juuri):
     assert luettu == n, f"{nimi}: harvoin tulevat ryhmät puuttuvat raportista ({luettu}/{n})"
     assert kesto is not None and kesto < 290, f"{nimi}: tarkastus odotti enimmäisaikaan asti ({kesto} s)"
     assert "Kaikkien kennoryhmien jännitteitä ei saatu" not in huomiot, f"{nimi}: turha huomio ({huomiot})"
-    assert odotus and any(o.get("puuttuu") for o in odotus), f"{nimi}: odotus ei näkynyt käyttäjälle"
+    assert odotus and any(o.get("puuttuu") or o.get("varmistus") for o in odotus), f"{nimi}: odotus ei näkynyt käyttäjälle"
+    # Kerran luettua ryhmää ei näytetä lukemattomana (mittaus 00015: ruutu väitti 88 ryhmää lukemattomaksi)
+    assert all((o.get("puuttuu") or 0) <= 3 for o in odotus), f"{nimi}: lukemattomia liikaa ({odotus[:3]})"
     assert all(o["jaljella_s"] <= 180 / ACCEL + 1 for o in odotus), f"{nimi}: odotusaika väärin ({odotus[:3]})"
     with _tf.TemporaryDirectory(dir=juuri, ignore_cleanup_errors=True) as tmp:
         kesto2, huomiot2, odotus2, luettu2, n2 = _aja(car, tmp, "ei_koskaan")
     assert luettu2 == n2 - 3, f"{nimi}: ({luettu2}/{n2})"
     assert "Kaikkien kennoryhmien jännitteitä ei saatu" in huomiot2, f"{nimi}: huomio puuttuu"
-    print(f"   {nimi}: harvoin tulevat ryhmät luettu {luettu}/{n}; ilman niitä valmis, huomio raportissa")
+    with _tf.TemporaryDirectory(dir=juuri, ignore_cleanup_errors=True) as tmp:
+        kesto3, huomiot3, odotus3, luettu3, n3 = _aja(car, tmp, "hidas")
+    assert luettu3 == n3 and "Kaikkien kennoryhmien jännitteitä ei saatu" not in huomiot3, f"{nimi}: hidas ({luettu3}/{n3})"
+    assert not any(o.get("puuttuu") for o in odotus3), f"{nimi}: luetut ryhmät näytettiin lukemattomina ({odotus3[:3]})"
+    print(f"   {nimi}: harvoin tulevat ryhmät luettu {luettu}/{n}; ilman niitä valmis, huomio raportissa; hidas lähetys "
+          f"{luettu3}/{n3} ilman lukemattomia")
 
 
 def test_pika_harvoin_tulevat_ryhmat_kaikilla_merkeilla(tmp_path):
@@ -92,29 +106,25 @@ def test_pika_harvoin_tulevat_ryhmat_kaikilla_merkeilla(tmp_path):
         tarkista(car, str(tmp_path))
 
 
-def test_mittarilukema_mittauksen_aikana(tmp_path):
-    """Kun auto ei ilmoita mittarilukemaa, sen voi antaa mittauksen aikana, eikä sitä kysytä enää lopussa."""
+def test_mittarilukema_kysytaan_lopussa(tmp_path):
+    """Kun auto ei ilmoita mittarilukemaa, sitä ei odoteta: se kysytään vasta, kun tarkastus on muuten valmis."""
     app = _app(str(tmp_path))
     src = _sim("m3-lfp", soc=0.6, accel=ACCEL)
     app.decoder._aseta_mittarilukema = lambda km: None       # auto ei lähetä mittarilukemaa
     tid = _start(app, src, "pikatarkastus")
     src.simulated = False                                    # kuten oikea auto: lukema kysytään
-    assert wait_until(lambda: (app.recorder.progress() or {}).get("kysy_mittarilukema"), 60), "kenttää ei näytetty"
-    app.recorder.anna_mittarilukema(123456)
-    assert app.recorder.active, "mittauksen aikana annettu lukema ei saa päättää mittausta"
+    assert wait_until(lambda: app.recorder.vaihe == "mittarilukema", 120, 0.05), app.recorder.vaihe
     assert not (app.recorder.progress() or {}).get("kysy_mittarilukema")
-    vaiheet = set()
-    assert wait_until(lambda: (vaiheet.add(app.recorder.vaihe), not app.recorder.active)[1], 60, 0.05)
-    assert "mittarilukema" not in vaiheet, "mittarilukema kysyttiin lopussa uudelleen"
+    app.recorder.anna_mittarilukema(123456)
+    assert wait_until(lambda: not app.recorder.active, 30)
     t = app.storage.test(tid)
     assert t["tila"] == "valmis" and float(t["mittarilukema"]) == 123456
     app.disconnect()
-
 
 if __name__ == "__main__":
     autot = sys.argv[1:] or EDUSTAJAT
     with _tf.TemporaryDirectory() as juuri:
         for c in autot:
             tarkista(c, juuri)
-        test_mittarilukema_mittauksen_aikana(Path(juuri))
+        test_mittarilukema_kysytaan_lopussa(Path(juuri))
     print("OK")

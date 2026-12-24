@@ -822,7 +822,7 @@ views.mittaus = {
     $("#mBody").innerHTML = `
       <div class="steps" id="aSteps"></div>
       <div class="grid g2">
-        <div class="card paa"><h2 id="aTitle"></h2><p id="aText"></p><div id="aProg"></div><div id="aOdoNyt"></div>
+        <div class="card paa"><h2 id="aTitle"></h2><p id="aText"></p><div id="aProg"></div>
           <div class="napit"><button class="btn" id="aSkip"></button><button class="btn" id="aPause" style="display:none">Tallenna ja jatka myöhemmin</button><button class="btn danger" id="aCancel">Peruuta mittaus</button></div>
         </div>
         <div class="card"><h2>Tarkistukset</h2><ul class="checks" id="aChecks"></ul>
@@ -874,12 +874,14 @@ views.mittaus = {
       const luetaan = (lkm, s) => (lkm === 1 ? `Jännitteet ovat tasaantuneet. Luetaan vielä 1 kennoryhmä${enint(s)}.` : `Jännitteet ovat tasaantuneet. Luetaan vielä ${lkm} kennoryhmää${enint(s)}.`);
       const tila = pt && pt.energia ? `Jännitteet ovat tasaantuneet. Odotetaan vielä akunhallinnan energiatietoja${enint(pt.jaljella_s)}.`
         : pt && pt.puuttuu ? luetaan(pt.puuttuu, pt.jaljella_s)
+        : pt && pt.varmistus ? `Jännitteet ovat tasaantuneet. Varmistetaan kennoryhmien lukemat${enint(pt.jaljella_s)}.`
         : z.valmis ? (m.tyyppi === "pikatarkastus" ? "Kennoryhmien jännitteet ovat tasaantuneet. Raporttia tehdään." : "Kennoryhmien jännitteet ovat tasaantuneet.")
         : z.tasaantunut && z.puuttuu ? luetaan(z.puuttuu, z.taydennys_jaljella_s)
         : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
         : "";
       prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
         ${tila ? `<p class="small muted" style="margin-top:8px">${tila}</p>` : ""}
+        ${m.tyyppi === "pikatarkastus" && m.kennot_yht ? `<p class="small muted" style="margin-top:4px">Kennoryhmiä luettu ${m.kennot_luettu}/${m.kennot_yht}</p>` : ""}
         ${z.lepo_s === 0 && m.vaihe !== "keruu" ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
     } else if (m.vaihe === "lataus") {
       const p = L.soc_avg || 0;
@@ -959,22 +961,6 @@ views.mittaus = {
         $("#aOdo").focus();
       }
     } else $("#aProg").innerHTML = prog;
-    // Auto ei ole ilmoittanut mittarilukemaa: sen voi kirjoittaa jo mittauksen aikana, jolloin lopussa ei kysytä erikseen.
-    const odoNyt = $("#aOdoNyt");
-    if (m.kysy_mittarilukema && m.vaihe !== "mittarilukema") {
-      if (!$("#aOdo2")) {
-        odoNyt.innerHTML = `<div class="notice" style="margin-top:14px"><b>Mittarilukema</b><p class="small" style="margin:4px 0 8px">Auto ei ole ilmoittanut mittarilukemaa. Voit kirjoittaa sen jo nyt mittaristosta, niin raportti valmistuu ilman erillistä kysymystä.</p>
-          <label class="f"><span>Mittarilukema (km)</span><input id="aOdo2" inputmode="numeric" autocomplete="off"></label>
-          <div class="row" style="margin-top:10px"><button class="btn primary" id="aOdo2Ok">Tallenna</button><button class="btn" id="aOdo2Ei">Lukema ei ole tiedossa</button></div></div>`;
-        const tallenna = (km, viesti) => act(() => api("/api/mittaukset/aktiivinen/mittarilukema", { method: "POST", body: { mittarilukema: km } })).then(() => { odoNyt.innerHTML = ""; toast(viesti); poll(); }).catch(() => {});
-        $("#aOdo2Ok").onclick = () => {
-          const km = $("#aOdo2").value.replace(/\s/g, "");
-          if (!/^\d{1,7}$/.test(km)) return ilmoita("Kirjoita mittarilukema kilometreinä mittaristosta.");
-          tallenna(km, "Mittarilukema tallennettu.");
-        };
-        $("#aOdo2Ei").onclick = () => tallenna(null, "Raportti tehdään ilman mittarilukemaa.");
-      }
-    } else if (odoNyt.innerHTML) odoNyt.innerHTML = "";
     const skip = (SKIP[m.vaihe] || [])[0];
     $("#aSkip").style.display = skip ? "" : "none";
     $("#aSkip").textContent = skip || "";

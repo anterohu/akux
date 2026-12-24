@@ -1382,8 +1382,11 @@ class Recorder:
             if self.tyyppi == PIKA:
                 n = st.brick_count or 0
                 counts = [self.brick_acc.get(k, [0, 0])[1] for k in range(1, n + 1)] if n else []
+                # Ryhmä on luettu, kun siitä on saatu vähintään yksi lukema. Kymmenen lukemaa on tavoite, jota
+                # odotetaan vain hetki (varmistus); käyttäjälle ei näytetä harvoin tulevia ryhmiä lukemattomina.
                 got = sum(1 for c in counts if c >= 10)
-                out["kennot_luettu"] = got
+                luettu = sum(1 for c in counts if c >= 1)
+                out["kennot_luettu"] = luettu
                 out["kennot_yht"] = n
                 # Tasaantumisen jälkeen kerrotaan, mitä vielä luetaan ja kauanko odotus enintään kestää.
                 if self._pika_tas_t is not None and n and self.quick_started is not None:
@@ -1394,9 +1397,12 @@ class Recorder:
                     if not energia_ok:
                         out["pika_taydennys"] = {"energia": True,
                                                  "jaljella_s": max(0.0, (300.0 - (t - self.quick_started)) / k)}
+                    elif luettu < n:
+                        out["pika_taydennys"] = {"puuttuu": n - luettu,
+                                                 "jaljella_s": max(0.0, (PIKA_TAYDENNYS_MAX_S * k - tas_s) / k)}
                     elif got < n:
-                        raja = PIKA_TAYDENNYS_S if min(counts) >= 1 else PIKA_TAYDENNYS_MAX_S
-                        out["pika_taydennys"] = {"puuttuu": n - got, "jaljella_s": max(0.0, (raja * k - tas_s) / k)}
+                        out["pika_taydennys"] = {"varmistus": True,
+                                                 "jaljella_s": max(0.0, (PIKA_TAYDENNYS_S * k - tas_s) / k)}
                 # Virta ei ole lepotasolla: pyydetään sammuttamaan ilmastointi ja kerrotaan, mitä tapahtuu.
                 if self.vaihe == "keruu" and st.pack_i is not None and self.quick_started is not None:
                     raja_a = PIKA_VARA_A if self._pika_vara else LEPO_VIRTA_A
@@ -1410,10 +1416,6 @@ class Recorder:
                                                                and t - self.quick_started >= PIKA_LAMPO_S)}
                     elif self._pika_vara and abs(st.pack_i) >= LEPO_VIRTA_A:
                         out["pika_virta"] = {"a": abs(st.pack_i), "raja": raja_a, "kuormassa": True, "vara_s": None}
-            # Auto ei ole ilmoittanut mittarilukemaa: sen voi kirjoittaa jo mittauksen aikana.
-            if self.vaihe != "mittarilukema" and self.t_start and t - self.t_start >= 30 \
-                    and self._mittarilukema_puuttuu():
-                out["kysy_mittarilukema"] = True
             out["tarkistukset"] = self.checks()
             return out
 
