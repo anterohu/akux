@@ -1416,8 +1416,34 @@ class Recorder:
                                                                and t - self.quick_started >= PIKA_LAMPO_S)}
                     elif self._pika_vara and abs(st.pack_i) >= LEPO_VIRTA_A:
                         out["pika_virta"] = {"a": abs(st.pack_i), "raja": raja_a, "kuormassa": True, "vara_s": None}
+            kk = self._kennokeruu_tila(t)
+            if kk:
+                out["kennokeruu"] = kk
             out["tarkistukset"] = self.checks()
             return out
+
+    def _kennokeruu_tila(self, t) -> dict | None:
+        """Vaiheet, joissa kennoryhmien jännitteitä kerätään keskiarvoa varten (kuormitustestin lepoarvot,
+        itsepurkaustestin lähtö- ja loppuarvot): montako ryhmää on luettu ja kauanko keruu enintään kestää."""
+        st = self.app.decoder.state
+        n = st.brick_count or 0
+        if not n:
+            return None
+        s = self.app.settings
+        if self.vaihe == "kuorma_lepo" and self.quick_started is not None:
+            tavoite, loppu = 5, self.quick_started + 180
+        elif self.vaihe == "lepo_itse_alku" and self.rest_since is not None \
+                and t - self.rest_since >= s["itsepurkaus_lepo_min"] * 60:
+            tavoite, loppu = 50, self.rest_since + s["itsepurkaus_lepo_min"] * 60 + 900
+        elif self.vaihe == "itse_loppu" and self.marks.get("itse_loppu_alku"):
+            if st.pack_i is not None and abs(st.pack_i) >= LEPO_VIRTA_A:
+                return {"odota_lepo": True, "a": abs(st.pack_i)}
+            tavoite, loppu = 50, self.marks["itse_loppu_alku"] + 900
+        else:
+            return None
+        counts = [self.brick_acc.get(k, [0, 0])[1] for k in range(1, n + 1)]
+        return {"luettu": sum(1 for c in counts if c >= 1), "yht": n, "valmius": min(1.0, min(counts) / tavoite),
+                "jaljella_s": max(0.0, loppu - t)}
 
     def kuormitus_ehdot(self) -> list[str]:
         """Kuormitustestin lähtöehdot. Palauttaa täyttymättömät ehdot; tyhjä lista, kun testin voi aloittaa."""

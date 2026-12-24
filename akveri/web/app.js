@@ -932,6 +932,14 @@ views.mittaus = {
       const p = Math.min(100, m.odotus_s / m.odotus_tavoite_s * 100);
       prog = `<div class="row small"><span>Seisonta ${dur(m.odotus_s)}</span><span class="spacer"></span><span class="muted">tavoite ${dur(m.odotus_tavoite_s)}</span></div><div class="bar"><i style="width:${p}%"></i></div>`;
     }
+    // Kennoryhmien keruu keskiarvoa varten (kuormitus- ja itsepurkaustesti): kerrotaan eteneminen ja enimmäisaika.
+    const kk = m.kennokeruu;
+    if (kk) {
+      prog += kk.odota_lepo
+        ? `<div class="notice warn" style="margin-top:12px"><b>Sammuta ilmastointi ja muut sähkölaitteet.</b> Akun virta on nyt ${n(kk.a)} A. Loppuarvot luetaan, kun virta on alle 3 A.</div>`
+        : `<div class="row small" style="margin-top:12px"><span>Kennoryhmiä luettu ${kk.luettu}/${kk.yht}</span></div><div class="bar"><i style="width:${Math.round(kk.valmius * 100)}%"></i></div>
+           <p class="small muted" style="margin-top:8px">${kk.luettu < kk.yht ? "Luetaan kennoryhmien jännitteitä" : "Kaikki kennoryhmät on luettu. Lukemia kerätään vielä keskiarvoa varten"}${kk.jaljella_s >= 1 ? ` (enintään ${dur(Math.ceil(kk.jaljella_s))})` : ""}.</p>`;
+    }
     // Pikatarkastus: akun virta ei ole lepotasolla. Pyydetään sammuttamaan kulutus ja kerrotaan, mitä seuraavaksi tapahtuu.
     const pv = m.pika_virta;
     if (pv) {
