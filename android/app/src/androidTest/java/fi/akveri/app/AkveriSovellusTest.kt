@@ -64,7 +64,11 @@ class AkveriSovellusTest {
 
     private fun ilmoitusNakyy(): Boolean {
         val nm = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(NotificationManager::class.java)
-        return nm.activeNotifications.any { it.id == 1 }
+        // Ilmoituksessa on otsikko ja selittävä teksti, ei pelkkää sovelluksen nimeä
+        return nm.activeNotifications.any {
+            it.id == 1 && !it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).isNullOrBlank() &&
+                !it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).isNullOrBlank()
+        }
     }
 
     @Test
@@ -86,6 +90,8 @@ class AkveriSovellusTest {
         val tid = json("/api/mittaukset", """{"ajoneuvo_id":$vid,"tyyppi":"pikatarkastus"}""").getInt("id")
         // Mittauksen ajaksi palvelu siirtyy etualalle ja ilmoitus tulee näkyviin
         assertTrue("Etualapalvelu ei käynnistynyt mittauksen alkaessa", waitFor(30) { AkveriService.etualalla && ilmoitusNakyy() })
+        val nm = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(NotificationManager::class.java)
+        assertTrue("Mittauksen ilmoituskanava on hiljainen", nm.getNotificationChannel(AkveriService.CHANNEL)?.importance == NotificationManager.IMPORTANCE_DEFAULT)
         assertTrue("Pikatarkastus ei valmistunut", waitFor(180) { json("/api/tila").isNull("mittaus") })
         // Mittauksen päätyttyä ilmoitus poistuu (ohjelma tarkistaa tilan 15 sekunnin välein)
         assertTrue("Etualapalvelu jäi päälle mittauksen jälkeen", waitFor(45) { !AkveriService.etualalla && !ilmoitusNakyy() })

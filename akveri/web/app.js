@@ -104,11 +104,12 @@ function ilmoitaOngelma(mittaus = null) {
   const tausta = document.createElement("div");
   tausta.className = "kysely-tausta";
   tausta.innerHTML = `<div class="kysely" role="dialog" aria-modal="true" style="max-width:520px">
-    <h2 style="margin-top:0">Ilmoita ongelmasta</h2>
-    <label class="f"><span>Mitä tapahtui?</span><textarea id="ioKuvaus" rows="5" maxlength="3000" placeholder="Kerro lyhyesti, mitä teit ja mitä ohjelma näytti."></textarea></label>
+    <h2 style="margin-top:0">Ilmoita ongelmasta tai anna palautetta</h2>
+    <p class="small muted" style="margin-top:0">Ilmoitukset ja palaute menevät suoraan AKVERIn kehitykseen. Kerro, jos jokin ei toiminut, tulos tuntui oudolta tai jokin kohta oli epäselvä. Myös kehitysideat ovat tervetulleita.</p>
+    <label class="f"><span>Mitä tapahtui tai mitä toivoisit?</span><textarea id="ioKuvaus" rows="5" maxlength="3000" placeholder="Kerro lyhyesti, mitä teit ja mitä ohjelma näytti, tai mitä toivoisit."></textarea></label>
     <label class="f"><span>Sähköposti (vapaaehtoinen)</span><input id="ioSposti" type="email" autocomplete="email" maxlength="200"></label>
     <p class="small muted" style="margin-top:-4px">Jos annat osoitteen, voimme vastata ja kertoa lisätietoa. Osoitetta käytetään vain tähän ilmoitukseen.</p>
-    ${mittaus ? `<label class="row" style="gap:8px;align-items:flex-start;margin:10px 0"><input type="checkbox" id="ioLiite" checked style="margin-top:4px"><span class="small">Liitä mittaustiedosto. Se auttaa selvittämään ongelman. Tiedostossa on auton valmistenumero ja mittauksen tiedot.</span></label>` : ""}
+    ${mittaus ? `<label class="row" style="gap:8px;align-items:flex-start;margin:10px 0"><input type="checkbox" id="ioLiite" checked style="margin-top:4px"><span class="small">Liitä mittaustiedosto. Sen avulla ongelma selvitetään ja ohjelmaa kehitetään juuri tälle automallille. Tiedostossa on auton valmistenumero ja mittauksen tiedot.</span></label>` : ""}
     <div id="ioViesti"></div>
     <div class="row"><span class="spacer"></span><button class="btn" id="ioPeru">Peruuta</button><button class="btn primary" id="ioLaheta">Lähetä</button></div></div>`;
   const loppu = () => { tausta.remove(); document.removeEventListener("keydown", nappain); };
@@ -124,7 +125,7 @@ function ilmoitaOngelma(mittaus = null) {
       await api("/api/palaute", { method: "POST", body: { kuvaus: q("#ioKuvaus").value, sahkoposti: q("#ioSposti").value,
         mittaus, liita: !!(q("#ioLiite") && q("#ioLiite").checked) } });
       loppu();
-      ilmoita("Kiitos, ilmoitus on lähetetty." + (q("#ioSposti").value.trim() ? " Vastaamme antamaasi sähköpostiosoitteeseen." : ""));
+      ilmoita("Kiitos, viesti on lähetetty." + (q("#ioSposti").value.trim() ? " Vastaamme antamaasi sähköpostiosoitteeseen." : ""));
     } catch (e) {
       q("#ioViesti").innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
       b.disabled = false; b.textContent = "Lähetä";
@@ -821,7 +822,7 @@ views.mittaus = {
     $("#mBody").innerHTML = `
       <div class="steps" id="aSteps"></div>
       <div class="grid g2">
-        <div class="card paa"><h2 id="aTitle"></h2><p id="aText"></p><div id="aProg"></div>
+        <div class="card paa"><h2 id="aTitle"></h2><p id="aText"></p><div id="aProg"></div><div id="aOdoNyt"></div>
           <div class="napit"><button class="btn" id="aSkip"></button><button class="btn" id="aPause" style="display:none">Tallenna ja jatka myöhemmin</button><button class="btn danger" id="aCancel">Peruuta mittaus</button></div>
         </div>
         <div class="card"><h2>Tarkistukset</h2><ul class="checks" id="aChecks"></ul>
@@ -867,8 +868,14 @@ views.mittaus = {
     } else if (m.tasaantuminen) {
       const z = m.tasaantuminen;
       const p = z.valmis ? 100 : Math.min(90, z.lepo_s / 180 * 100);
-      const tila = z.valmis ? "Kennoryhmien jännitteet ovat tasaantuneet."
-        : z.tasaantunut && z.puuttuu ? (z.puuttuu === 1 ? "Jännitteet ovat tasaantuneet. Luetaan vielä 1 kennoryhmä." : `Jännitteet ovat tasaantuneet. Luetaan vielä ${z.puuttuu} kennoryhmää.`)
+      // Tasaantumisen jälkeen kerrotaan aina, mitä vielä luetaan ja kauanko odotus enintään kestää.
+      const pt = m.pika_taydennys;
+      const enint = s => (s != null && s >= 1 ? ` (enintään ${dur(Math.ceil(s))})` : "");
+      const luetaan = (lkm, s) => (lkm === 1 ? `Jännitteet ovat tasaantuneet. Luetaan vielä 1 kennoryhmä${enint(s)}.` : `Jännitteet ovat tasaantuneet. Luetaan vielä ${lkm} kennoryhmää${enint(s)}.`);
+      const tila = pt && pt.energia ? `Jännitteet ovat tasaantuneet. Odotetaan vielä akunhallinnan energiatietoja${enint(pt.jaljella_s)}.`
+        : pt && pt.puuttuu ? luetaan(pt.puuttuu, pt.jaljella_s)
+        : z.valmis ? (m.tyyppi === "pikatarkastus" ? "Kennoryhmien jännitteet ovat tasaantuneet. Raporttia tehdään." : "Kennoryhmien jännitteet ovat tasaantuneet.")
+        : z.tasaantunut && z.puuttuu ? luetaan(z.puuttuu, z.taydennys_jaljella_s)
         : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
         : "";
       prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
@@ -938,6 +945,22 @@ views.mittaus = {
         $("#aOdo").focus();
       }
     } else $("#aProg").innerHTML = prog;
+    // Auto ei ole ilmoittanut mittarilukemaa: sen voi kirjoittaa jo mittauksen aikana, jolloin lopussa ei kysytä erikseen.
+    const odoNyt = $("#aOdoNyt");
+    if (m.kysy_mittarilukema && m.vaihe !== "mittarilukema") {
+      if (!$("#aOdo2")) {
+        odoNyt.innerHTML = `<div class="notice" style="margin-top:14px"><b>Mittarilukema</b><p class="small" style="margin:4px 0 8px">Auto ei ole ilmoittanut mittarilukemaa. Voit kirjoittaa sen jo nyt mittaristosta, niin raportti valmistuu ilman erillistä kysymystä.</p>
+          <label class="f"><span>Mittarilukema (km)</span><input id="aOdo2" inputmode="numeric" autocomplete="off"></label>
+          <div class="row" style="margin-top:10px"><button class="btn primary" id="aOdo2Ok">Tallenna</button><button class="btn" id="aOdo2Ei">Lukema ei ole tiedossa</button></div></div>`;
+        const tallenna = (km, viesti) => act(() => api("/api/mittaukset/aktiivinen/mittarilukema", { method: "POST", body: { mittarilukema: km } })).then(() => { odoNyt.innerHTML = ""; toast(viesti); poll(); }).catch(() => {});
+        $("#aOdo2Ok").onclick = () => {
+          const km = $("#aOdo2").value.replace(/\s/g, "");
+          if (!/^\d{1,7}$/.test(km)) return ilmoita("Kirjoita mittarilukema kilometreinä mittaristosta.");
+          tallenna(km, "Mittarilukema tallennettu.");
+        };
+        $("#aOdo2Ei").onclick = () => tallenna(null, "Raportti tehdään ilman mittarilukemaa.");
+      }
+    } else if (odoNyt.innerHTML) odoNyt.innerHTML = "";
     const skip = (SKIP[m.vaihe] || [])[0];
     $("#aSkip").style.display = skip ? "" : "none";
     $("#aSkip").textContent = skip || "";

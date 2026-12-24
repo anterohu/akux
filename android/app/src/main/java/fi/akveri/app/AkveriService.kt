@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -31,7 +32,8 @@ class AkveriService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     companion object {
-        const val CHANNEL = "akveri_kaynnissa"
+        const val CHANNEL = "akveri_mittaus"
+        private const val VANHA_CHANNEL = "akveri_kaynnissa"   // versioihin 2.0.x asti; poistetaan
         const val ACTION_STOPPED = "fi.akveri.app.PYSAYTETTY"
         const val ACTION_MITTAUS_ALKAA = "fi.akveri.app.MITTAUS_ALKAA"
         private const val TAG = "AKVERI"
@@ -110,22 +112,35 @@ class AkveriService : Service() {
 
     private fun aloitaEtuala(): Boolean {
         val nm = getSystemService(NotificationManager::class.java)
+        // Tavallinen tärkeys ilman ääntä ja värinää: osa valmistajista (esim. Samsung) näyttää hiljaisen kanavan
+        // ilmoituksen pelkkänä sovelluksen nimenä, jolloin käyttäjä ei näe, että mittaus on käynnissä.
+        nm.deleteNotificationChannel(VANHA_CHANNEL)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, Kieli.t(this, "Mittaus käynnissä", "Test in progress", "Test pågår"), NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL, Kieli.t(this, "Mittaus käynnissä", "Test in progress", "Test pågår"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = Kieli.t(this@AkveriService, "Näkyy mittauksen aikana", "Shown while a test is in progress", "Visas medan ett test pågår")
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
             }
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val n: Notification = Notification.Builder(this, CHANNEL)
+        val teksti = Kieli.t(this, "Mittaus jatkuu, vaikka näyttö sammuu.", "The test continues even when the screen turns off.", "Testet fortsätter även när skärmen släcks.")
+        val b = Notification.Builder(this, CHANNEL)
             .setContentTitle(Kieli.t(this, "AKVERI mittaa", "AKVERI is testing", "AKVERI testar"))
-            .setContentText(Kieli.t(this, "Mittaus jatkuu, vaikka näyttö sammuu.", "The test continues even when the screen turns off.", "Testet fortsätter även när skärmen släcks."))
+            .setContentText(teksti)
+            .setStyle(Notification.BigTextStyle().bigText(teksti))
             .setSmallIcon(R.drawable.ic_stat_akveri)
             .setContentIntent(open)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
-            .build()
+        // Ilmoitus näytetään heti eikä Androidin tavallisella enintään 10 sekunnin viiveellä.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        val n: Notification = b.build()
         try {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (e: Exception) {
