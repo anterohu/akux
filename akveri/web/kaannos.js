@@ -72,7 +72,11 @@ function kaannaSolmu(juuri) {
 async function alustaKieli() {
   document.documentElement.lang = KIELI;
   if (KIELI === "fi") return;
-  try { const r = await fetch("/api/kieli/sanasto?kieli=" + KIELI); if (r.ok) SANASTO = await r.json(); } catch (e) { /* suomeksi */ }
+  // Sanasto haetaan ohjelmalta. Jos haku epäonnistuu, yritetään uudelleen, jottei näkymä jää osin suomeksi.
+  for (let i = 0; i < 20; i++) {
+    try { const r = await fetch("/api/kieli/sanasto?kieli=" + KIELI); if (r.ok) { SANASTO = await r.json(); break; } } catch (e) { /* uudelleen */ }
+    await new Promise(ok => setTimeout(ok, 500 + i * 250));
+  }
   _rakennaKuviot();
   kaannaSolmu(document.body);
   document.title = tr(document.title);

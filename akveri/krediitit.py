@@ -244,10 +244,16 @@ class Krediitit:
             return {"tili": d["tili"], "avain": d["avain"]}
 
     def tilanne(self) -> dict:
-        d = self._kutsu("GET", "/api/v1/saldo")
-        self._muista_esittely(d)
-        d["tuotteet"] = self._kutsu("GET", "/api/v1/tuotteet", tunnistus=False).get("tuotteet", [])
-        d["versiot"] = self._paivitys = self.versiot()
+        # Haut tehdään rinnakkain: hitaalla yhteydellä tili-näkymä ei odota kolmen peräkkäisen haun aikarajoja.
+        from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            f_saldo = ex.submit(self._kutsu, "GET", "/api/v1/saldo", None, True, 15.0)
+            f_tuotteet = ex.submit(self._kutsu, "GET", "/api/v1/tuotteet", None, False, 15.0)
+            f_versiot = ex.submit(self.versiot)
+            d = f_saldo.result()
+            self._muista_esittely(d)
+            d["tuotteet"] = f_tuotteet.result().get("tuotteet", [])
+            d["versiot"] = self._paivitys = f_versiot.result()
         return d
 
     # ------------------------------------------------------------ esittelytila

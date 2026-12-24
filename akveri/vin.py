@@ -113,7 +113,7 @@ def decode(vin: str) -> dict:
                    tehdas=maa, sarjanumero=vin[11:], tarkistusmerkki=check_digit_ok(vin))
         return out
     if not valm:
-        out["virheet"].append(f"Valmistajatunnusta {wmi} ei tunneta. AKVERI tukee Teslan, Hyundain, Kian, Nissanin, Volkswagen-konsernin MEB-alustan ja MG:n sähköautoja.")
+        out["virheet"].append(f"Valmistajatunnusta {wmi} ei tunneta. AKVERI tukee näiden merkkien sähköautoja: Tesla, Hyundai, Kia, Nissan, Volkswagen-konsernin MEB-alusta ja MG.")
         return out
     out["kelvollinen"] = True
     out["valmistaja"] = valm[0]

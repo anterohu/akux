@@ -51,7 +51,11 @@ jobs:
       - name: Kaikki automallit
         run: python tests/test_mallit.py
       - name: Kielet (suomi, englanti, ruotsi)
-        run: python tests/test_kielet.py
+        run: |
+          python tests/test_kielet.py
+          python tests/test_kaannoskattavuus.py
+      - name: Hidas verkkoyhteys ei jumita sovellusta
+        run: python tests/test_verkkoviive.py
       - name: Lepo, vialliset viestit, asetukset ja kehitysaineisto
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q poppler-utils

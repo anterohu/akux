@@ -171,7 +171,7 @@ def test_kuormitustesti_lahtoehdot(tmp):
             raise AssertionError("kuormitustesti käynnistyi, vaikka ehdot eivät täyty")
         except RuntimeError as e:
             msg = str(e)
-        assert "Kuormitustestiä ei voi aloittaa" in msg and sana in msg, msg
+        assert "Kuormitustestiä ei voi aloittaa" in msg and sana in msg.lower(), msg
         assert not app.recorder.active and not app.storage.tests()
         app.disconnect()
         print("  estetty:", msg)

@@ -93,6 +93,8 @@ class App:
                 name = v.get("rekisteri") or v.get("nimi")
         except Exception:  # noqa: BLE001
             pass
+        from . import kielet  # noqa: PLC0415  otsikko käännetään ennen auton nimeä (muuten sanasto ei tunnista sitä)
+        title = kielet.t(title)
         self.notifier.send(laji, f"{title} – {name}" if name else title, message)
 
     def _on_frame(self, t, cid, data):
@@ -314,22 +316,27 @@ class App:
         _keep_awake(True)
         return tid
 
+    def _taustalla(self, nimi: str, kohde, *args) -> bool:
+        """Käynnistää taustatyön, ellei saman niminen ole jo käynnissä. Hitaalla verkkoyhteydellä edellinen lähetys voi
+        kestää seuraavaan kierrokseen asti: samaa työtä ei aloiteta rinnalle (ei päällekkäisiä lähetyksiä)."""
+        if any(t.name == nimi and t.is_alive() for t in threading.enumerate()):
+            return False
+        threading.Thread(target=kohde, args=args, name=nimi, daemon=True).start()
+        return True
+
     def tick(self):
         """Kutsutaan säännöllisesti: tallentaa puskurit, vapauttaa lepotilan eston ja rekisteröi odottavat raportit."""
         if time.time() >= self._seuraava_rekisterointi:
             self._seuraava_rekisterointi = time.time() + 120
             if self.krediitit.odottavat():
-                threading.Thread(target=self._rekisteroi_odottavat, name="akveri-rekisterointi", daemon=True).start()
+                self._taustalla("akveri-rekisterointi", self._rekisteroi_odottavat)
             from . import kehitysdata, kokemukset  # noqa: PLC0415
             if kokemukset.odottavia(self.storage):
-                threading.Thread(target=kokemukset.laheta, args=(self.krediitit, self.storage),
-                                 name="akveri-kokemukset", daemon=True).start()
+                self._taustalla("akveri-kokemukset", kokemukset.laheta, self.krediitit, self.storage)
             if kehitysdata.odottavia(self.storage) and not self.recorder.active:
-                threading.Thread(target=kehitysdata.laheta, args=(self.krediitit, self.storage),
-                                 name="akveri-kehitysdata", daemon=True).start()
+                self._taustalla("akveri-kehitysdata", kehitysdata.laheta, self.krediitit, self.storage)
             if self.storage.settings().get("kehitysdata_poisto_odottaa"):
-                threading.Thread(target=kehitysdata.poista_palvelusta, args=(self,),
-                                 name="akveri-kehitysdata-poisto", daemon=True).start()
+                self._taustalla("akveri-kehitysdata-poisto", kehitysdata.poista_palvelusta, self)
         if self.recorder.active:
             _keep_awake(True)
             self.recorder.flush()

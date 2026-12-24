@@ -245,6 +245,15 @@ class Api:
         if snap.get("vin"):
             v = a.storage.find_vehicle_by_vin(snap["vin"])
             known = {"id": v["id"], "nimi": v["nimi"]} if v else None
+        mitattava = None
+        if a.recorder.active and getattr(a.recorder, "vehicle_id", None):
+            # Mittauksen auto on valittu ja tarkistetaan valmistenumerosta, kun auto lähettää sen. Siihen asti
+            # reaaliaikainen kunto lasketaan mittauksen auton tiedoilla.
+            mv = a.storage.vehicle(a.recorder.vehicle_id)
+            if mv:
+                mitattava = {"id": mv["id"], "nimi": mv["nimi"]}
+                if v is None and not snap.get("vin"):
+                    v = mv
         snap["viite_kwh"], snap["viite_lahde"] = self._live_reference(snap, v)
         if a.kunto_puuttuu():
             # Auto ei ilmoita akun kuntoa: pikatarkastusta ei myydä. Itse kuntoa ei näytetä ilman maksua.
@@ -260,6 +269,7 @@ class Api:
             # Akun kunto ja kapasiteetti näkyvät vain luvallisessa mittauksessa (ks. krediitit.py).
             "live": krediittimoduuli.suodata_live(snap, a.live_kunto_sallittu()),
             "auto_tunnettu": known,
+            "mitattava_auto": mitattava,
             # Palvelimen ilmoittama vähimmäisversio: liian vanha versio ei voi aloittaa mittauksia eikä ostaa.
             "paivitys": a.krediitit.paivitystila(),
             "mittaus": a.recorder.progress(),
@@ -606,7 +616,8 @@ class Api:
             raise ApiError("Valitse mittauksen tyyppi.")
         verdict = self._bus_verdict()
         if not verdict or not verdict["kunnossa"]:
-            missing = ", ".join(verdict["puuttuvat"]) if verdict else "kaikki"
+            # Puuttuvien tietojen nimet käännetään tässä: luettelo ei muuten vastaisi sanaston tekstejä.
+            missing = ", ".join(kielet.t(x) for x in verdict["puuttuvat"]) if verdict else kielet.t("kaikki")
             raise ApiError(f"Akun tietoja ei vielä vastaanoteta ({missing.lower()}). Tarkista, että auto on "
                            "hereillä ja sovitin on kytketty.")
         mittaaja = str(body.get("mittaaja") or self.app.settings.get("mittaaja", "") or "").strip()[:80]

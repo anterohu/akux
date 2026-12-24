@@ -146,7 +146,19 @@ async function api(path, opts = {}) {
     o.body = JSON.stringify(opts.body);
     o.headers["Content-Type"] = "application/json";
   }
-  const r = await fetch(path, o);
+  // Ohjelma vastaa yleensä heti. Aikaraja estää jumittumisen, jos vastaus viipyy (esim. hidas verkkoyhteys).
+  // Aikaraja koskee hakuja (GET). Tallennukset, laskennat ja ostot saavat kestää niin kauan kuin tarvitaan.
+  const raja = opts.aikaraja != null ? opts.aikaraja : (o.method === "GET" ? 60000 : 0);
+  const ohjain = raja && typeof AbortController === "function" ? new AbortController() : null;
+  const ajastin = ohjain ? setTimeout(() => ohjain.abort(), raja) : null;
+  if (ohjain) o.signal = ohjain.signal;
+  let r;
+  try { r = await fetch(path, o); }
+  catch (e) {
+    if (e && e.name === "AbortError") throw new Error("Ohjelma ei vastannut ajoissa. Yritä uudelleen.");
+    throw new Error("Ohjelma ei vastaa. Yritä hetken kuluttua uudelleen.");
+  }
+  finally { if (ajastin) clearTimeout(ajastin); }
   let data = {};
   try { data = await r.json(); } catch (e) { /* tyhjä */ }
   if (!r.ok) throw new Error(data.virhe || `Virhe ${r.status}`);
@@ -169,16 +181,24 @@ function form(el) {
 }
 
 // ---------- tilan haku ----------
+// Tilakysely ei käynnisty uudelleen, ennen kuin edellinen on valmis: hitaassa tilanteessa pyyntöjä ei kasaannu jonoon.
+let pollKesken = false;
 async function poll() {
+  if (pollKesken) return;
+  pollKesken = true;
   try {
-    S = await api("/api/tila");
-    renderConn();
-    renderPaivitys();
-    if (current && current.update) current.update(S);
+    S = await api("/api/tila", { aikaraja: 15000 });
   } catch (e) {
     $(".conn-txt").textContent = "Ohjelma ei vastaa";
     $(".conn .dot").className = "dot";
-  }
+    return;
+  } finally { pollKesken = false; }
+  // Näkymän päivitys erikseen: piirtovirhe ei näy käyttäjälle virheellisenä yhteysilmoituksena.
+  try {
+    renderConn();
+    renderPaivitys();
+    if (current && current.update) current.update(S);
+  } catch (e) { console.error(e); }
 }
 // Autosta ei ole saatu tietoja hetkeen (sovitin irrotettu tai auto lepotilassa): lukemat ovat viimeisimmät saadut.
 const TUORE_S = 30;
@@ -249,15 +269,26 @@ function backLink(fallback, label) {
   return { html: `<a class="back" href="${target}">← ${esc(lbl)}</a>`, target };
 }
 let rekisterointiSeuranta = null;
+// Näkymän vaihto: kesken jäänyt edellisen näkymän haku ei saa piirtää vanhaa näkymää uuden päälle (hidas yhteys).
+let reittiNro = 0;
 function route() {
+  const g = ++reittiNro;
   if (location.hash !== curHash) { prevHash = curHash; curHash = location.hash; }
   const [name, arg] = (location.hash.replace(/^#\//, "") || "yleiskuva").split("/");
   const v = views[name] || views.yleiskuva;
   $$("#nav a").forEach(a => a.classList.toggle("active", a.dataset.v === name));
   current = v;
   view.innerHTML = "";
-  v.render(arg);
-  if (S && v.update) v.update(S);
+  let piirto;
+  try { piirto = v.render(arg); } catch (e) { piirto = Promise.reject(e); }
+  Promise.resolve(piirto).catch(e => {
+    // Tietoja ei saatu ohjelmalta: näytetään syy ja uudelleenyritys tyhjän näkymän sijaan.
+    if (g !== reittiNro) return;
+    view.innerHTML = `<div class="card"><div class="notice warn"><b>Näkymää ei voitu näyttää.</b> ${esc(e.message)}</div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="rUudelleen">Yritä uudelleen</button></div></div>`;
+    $("#rUudelleen").onclick = route;
+  });
+  if (S && v.update) { try { v.update(S); } catch (e) { console.error(e); } }
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
@@ -314,7 +345,9 @@ views.yleiskuva = {
     this.renderStart();
   },
   async renderStart() {
+    const g = reittiNro;
     const [st, { ajoneuvot }, { mittaukset }, E] = await Promise.all([api("/api/asetukset"), api("/api/ajoneuvot"), api("/api/mittaukset"), esittelySallittu()]);
+    if (g !== reittiNro) return;
     this.viimeAuto = viimeisinAuto(ajoneuvot, mittaukset);
     this.autoKey = null;
     const steps = [
@@ -329,6 +362,7 @@ views.yleiskuva = {
       `<li class="${ok ? "done" : ""}"><span class="ic">${ok ? "✓" : ""}</span>${h && !ok ? `<a href="${h}">${t}</a>` : t}</li>`).join("")}</ol></div>`;
   },
   async renderConnCard() {
+    const g = reittiNro;
     const y = S.yhteys;
     const key = y.kaynnissa + ":" + y.simuloitu;
     if (this.connRendered === key) return this.updateConn();
@@ -337,15 +371,19 @@ views.yleiskuva = {
     if (!y.kaynnissa) {
       let ports = { portit: [], pyserial: true };
       try { ports = await api("/api/portit"); } catch (e) { /* */ }
+      if (g !== reittiNro) return;
       let hkOpts = "";
       try {
         const { mallit } = await api("/api/mallit");
+        if (g !== reittiNro) return;
         const hk = mallit.filter(m => m.merkki && m.merkki !== "Tesla");
         const brands = [...new Set(hk.map(m => m.merkki))];
         hkOpts = brands.map(b => `<optgroup label="${esc(b)}">${hk.filter(m => m.merkki === b).map(m =>
           `<option value="${esc(m.id)}">${esc(m.nimi)}</option>`).join("")}</optgroup>`).join("");
       } catch (e) { /* */ }
       const E = await esittelySallittu();
+      // Yhteyden tila ehti muuttua haun aikana: uudempi piirto on jo tehty, vanhaa ei piirretä sen päälle.
+      if (g !== reittiNro || this.connRendered !== key) return;
       const opts = ports.portit.map(p => `<option value="${esc(p.laite)}">${esc(p.laite)} – ${esc(p.kuvaus)}${p.todennakoinen ? " (OBDLink)" : ""}</option>`).join("");
       c.innerHTML = `
         <h2>Yhdistä</h2>
@@ -355,7 +393,7 @@ views.yleiskuva = {
             <li>Kytke OBDLink auton diagnostiikkaliittimeen.</li>
             <li>${ANDROID ? "Liitä sovitin puhelimeen USB-C-sovittimella. Bluetooth-mallit (MX+, LX) paritetaan ensin puhelimen Bluetooth-asetuksista." : "Liitä sovitin tietokoneeseen USB-kaapelilla. Bluetooth-mallit (MX+, LX) paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
             <li>Paina Päivitä portit. Sovitin tulee näkyviin listaan.</li>
-          </ol>${ports.windows ? `<p class="small muted" style="margin:8px 0 0">Windows asentaa sovittimen ajurin yleensä itse ensimmäisellä kytkentäkerralla, kun tietokone on verkossa. Jos sovitin ei näy hetken kuluttua, asenna FTDI:n VCP-ajuri osoitteesta <b>ftdichip.com/drivers/vcp-drivers</b>.</p>` : ""}</div>` : ""}
+          </ol>${ports.windows ? `<p class="small muted" style="margin:8px 0 0">Windows asentaa sovittimen ajurin yleensä itse ensimmäisellä kytkentäkerralla, kun tietokone on verkossa. Jos sovitin ei näy hetken kuluttua, asenna FTDI:n VCP-ajuri osoitteesta ftdichip.com/drivers/vcp-drivers.</p>` : ""}</div>` : ""}
         <div class="grid g2">
           <div>
             <label class="f"><span>Auto</span>
@@ -501,6 +539,13 @@ views.yleiskuva = {
       html = `<div class="card aloitus tunnistettu"><div class="aloitus-tila"><span class="ok-pallo">${tarkistus}</span>Auto tunnistettu valmistenumerosta</div>
         <div class="aloitus-auto">${esc(S.auto_tunnettu.nimi)}</div>
         <div class="napit">${aloitaNappi}<a class="btn" href="#/autot/${S.auto_tunnettu.id}">Auton tiedot</a></div></div>`;
+    } else if (S.mittaus && S.mitattava_auto && !paivitysPakollinen()) {
+      // Mittaus on käynnissä valitulla autolla. Valmistenumero tarkistetaan, kun auto lähettää sen.
+      key = "m" + S.mitattava_auto.id;
+      html = `<div class="card aloitus"><div class="aloitus-tila">Mittaus käynnissä</div>
+        <div class="aloitus-auto">${esc(S.mitattava_auto.nimi)}</div>
+        <p class="small muted" style="margin:8px 0 0">Auto tarkistetaan valmistenumerosta, kun auto lähettää sen.</p>
+        <div class="napit">${aloitaNappi}</div></div>`;
     } else if (L.vin) {
       key = "v" + L.vin;
       html = `<div class="card aloitus"><div class="aloitus-tila">Autoa ei ole vielä tallennettu</div>
@@ -683,15 +728,19 @@ views.mittaus = {
     }
   },
   async renderNew() {
+    const g = reittiNro;
     if ($("#mSub")) $("#mSub").textContent = "Valitse auto ja mittaus";
     const { ajoneuvot } = await api("/api/ajoneuvot");
+    if (g !== reittiNro) return;
     const s = await api("/api/asetukset");
+    if (g !== reittiNro) return;
     const b = $("#mBody");
     if (!ajoneuvot.length) {
       b.innerHTML = `<div class="card empty"><p>Lisää ensin auto. Ohjelma tunnistaa mallin valmistenumerosta.</p><a class="btn primary" href="#/autot/uusi">Lisää auto</a></div>`;
       return;
     }
     const { mittaukset } = await api("/api/mittaukset");
+    if (g !== reittiNro) return;
     // Oletuksena valmistenumerosta tunnistettu auto; ennen tunnistusta viimeksi mitattu auto.
     const va = viimeisinAuto(ajoneuvot, mittaukset);
     const known = S && S.auto_tunnettu ? S.auto_tunnettu.id : (va ? va.id : null);
@@ -701,7 +750,7 @@ views.mittaus = {
     b.innerHTML = `
       ${open.length ? `<div class="card"><h2>Kesken olevat mittaukset</h2>
         <p class="small muted">Nämä mittaukset jatkuvat siitä, mihin ne jäivät. Kytke sovitin samaan autoon ja valitse Jatka mittausta.</p>
-        ${open.map(t => `<div class="kesken"><b>${esc(tyyppi(t.tyyppi))}</b><div class="small muted">${esc(t.ajoneuvo || "")}${t.rekisteri ? " · " + esc(t.rekisteri) : ""} · aloitettu ${date(t.aloitettu)}</div>
+        ${open.map(t => `<div class="kesken"><b>${esc(tyyppi(t.tyyppi))}</b><div class="small muted">${esc(t.ajoneuvo || "")}${t.rekisteri ? " · " + esc(t.rekisteri) : ""} · <span>aloitettu ${date(t.aloitettu)}</span></div>
           <div class="napit"><button class="btn primary" data-jatka="${t.id}">Jatka mittausta</button><button class="btn danger" data-hylkaa="${t.id}">Peruuta mittaus</button></div></div>`).join("")}</div>` : ""}
       <div id="mWarn"></div>
       <div class="card">
@@ -731,7 +780,7 @@ views.mittaus = {
       const o = v.opitut || {};
       $("#mVehHint").innerHTML = [v.malli ? esc(v.malli) : "Malli tunnistetaan ensimmäisessä mittauksessa",
         o.bol_kwh ? `alkuperäinen kapasiteetti ${n(o.bol_kwh)} kWh` : null,
-        o.viimeisin_kunto_pct ? `edellinen kunto ${n(o.viimeisin_kunto_pct)} %` : "ei aiempia mittauksia"].filter(Boolean).join(" · ");
+        o.viimeisin_kunto_pct ? `edellinen kunto ${n(o.viimeisin_kunto_pct)} %` : "ei aiempia mittauksia"].filter(Boolean).map(x => `<span>${x}</span>`).join(" · ");
     };
     // Piilotetaan testit, jotka eivät anna todellista tulosta valitun auton mallilla (myös ilman yhteyttä).
     const rajaa = () => {
@@ -762,6 +811,9 @@ views.mittaus = {
       btn.classList.add("sel");
       this.type = btn.dataset.t;
       this.updateNew(S);
+      // Valinnan jälkeen näkyviin tulee seuraava vaihe (raportin tiedot ja Aloita mittaus), jottei sitä tarvitse etsiä.
+      const seuraava = $("#mStart") && $("#mStart").closest(".card");
+      if (seuraava) setTimeout(() => seuraava.scrollIntoView({ behavior: "smooth", block: "nearest" }), 150);
     }));
     this.type = null;
     rajaa();
@@ -879,7 +931,7 @@ views.mittaus = {
         : z.tasaantunut && z.puuttuu ? luetaan(z.puuttuu, z.taydennys_jaljella_s)
         : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
         : "";
-      prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
+      prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : (z.lepo_s > 180 ? `Lepo kestää tällä kertaa tavallista pidempään · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`)}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
         ${tila ? `<p class="small muted" style="margin-top:8px">${tila}</p>` : ""}
         ${m.tyyppi === "pikatarkastus" && m.kennot_yht ? `<p class="small muted" style="margin-top:4px">Kennoryhmiä luettu ${m.kennot_luettu}/${m.kennot_yht}</p>` : ""}
         ${z.lepo_s === 0 && m.vaihe !== "keruu" ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
@@ -999,7 +1051,9 @@ views.autot = {
     this.renderList();
   },
   async renderList() {
+    const g = reittiNro;
     const [{ ajoneuvot }, E] = await Promise.all([api("/api/ajoneuvot"), esittelySallittu()]);
+    if (g !== reittiNro) return;
     const hasEx = ajoneuvot.some(v => v.opitut && v.opitut.esimerkki);
     view.innerHTML = `<div class="head"><div><h1>Autot</h1><div class="muted">Tallennetut autot ja niiden mittaushistoria</div></div>
       <div class="row">${hasEx || E ? `<button class="btn" id="vEx">${hasEx ? "Poista esimerkkiautot" : "Lisää esimerkkiautot"}</button>` : ""}<a class="btn primary" href="#/autot/uusi">Lisää auto</a></div></div>
@@ -1018,7 +1072,9 @@ views.autot = {
     $$("tr.click").forEach(r => (r.onclick = () => (location.hash = `#/autot/${r.dataset.id}`)));
   },
   async renderForm(v) {
+    const g = reittiNro;
     const { mallit } = await api("/api/mallit");
+    if (g !== reittiNro) return;
     // Uutta autoa lisättäessä autosta luettu valmistenumero esitäytetään, jos sitä ei ole vielä tallennettu.
     const live = (!v && S && S.live && S.live.vin && !S.auto_tunnettu) ? S.live.vin : "";
     const sel0 = v ? v.malli_id || "" : (S && S.live && S.live.malli_id) || "";
@@ -1059,14 +1115,15 @@ views.autot = {
       const val = vinInput.value.trim();
       if (val.length < 17) { $("#vInfo").innerHTML = "Valmistenumerossa on 17 merkkiä."; return; }
       const r = await api("/api/vin", { method: "POST", body: { vin: val } });
+      if (g !== reittiNro) return;
       const t = r.tiedot;
       if (!t.kelvollinen) { $("#vInfo").innerHTML = `<div class="notice warn">${esc(t.virheet.join(" "))}</div>`; return; }
       $("#vInfo").innerHTML = `<dl class="kv"><dt>Valmistaja</dt><dd>${esc(t.valmistaja)}</dd><dt>Malli</dt><dd>${esc(t.malli || "Valitse alta")}</dd>
         <dt>Vuosimalli</dt><dd>${esc(t.vuosimalli || "–")}</dd><dt>Tehdas</dt><dd>${esc(t.tehdas || "–")}</dd>
         <dt>Voimalinja</dt><dd>${esc(t.voimalinja || "–")}</dd><dt>Akku</dt><dd>${esc(t.akkutyyppi || "–")}</dd></dl>
         ${t.huomautus ? `<div class="notice warn" style="margin-top:14px">${esc(t.huomautus)}</div>` : ""}
-        ${r.malli ? `<div class="notice" style="margin-top:14px">Todennäköinen mallipohja: <b>${esc(r.malli.nimi)}</b>. Viitekapasiteetti ${n(r.malli.viite_kwh)} kWh${r.malli.likiarvo ? " (likiarvo)" : ""}, ${esc(r.malli.kemia)}${cellsTxt(r.malli.sarjakennot) ? ", " + cellsTxt(r.malli.sarjakennot) + " kennoryhmää" : ""}.
-          <div class="small muted">Peruste: ${esc(r.perusteet.join(", "))}. ${r.malli.alusta === "sx" ? "Tämän mallin akunhallinta ei ilmoita alkuperäistä kapasiteettia. Syötä se alle, jos tiedät sen." : "Ensimmäinen mittaus varmistaa tiedot auton akunhallinnasta."}</div></div>` : (t.merkki && t.merkki !== "Tesla" ? `<div class="notice" style="margin-top:14px">Valmistenumerosta ei voi päätellä mallia ja akun kokoa. <b>Valitse malli alta</b> rekisteriotteen tai myyntitietojen mukaan.</div>` : "")}
+        ${r.malli ? `<div class="notice" style="margin-top:14px">Todennäköinen mallipohja: <b>${esc(r.malli.nimi)}</b>. <span>Viitekapasiteetti ${n(r.malli.viite_kwh)} kWh</span>${r.malli.likiarvo ? " <span>(likiarvo)</span>" : ""}, ${esc(r.malli.kemia)}${cellsTxt(r.malli.sarjakennot) ? `, <span>${cellsTxt(r.malli.sarjakennot)} kennoryhmää</span>` : ""}.
+          <div class="small muted"><span>Peruste:</span> ${r.perusteet.map(x => `<span>${esc(x)}</span>`).join(", ")}. <span>${r.malli.alusta === "sx" ? "Tämän mallin akunhallinta ei ilmoita alkuperäistä kapasiteettia. Syötä se alle, jos tiedät sen." : "Ensimmäinen mittaus varmistaa tiedot auton akunhallinnasta."}</span></div></div>` : (t.merkki && t.merkki !== "Tesla" ? `<div class="notice" style="margin-top:14px">Valmistenumerosta ei voi päätellä mallia ja akun kokoa. <b>Valitse malli alta</b> rekisteriotteen tai myyntitietojen mukaan.</div>` : "")}
         ${r.liitanta ? guideHtml(r.liitanta) : ""}`;
       // Merkki päätellään valmistenumerosta
       const vb = t.merkki || (t.kelvollinen ? "Tesla" : null);
@@ -1085,7 +1142,9 @@ views.autot = {
     };
   },
   async renderOne(id) {
+    const g = reittiNro;
     const v = await api(`/api/ajoneuvot/${id}`);
+    if (g !== reittiNro) return;
     const o = v.opitut || {};
     const m = v.malli || {};
     view.innerHTML = `<a class="back" href="#/autot">← Autot</a><div class="head"><div><h1>${esc(v.nimi)}</h1><div class="muted">${esc(m.nimi || "Malli tunnistetaan ensimmäisessä mittauksessa")}</div></div>
@@ -1138,10 +1197,12 @@ function bindTestRows() {
 views.mittaukset = {
   render(arg) { if (arg) return this.renderOne(Number(arg)); this.renderList(); },
   async renderList() {
+    const g = reittiNro;
     view.innerHTML = `<div class="head"><div><h1>Mittaukset</h1><div class="muted">Ohjelmaan tallennetut ja tiedostoista avatut mittaukset</div></div>
       <label class="btn primary" style="cursor:pointer">Avaa mittaustiedosto<input type="file" id="tOpen" ${ANDROID ? "" : `accept=".akveri"`} hidden></label></div>
       <div class="card" id="tList"></div>`;
     const { mittaukset } = await api("/api/mittaukset");
+    if (g !== reittiNro) return;
     $("#tList").innerHTML = testTable(mittaukset, true);
     bindTestRows();
     $("#tOpen").onchange = async e => {
@@ -1149,6 +1210,7 @@ views.mittaukset = {
       if (!f) return;
       try {
         const r = await upload("/api/mittaukset/avaa", f);
+        if (g !== reittiNro) return;
         toast((r.uusi ? "Mittaus avattu tiedostosta" : "Mittaus oli jo ohjelmassa, ja se avattiin")
           + (r.laskettu_uudelleen ? `. Tulos laskettiin uudelleen versiolla ${r.laskettu_uudelleen}.` : ""));
         location.hash = `#/mittaukset/${r.id}`;
@@ -1157,7 +1219,9 @@ views.mittaukset = {
     };
   },
   async renderOne(id) {
+    const g = reittiNro;
     const t = await api(`/api/mittaukset/${id}`);
+    if (g !== reittiNro) return;
     const r = t.tulos || {};
     const y = r.yhteenveto || {};
     const v = t.ajoneuvo || {};
@@ -1219,7 +1283,7 @@ views.mittaukset = {
       if (res) $("#tCalcRes").innerHTML = res.osat.map(o => o.id ? `<a href="#/mittaukset/${o.id}">${esc(o.nimi)} (nro ${o.id})</a>` : `<span class="muted">${esc(o.syy)}</span>`).join(" · ");
     };
     $("#tVerify").onclick = async () => {
-      const res = await act(() => api(`/api/mittaukset/${id}/tarkista`));
+      const res = await act(() => api(`/api/mittaukset/${id}/tarkista`, { aikaraja: 0 }));
       $("#tVerRes").innerHTML = `<span class="pill ${res.ok ? "good" : "bad"}">${esc(res.viesti)}</span> <span class="muted">${res.rivit ? n(res.rivit, 0) + " viestiä" : ""}</span>`;
     };
     $("#tDel").onclick = async () => {
@@ -1235,6 +1299,7 @@ views.mittaukset = {
         if (location.hash !== hash) return;
         try {
           const u = await api(`/api/mittaukset/${id}`);
+          if (g !== reittiNro) return;
           if (location.hash !== hash) return;
           if (!!u.tulos_odottaa !== !!t.tulos_odottaa || (u.lupa || {}).tila !== (t.lupa || {}).tila || u.tila !== t.tila) {
             const y0 = window.scrollY;
@@ -1255,10 +1320,12 @@ views.mittaukset = {
 // =====================================================================
 views.ohjeet = {
   async render(arg) {
+    const g = reittiNro;
     view.innerHTML = `<div class="head"><div><h1>Ohjeet</h1><div class="muted">Käyttöönotto, mittaukset ja tulosten tulkinta</div></div>
       <a class="btn" href="/api/ohjeet.pdf" target="_blank">Käyttöohje (PDF)</a></div>
       <div class="guide-wrap"><nav class="toc card" id="gToc"></nav><div id="gBody"></div></div>`;
     const { osiot } = await api("/api/ohjeet");
+    if (g !== reittiNro) return;
     $("#gToc").innerHTML = osiot.map((o, i) => `<a href="#/ohjeet/${o.id}" data-id="${o.id}">${i + 1}. ${esc(o.otsikko)}</a>`).join("");
     $("#gBody").innerHTML = osiot.map((o, i) => `<section class="card guide" id="g-${o.id}"><h2>${i + 1}. ${esc(o.otsikko)}</h2>${o.html}</section>`).join("");
     if (arg) {
@@ -1316,11 +1383,13 @@ function lupaKortti(t) {
 
 views.krediitit = {
   async render() {
+    const g = reittiNro;
     const otsikko = mk => `<div class="head"><div><h1>${mk ? "Tili" : "Krediitit"}</h1><div class="muted">${mk ? "Tilin tunnus ja tietosuoja." : "Mittaukset maksetaan krediiteillä. Kunkin mittauksen hinta näkyy ennen aloitusta."}</div></div></div>`;
     view.innerHTML = `${otsikko(maksutonJakso())}<div id="kBody"><div class="card">Haetaan…</div></div>`;
     let d;
     try { d = await api("/api/krediitit"); }
-    catch (e) { $("#kBody").innerHTML = `<div class="notice warn"><b>${maksutonJakso() ? "Tilin tietoja ei saatu." : "Krediittitilannetta ei saatu."}</b> ${esc(e.message)}</div>`; return; }
+    catch (e) { if (g !== reittiNro) return; $("#kBody").innerHTML = `<div class="notice warn"><b>${maksutonJakso() ? "Tilin tietoja ei saatu." : "Krediittitilannetta ei saatu."}</b> ${esc(e.message)}</div>`; return; }
+    if (g !== reittiNro) return;
     const ostot = ANDROID && window.AkveriAndroid.osta;
     const kpl = x => `${x} ${x === 1 ? "krediitti" : "krediittiä"}`;
     const hyvitys = d.hyvitysaikaMin || 60;
@@ -1366,6 +1435,7 @@ views.krediitit = {
       const raportit = await kysy("Poistetaanko myös rekisteröityjen raporttien tiedot tarkistuspalvelusta? Valitse Jätä raportit, jos ne jäävät tarkistettaviksi esimerkiksi auton ostajalle.", { ok: "Poista myös raportit", peru: "Jätä raportit", vaara: true });
       try {
         const r = await api("/api/tietosuoja/poista-tili", { method: "POST", body: { vahvista: true, raportit } });
+        if (g !== reittiNro) return;
         toast((r.raportteja ? `Tili poistettu. Raportteja poistettu palvelusta: ${r.raportteja}.` : "Tili poistettu.") + (maksuton ? " Sovellus luo uuden tilin, kun aloitat seuraavan mittauksen." : " Sovellus luo uuden tyhjän tilin, kun käytät krediittejä seuraavan kerran."));
         views.krediitit.render();
       } catch (e) { toast(e.message, true); }
@@ -1396,7 +1466,9 @@ window.akveriOstoVirhe = function (viesti) { if (viesti) toast(viesti, true); };
 // =====================================================================
 views.asetukset = {
   async render() {
+    const g = reittiNro;
     const [s, E, info, su] = await Promise.all([api("/api/asetukset"), esittelySallittu(), api("/api/tietoja"), api("/api/suostumus")]);
+    if (g !== reittiNro) return;
     // Käyttötapa: aiemmissa asennuksissa valintaa ei ole, jolloin yritys, jos yrityksen nimi on täytetty
     const kaytto = s.kaytto || (s.yritys_nimi ? "yritys" : "henkilo");
     const valinta = (name, arvo, opts) => `<select name="${name}">${opts.map(([k, t]) => `<option value="${k}" ${arvo === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
@@ -1519,7 +1591,7 @@ views.asetukset = {
       b.textContent = "Tarkistetaan…";
       $("#qRes").innerHTML = `<div class="bar" style="margin-top:12px"><i class="indet"></i></div>`;
       try {
-        const r = await api("/api/yllapito/tarkistus");
+        const r = await api("/api/yllapito/tarkistus", { aikaraja: 0 });
         $("#qRes").innerHTML = `<div class="notice ${STATUS[r.tulos][0]}" style="margin-top:12px"><b>${r.tulos === "ok" ? "Kaikki tarkistukset kunnossa." : (r.tulos === "varoitus" ? "Tarkistus valmis, huomioitavaa löytyi." : "Tarkistuksessa löytyi virheitä.")}</b> ${date(r.aika)}</div>
           <table class="t"><tr><th>Tarkistus</th><th>Tulos</th><th class="hide-m">Tieto</th></tr>
           ${r.tarkistukset.map(c => `<tr><td>${esc(c.nimi)}<div class="small muted show-m">${esc(c.tieto)}</div></td><td><span class="pill ${STATUS[c.tila][0]}">${STATUS[c.tila][1]}</span></td><td class="small muted hide-m">${esc(c.tieto)}</td></tr>`).join("")}</table>`;
@@ -1597,16 +1669,28 @@ document.addEventListener("click", e => {
 
 // ---------- käynnistys ----------
 // Kieli: ensimmäisellä käynnistyksellä asiakas valitsee kielen. Valinta tallennetaan ohjelmaan (koskee myös raportteja).
+// Käynnistyksen haut yritetään uudelleen, kunnes ohjelma vastaa. Kielivalinta näytetään vain, kun ohjelma kertoo, ettei
+// kieltä ole vielä valittu (ei silloin, kun vastaus vain viipyy).
+async function haeKunnes(polku) {
+  const alku = Date.now();
+  for (;;) {
+    try { return await api(polku, { aikaraja: 10000 }); } catch (e) { /* ohjelma käynnistyy tai vastaa hitaasti */ }
+    if (Date.now() - alku > 1500 && !view.querySelector(".kaynnistyy")) {
+      view.innerHTML = `<div class="card kaynnistyy" style="max-width:460px;margin:40px auto;text-align:center"><p class="muted">${
+        { fi: "Käynnistetään…", en: "Starting…", sv: "Startar…" }[KIELI] || "Käynnistetään…"}</p><div class="bar"><i class="indet"></i></div></div>`;
+    }
+    await new Promise(ok => setTimeout(ok, 1000));
+  }
+}
 async function kaynnista() {
-  let k = null;
-  try { k = (await api("/api/kieli")).kieli; } catch (e) { /* ohjelma vastaa pian */ }
+  const k = (await haeKunnes("/api/kieli")).kieli;
   if (k && k !== KIELI) { asetaKieli(k); location.reload(); return; }
   if (!k) { naytaKielivalinta(); return; }
   await alustaKieli();
   if (ANDROID && window.AkveriAndroid.asetaKieli) { try { window.AkveriAndroid.asetaKieli(KIELI); } catch (e) { /* vanha sovellus */ } }
-  let su = null;
-  try { su = await api("/api/suostumus"); } catch (e) { /* ohjelma vastaa pian */ }
-  if (su && !su.ehdot_hyvaksytty) { naytaEhdot(); return; }
+  const su = await haeKunnes("/api/suostumus");
+  view.innerHTML = "";
+  if (!su.ehdot_hyvaksytty) { naytaEhdot(); return; }
   route();
   poll();
   pollTimer = setInterval(poll, 1000);
@@ -1619,7 +1703,8 @@ const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä mittauksista mittaustied
 function naytaEhdot() {
   view.innerHTML = `<div class="card" style="max-width:560px;margin:32px auto">
     <h1>Käyttöehdot ja tietosuoja</h1>
-    <p>Hyväksy ${ehtolinkki("ehdot", "käyttöehdot")} ennen kuin käytät AKVERIa. ${ehtolinkki("tietosuoja", "Tietosuojaselosteessa")} kerrotaan, mitä tietoja käsitellään.</p>
+    <p>Hyväksy käyttöehdot ennen kuin käytät AKVERIa. Tietosuojaselosteessa kerrotaan, mitä tietoja käsitellään.</p>
+    <p class="small">${ehtolinkki("ehdot", "Käyttöehdot")} · ${ehtolinkki("tietosuoja", "Tietosuojaseloste")}</p>
     <ul class="small">
       <li>Rekisteröidyn raportin tiedot tallennetaan akveri.fi-palveluun, jotta raportin aitouden voi tarkistaa.</li>
       <li>Mittauksista tallennetaan anonyymia aineistoa ohjelmiston kehittämiseen: mittaustulokset, mittauskäyrät, kennoryhmien jännitteet ja tiedot siitä, mihin auto vastasi. Aineistossa ei ole valmistenumeroa, rekisterinumeroa, nimiä eikä tarkkaa aikaa.</li>

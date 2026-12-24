@@ -300,7 +300,8 @@ class Recorder:
             if tyyppi == KUORMITUS:
                 virheet = self.kuormitus_ehdot()
                 if virheet:
-                    raise RuntimeError("Kuormitustestiä ei voi aloittaa: " + "; ".join(virheet) + ".")
+                    # Jokainen syy omana virkkeenään, jotta ilmoitus kääntyy myös useamman syyn kanssa.
+                    raise RuntimeError("Kuormitustestiä ei voi aloittaa. " + " ".join(v[0].upper() + v[1:] + "." for v in virheet))
             self._reset_counters()
             tid = st.add_test(vehicle_id, tyyppi, mittarilukema, mittaaja, lisatiedot, riippumaton)
             self.test_id = tid

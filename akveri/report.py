@@ -1574,7 +1574,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
                         row += ["", "", "", ""]
                 rows.append(row)
             cw = CW / 4
-            t = Table(rows, colWidths=[8 * mm, 17 * mm, 13 * mm, cw - 38 * mm] * 4, hAlign="LEFT", repeatRows=1)
+            # Ero-sarake on niin leveä, että otsikko mahtuu riville kaikilla kielillä (englanniksi "Difference").
+            t = Table(rows, colWidths=[8 * mm, 17 * mm, 15 * mm, cw - 40 * mm] * 4, hAlign="LEFT", repeatRows=1)
             t.setStyle(TableStyle([
                 ("LINEBELOW", (0, 0), (-1, 0), 0.8, INK),
                 ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINE),
@@ -1831,7 +1832,10 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     if liite and A:
         E.append(PageBreak())
         E.append(P("Tekninen liite", "h1"))
-        E.append(P("Liitteessä on mittauksen vaiheet ja mittaustarkkuuden erittely, akunhallinnan tiedot sekä "
+        # Pikatarkastuksessa ei ole vaiheita eikä mittaustarkkuuden erittelyä: johdanto kertoo vain sen, mitä liitteessä on.
+        E.append(P("Liitteessä on akunhallinnan tiedot sekä menetelmän ja tietolähteiden kuvaus."
+                   if tyyppi == "pikatarkastus" else
+                   "Liitteessä on mittauksen vaiheet ja mittaustarkkuuden erittely, akunhallinnan tiedot sekä "
                    "menetelmän ja tietolähteiden kuvaus.", "sub"))
         E.append(Spacer(1, 6 * mm))
         while A and isinstance(A[0], (PageBreak, CondPageBreak)):

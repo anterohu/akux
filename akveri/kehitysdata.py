@@ -68,7 +68,9 @@ def laheta(krediitit, storage) -> None:
                 "merkki": ajo.get("merkki") or "", "malli": ajo.get("malli") or "",
                 "sisalto": base64.b64encode(data).decode("ascii")}, aikaraja=120.0)
             p.unlink(missing_ok=True)
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            if getattr(e, "status", None) == 0:
+                break                           # ei yhteyttä palveluun: muut tiedostot odottavat seuraavaa kertaa
             continue
 
 
