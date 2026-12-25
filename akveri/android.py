@@ -122,6 +122,12 @@ def start(data_dir: str, bridge, port: int = 8765):
         # Etualapalvelu ja herätyslukko vain mittauksen ajaksi (AkveriService)
         return bool(_bridge.setMeasuring(bool(on)))
     app_module.KEEP_AWAKE_HOOK = etuala
+    from . import server as server_module
+
+    def istunto(avain):
+        # Sovelluksen oma näkymä ja tiedostojen lataus käyttävät ohjelmaa tällä avaimella (muut sovellukset eivät tunne sitä)
+        _bridge.asetaIstunto(str(avain))
+    server_module.ISTUNTO_HOOK = istunto
     t = threading.Thread(target=_run, args=(port,), daemon=True, name="akveri-palvelin")
     t.start()
     return True

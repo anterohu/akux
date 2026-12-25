@@ -31,11 +31,17 @@
     if (tyhja && Object.keys(yt).some(function (k) { return yt[k]; })) tyhja.classList.add('piilossa');
   }
 
+  // Rivin muotoilu: {{yhteystieto}}, **lihavointi** ja [[yhteystieto|teksti]] (näkyy vain, jos yhteystieto on asetettu).
+  // Kaikki teksti lisätään tekstisolmuina, joten muokattu teksti ei voi sisältää HTML:ää.
   function rivinSisalto(kohde, teksti) {
-    var osat = teksti.split(/(\{\{[a-zA-Z]+\}\})/);
+    var osat = teksti.split(/(\[\[[a-zA-Z]+\|(?:[^\]]|\](?!\]))*\]\]|\*\*[^*]+\*\*|\{\{[a-zA-Z]+\}\})/);
     for (var i = 0; i < osat.length; i++) {
       var m = /^\{\{([a-zA-Z]+)\}\}$/.exec(osat[i]);
+      var r = /^\[\[([a-zA-Z]+)\|([\s\S]*)\]\]$/.exec(osat[i]);
+      var b = /^\*\*([^*]+)\*\*$/.exec(osat[i]);
       if (m) { var s = el('span', '[' + m[1] + ']'); s.setAttribute('data-yt', m[1]); if (m[1] === 'sahkoposti') s.setAttribute('data-yt-linkki', 'mailto'); kohde.appendChild(s); }
+      else if (r) { var rv = el('span'); rv.setAttribute('data-yt-rivi', r[1]); rivinSisalto(rv, r[2]); kohde.appendChild(rv); }
+      else if (b) { var bb = el('b'); rivinSisalto(bb, b[1]); kohde.appendChild(bb); }
       else if (osat[i]) kohde.appendChild(document.createTextNode(osat[i]));
     }
   }
@@ -44,7 +50,11 @@
     teksti.replace(/\r\n?/g, '\n').split(/\n{2,}/).forEach(function (lohko) {
       lohko = lohko.trim(); if (!lohko) return;
       var rivit = lohko.split('\n');
-      if (/^## /.test(rivit[0])) { var h = el('h2'); rivinSisalto(h, rivit[0].slice(3).trim()); laatikko.appendChild(h); rivit = rivit.slice(1); if (!rivit.length) return; }
+      if (/^## /.test(rivit[0])) {
+        var h = el('h2'), ot = rivit[0].slice(3).trim(), tunniste = /\s*\{#([\w-]+)\}$/.exec(ot);
+        if (tunniste) { h.id = tunniste[1]; ot = ot.slice(0, tunniste.index); }
+        rivinSisalto(h, ot); laatikko.appendChild(h); rivit = rivit.slice(1); if (!rivit.length) return;
+      }
       if (rivit.every(function (r) { return /^- /.test(r); })) {
         var ul = el('ul'); rivit.forEach(function (r) { var li = el('li'); rivinSisalto(li, r.slice(2)); ul.appendChild(li); }); laatikko.appendChild(ul);
       } else { var p = el('p'); rivinSisalto(p, rivit.join(' ')); laatikko.appendChild(p); }
@@ -58,11 +68,13 @@
     var laatikko = art.querySelector('.asiakirja-teksti');
     laatikko.classList.add('piilossa');
     var varmistus = setTimeout(function () { laatikko.classList.remove('piilossa'); }, 3000);
-    return hae('/api/sivusto/asiakirja/' + art.getAttribute('data-asiakirja')).then(function (d) {
+    var kieli = (document.documentElement.lang || 'fi').slice(0, 2);
+    return hae('/api/sivusto/asiakirja/' + art.getAttribute('data-asiakirja') + '?kieli=' + encodeURIComponent(kieli)).then(function (d) {
       if (d && typeof d.teksti === 'string' && d.teksti.trim()) {
         piirraAsiakirja(laatikko, d.teksti);
         var v = document.getElementById('asiakirja-versio');
-        if (v && d.versio) v.textContent = 'Voimassa ' + paivamaara(d.versio) + ' alkaen';
+        var VOIMASSA = { fi: ['Voimassa ', ' alkaen.'], en: ['Effective from ', '.'], sv: ['Gäller från och med ', '.'] }[kieli] || ['Voimassa ', ' alkaen.'];
+        if (v && d.versio) v.textContent = VOIMASSA[0] + paivamaara(d.versio) + VOIMASSA[1] + (v.getAttribute('data-huomio') ? ' ' + v.getAttribute('data-huomio') : '');
       }
     }).catch(function () { /* oletusteksti jää näkyviin */ }).then(function () { clearTimeout(varmistus); laatikko.classList.remove('piilossa'); });
   }

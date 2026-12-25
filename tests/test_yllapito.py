@@ -224,7 +224,20 @@ def test_yllapito():
                 opener.open(ext + "/api/tila", timeout=5)
                 raise AssertionError("suojaamaton")
             except urllib.error.HTTPError as e:
-                assert e.code == 403
+                assert e.code == 401
+            # Väärä suojakoodi evästeessä ei kelpaa, ja toistuvat väärät koodit lukitsevat osoitteen
+            for _ in range(20):
+                try:
+                    opener.open(urllib.request.Request(ext + "/api/tila", headers={"Cookie": "avain=00000000"}), timeout=5)
+                    raise AssertionError("väärä koodi kelpasi")
+                except urllib.error.HTTPError as e:
+                    assert e.code == 401
+            try:
+                opener.open(urllib.request.Request(ext + "/api/tila", headers={"Cookie": "avain=12345678"}), timeout=5)
+                raise AssertionError("arvailu ei lukinnut")
+            except urllib.error.HTTPError as e:
+                assert e.code == 429
+            server._VAARAT_KOODIT.clear()
 
             class NoRedirect(urllib.request.HTTPRedirectHandler):
                 def redirect_request(self, *a, **k):
@@ -233,7 +246,7 @@ def test_yllapito():
             try:
                 op2.open(ext + "/?avain=12345678", timeout=5)
             except urllib.error.HTTPError as e:
-                assert e.code == 302 and "avain=12345678" in e.headers.get("Set-Cookie")
+                assert e.code == 302 and "avain=12345678" in e.headers.get("Set-Cookie") and "HttpOnly" in e.headers.get("Set-Cookie")
             req = urllib.request.Request(ext + "/api/tila", headers={"Cookie": "avain=12345678"})
             assert opener.open(req, timeout=5).status == 200
         h3.shutdown()

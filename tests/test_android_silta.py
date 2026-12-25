@@ -31,6 +31,11 @@ class FakeBridge:
     def listDevices(self):
         return ["FT231X USB UART 0403:6015"]
 
+    def asetaIstunto(self, avain):
+        # Sovelluksen oma WebView saa istuntoavaimen tätä kautta (UsbBridge.asetaIstunto)
+        global ISTUNTO
+        ISTUNTO = avain
+
     def open(self, name, baud):
         # Android kysyy luvan, ja käyttäjä hyväksyy sen parin sekunnin kuluttua
         if self.asked_at is None:
@@ -66,9 +71,13 @@ def free_port():
     return p
 
 
+ISTUNTO = ""
+
+
 def call(base, path, body=None):
     req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json"}, method="POST" if body is not None else "GET")
+                                 headers={"Content-Type": "application/json", "X-AKVERI-Istunto": ISTUNTO},
+                                 method="POST" if body is not None else "GET")
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read())
 

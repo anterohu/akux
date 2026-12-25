@@ -60,9 +60,10 @@ var
   Code: Integer;
 begin
   Result := '';
-  { Suljetaan käynnissä oleva AKVERI hallitusti. Jos mittaus on kesken, asennusta ei tehdä. }
+  { Suljetaan käynnissä oleva AKVERI hallitusti. Jos mittaus on kesken, asennusta ei tehdä. Ohjelma vastaa vain
+    istuntoavaimella (datakansiossa); vanhemmat versiot eivät vaadi sitä. }
   Exec('powershell.exe',
-    '-NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -UseBasicParsing -Method Post -Uri http://127.0.0.1:8765/api/sulje -Body ''{}'' -ContentType application/json -TimeoutSec 3 | Out-Null; exit 0 } catch { if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 409) { exit 2 } else { exit 0 } }"',
+    '-NoProfile -ExecutionPolicy Bypass -Command "$h = @{}; $f = Join-Path $env:APPDATA ''AKVERI\istunto.avain''; if (Test-Path $f) { $h[''X-AKVERI-Istunto''] = (Get-Content $f -Raw).Trim() }; try { Invoke-WebRequest -UseBasicParsing -Method Post -Uri http://127.0.0.1:8765/api/sulje -Headers $h -Body ''{}'' -ContentType application/json -TimeoutSec 3 | Out-Null; exit 0 } catch { if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 409) { exit 2 } else { exit 0 } }"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
   if Code = 2 then
     Result := 'AKVERIssa on mittaus käynnissä. Odota, että mittaus valmistuu, ja käynnistä asennus sitten uudelleen.'

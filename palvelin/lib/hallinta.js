@@ -48,7 +48,8 @@ function salasanaKelpaa(s) {
 const HUOLTOTILAT = ['pois', 'sivusto', 'kaikki'];
 const HUOLTOVIESTI = 'Palvelu on tilapäisesti huollossa. Palaamme pian.';
 
-function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.now(), rajoitin, postitus }) {
+function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.now(), rajoitin, postitus, valvonta = null }) {
+  const VT = (viesti, status, tapahtuma) => Object.assign(new Virhe(viesti, status), { tapahtuma });
   const istunnot = new Map();
   const sallitut = ipraja.jasenna(env.HALLINTA_SALLITUT_IP || '');
   const asetukset = () => varasto.get('asetukset');
@@ -83,13 +84,13 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     let nimi, sahkoposti;
     if (body.kutsu) {
       const k = kayttajat.haeKutsu(varasto, body.kutsu, nyt());
-      if (!k) throw new Virhe('Kutsu ei ole voimassa. Pyydä uusi kutsu.', 403);
+      if (!k) throw VT('Kutsu ei ole voimassa. Pyydä uusi kutsu.', 403, 'kutsu');
       ({ nimi, sahkoposti } = k);
     } else {
       if (onKayttajia()) throw new Virhe('Hallinnan tunnus on jo luotu.', 409);
       const alkutunnus = String(env.AKVERI_ALKUTUNNUS || '');
       if (alkutunnus.length < 32) throw new Virhe('Alkutunnusta ei ole asetettu palvelimelle. Aja AKVERIn julkaisu Hallintatyökalussa.', 503);
-      if (!vakioaikainenVertailu(String(body.alkutunnus || ''), alkutunnus)) throw new Virhe('Alkutunnus ei täsmää.', 403);
+      if (!vakioaikainenVertailu(String(body.alkutunnus || ''), alkutunnus)) throw VT('Alkutunnus ei täsmää.', 403, 'alustus');
       try { nimi = kayttajat.tarkistaNimi(body.nimi); sahkoposti = kayttajat.tarkistaPosti(body.sahkoposti); } catch (e) { throw new Virhe(e.message); }
     }
     const vika = salasanaKelpaa(body.salasana);
@@ -103,7 +104,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (alustus.kutsu) { if (!kayttajat.haeKutsu(varasto, alustus.kutsu, nyt())) throw new Virhe('Kutsu ei ole enää voimassa.', 403); }
     else {
       if (onKayttajia()) throw new Virhe('Hallinnan tunnus on jo luotu.', 409);
-      if (!vakioaikainenVertailu(String(body.alkutunnus || ''), String(env.AKVERI_ALKUTUNNUS || ''))) throw new Virhe('Alkutunnus ei täsmää.', 403);
+      if (!vakioaikainenVertailu(String(body.alkutunnus || ''), String(env.AKVERI_ALKUTUNNUS || ''))) throw VT('Alkutunnus ei täsmää.', 403, 'alustus');
     }
     const askel = totp.tarkistaKoodi(alustus.salaisuus, body.koodi, nyt());
     if (askel === null) throw new Virhe('Koodi ei täsmää. Tarkista puhelimen kellonaika ja yritä uudelleen.');
@@ -114,7 +115,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   }
   async function kirjaudu(req, res, body) {
     const ip = ipOsoite(req, env);
-    if (rajoitin.kayta('kirjaudu:' + ip, 10, 15 * 60000) || rajoitin.kayta('kirjaudu:kaikki', 60, 3600000)) throw new Virhe('Liian monta kirjautumisyritystä. Yritä myöhemmin uudelleen.', 429);
+    if (rajoitin.kayta('kirjaudu:' + ip, 10, 15 * 60000) || rajoitin.kayta('kirjaudu:kaikki', 60, 3600000)) throw VT('Liian monta kirjautumisyritystä. Yritä myöhemmin uudelleen.', 429, 'kirjautuminen');
     const o = kayttajat.tiedot(varasto);
     if (!Object.keys(o.kayttajat).length) throw new Virhe('Hallinnan tunnusta ei ole vielä luotu.', 409);
     const rivi = kayttajat.haePostilla(o, body.sahkoposti);
@@ -123,10 +124,11 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     const askel = k ? totp.tarkistaKoodi(k.totp, body.koodi, nyt()) : null;
     if (!k || !salasanaOk || askel === null || askel <= (k.viimeisinAskel || 0)) {
       await new Promise(r => setTimeout(r, 400));
-      throw new Virhe('Sähköposti, salasana tai vahvistuskoodi on väärin.', 401);
+      throw VT('Sähköposti, salasana tai vahvistuskoodi on väärin.', 401, 'kirjautuminen');
     }
     k.viimeisinAskel = askel; k.viimeksiKirjautunut = new Date(nyt()).toISOString();
     varasto.tallenna('omistaja');
+    if (valvonta) valvonta.kirjautui(rivi[0], ip);
     const t = crypto.randomBytes(32).toString('base64url');
     istunnot.set(t, { vanhenee: nyt() + ISTUNTO_MS, viimeksi: nyt(), kayttaja: rivi[0] });
     asetaEvaste(res, t, ISTUNTO_MS / 1000);
@@ -165,6 +167,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       ostot30: ostot.filter(o => Date.parse(o.aika) > kk && !o.testiosto).length,
       testiostot30: ostot.filter(o => Date.parse(o.aika) > kk && o.testiosto).length,
       uudetViestit: Object.values(varasto.get('viestit')).filter(v => !v.kasitelty).length,
+      tietoturva: valvonta ? valvonta.yhteenveto() : null,
       hylly: sovellus.maksutonJakso(),
       kirjanpitoEhja: varasto.kirjanpitoEhja, kirjanpitoRiveja: varasto.kirjanpitoRiveja,
       googleKaytossa: sovellus.google.kaytossa, googleVirhe: sovellus.google.virhe || '',
@@ -236,12 +239,19 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     varasto.tallenna('testit');
     return testiRiviAuki(x);
   }
-  // Säilytysajat, ajetaan kerran vuorokaudessa: viestit 2 vuotta, hyvityspyyntöjen tekstit 2 vuotta, raportit 10 vuotta.
+  // Säilytysajat, ajetaan ajastettuna: yhteydenotot puoli vuotta käsittelyn jälkeen ja viimeistään 2 vuotta,
+  // hyvityspyyntöjen tekstit 2 vuotta, raportit 10 vuotta.
+  const KASITELTY_SAILYTYS = 183 * 86400000;
   function sailytysajat() {
     const nytMs = nyt(), V2 = 2 * 365 * 86400000, V10 = 10 * 366 * 86400000;
-    let viestit = 0, raportit = 0, pyynnot = 0;
+    let viestit = 0, raportit = 0, pyynnot = 0, merkitty = false;
     const v = varasto.get('viestit');
-    for (const [id, x] of Object.entries(v)) if (nytMs - Date.parse(x.aika) > V2) { delete v[id]; viestit++; }
+    for (const [id, x] of Object.entries(v)) {
+      // Ennen tätä versiota käsitellyiksi merkityillä ei ole käsittelyaikaa: aika lasketaan ensimmäisestä ajosta.
+      if (x.kasitelty && !x.kasiteltyAika) { x.kasiteltyAika = new Date(nytMs).toISOString(); merkitty = true; }
+      if (nytMs - Date.parse(x.aika) > V2 || (x.kasitelty && nytMs - Date.parse(x.kasiteltyAika) > KASITELTY_SAILYTYS)) { delete v[id]; viestit++; }
+    }
+    if (merkitty && !viestit) varasto.tallenna('viestit');
     for (const x of Object.values(varasto.get('testit'))) {
       if (x.raportti && nytMs - Date.parse(x.rekisteroity || x.varattu) > V10) { tyhjennaRaportti(x, 'Säilytysaika päättyi'); raportit++; }
       if (x.hyvityspyynto && (x.hyvityspyynto.syy || x.hyvityspyynto.tiedot) && nytMs - Date.parse(x.hyvityspyynto.aika) > V2) { x.hyvityspyynto.syy = ''; x.hyvityspyynto.tiedot = ''; pyynnot++; }
@@ -299,6 +309,24 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   function viestit() { return Object.entries(varasto.get('viestit')).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.aika.localeCompare(a.aika)).slice(0, 500); }
 
   // Hallinnassa muokattavat asetukset
+  // Hallinnan asiakirjaeditoriin esitäytettävät oletustekstit (myynti- ja hyllyversio), jotta muokkaus alkaa voimassa
+  // olevasta tekstistä. Tallennettu teksti, joka on sama kuin oletusteksti, ei korvaa oletusta (päivitykset tulevat voimaan).
+  function oletusasiakirjat() {
+    const { muokattavaTeksti } = require('../sivut');
+    const out = {};
+    for (const n of ['ehdot', 'tietosuoja']) {
+      out[n] = {};
+      for (const k of ASIAKIRJAKIELET) out[n][k] = { myynti: muokattavaTeksti(n, false, k), hylly: muokattavaTeksti(n, true, k) };
+    }
+    return out;
+  }
+  // Muokatut asiakirjat kielittäin. Aiemmissa versioissa tallennettiin vain suomenkielinen teksti ({ teksti, versio }).
+  const ASIAKIRJAKIELET = ['fi', 'en', 'sv'];
+  function asiakirjaKielittain(x) {
+    if (!x) return { fi: null, en: null, sv: null };
+    if (typeof x.teksti === 'string') return { fi: x, en: null, sv: null };
+    return { fi: x.fi || null, en: x.en || null, sv: x.sv || null };
+  }
   function julkisetAsetukset() {
     const a = asetukset();
     return {
@@ -308,7 +336,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       hyvitysaikaMin: Number(a.hyvitysaikaMin) > 0 ? Number(a.hyvitysaikaMin) : 60,
       maksuton: a.maksuton === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
-      asiakirjat: { ehdot: a.asiakirjat && a.asiakirjat.ehdot || null, tietosuoja: a.asiakirjat && a.asiakirjat.tietosuoja || null },
+      asiakirjat: { ehdot: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.ehdot), tietosuoja: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.tietosuoja) },
       huoltotila: huoltotila(),
       posti: postiNakyma()
     };
@@ -422,9 +450,13 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (body.asiakirja) {
       const tyyppi = body.asiakirja.tyyppi;
       if (!['ehdot', 'tietosuoja'].includes(tyyppi)) throw new Virhe('Tuntematon asiakirja.');
+      const kieli = body.asiakirja.kieli || 'fi';
+      if (!ASIAKIRJAKIELET.includes(kieli)) throw new Virhe('Tuntematon kieli.');
       a.asiakirjat = a.asiakirjat || {};
+      const kielittain = asiakirjaKielittain(a.asiakirjat[tyyppi]);
       const teksti = puhdista(body.asiakirja.teksti, 60000);
-      a.asiakirjat[tyyppi] = teksti ? { teksti, versio: new Date(nyt()).toISOString() } : null;
+      kielittain[kieli] = teksti ? { teksti, versio: new Date(nyt()).toISOString() } : null;
+      a.asiakirjat[tyyppi] = kielittain;
     }
     varasto.tallenna('asetukset');
     return julkisetAsetukset();
@@ -479,7 +511,11 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         return json(res, 200, { yhteystiedot: yt, playLinkki: a.playLinkki, hinnasto: a.hinnasto, hyvitysaikaMin: a.hyvitysaikaMin });
       }
       const am = /^\/api\/sivusto\/asiakirja\/(ehdot|tietosuoja)$/.exec(polku);
-      if (am && req.method === 'GET') return json(res, 200, julkisetAsetukset().asiakirjat[am[1]] || {});
+      if (am && req.method === 'GET') {
+        const k = new URL(req.url, 'http://x').searchParams.get('kieli');
+        const kieli = ASIAKIRJAKIELET.includes(k) ? k : 'fi';
+        return json(res, 200, julkisetAsetukset().asiakirjat[am[1]][kieli] || {});
+      }
       if (polku === '/api/sivusto/viesti' && req.method === 'POST') return json(res, 200, await viesti(req, await lueJson(req, 16 * 1024)));
       throw new Virhe('Tuntematon pyyntö.', 404);
     } catch (e) {
@@ -490,7 +526,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
 
   async function kasittele(req, res, polku, kysely) {
     try {
-      if (!sallittu(req)) throw new Virhe('Sivua ei löydy.', 404);
+      if (!sallittu(req)) throw VT('Sivua ei löydy.', 404, 'hallinta_estetty');
       const p = polku.slice('/api/hallinta'.length);
       // Muutospyynnöissä vaaditaan oma otsake: toinen sivusto ei voi lähettää sitä selaimen kautta.
       if (req.method !== 'GET' && req.headers['x-akveri-hallinta'] !== '1') throw new Virhe('Pyyntö hylättiin.', 403);
@@ -503,7 +539,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         // Kutsulinkin tarkistus ennen käyttöönottoa: kertoo vain nimen ja sähköpostin, jolle kutsu on tehty.
         if (rajoitin.kayta('kutsu:' + ipOsoite(req, env), 20, 3600000)) throw new Virhe('Liian monta yritystä.', 429);
         const k = kayttajat.haeKutsu(varasto, (await lueJson(req)).kutsu, nyt());
-        if (!k) throw new Virhe('Kutsu ei ole voimassa. Pyydä uusi kutsu.', 404);
+        if (!k) throw VT('Kutsu ei ole voimassa. Pyydä uusi kutsu.', 404, 'kutsu');
         return json(res, 200, { nimi: k.nimi, sahkoposti: k.sahkoposti });
       }
       if (p === '/alusta' && req.method === 'POST') return json(res, 200, await aloitaAlustus(req, await lueJson(req)));
@@ -532,8 +568,12 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (p === '/kokemukset' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kokemukset() });
       if (p === '/kayrat' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kayrat() });
       // Ongelmailmoitukset sovelluksesta
-      if (p === '/palautteet' && req.method === 'GET') return json(res, 200, { palautteet: sovellus.palautteet() });
-      m = /^\/palautteet\/([A-Za-z0-9]{8,20})(\/liite|\/kasitelty)?$/.exec(p);
+      if (p === '/palautteet' && req.method === 'GET') {
+        // Tietosuojapyyntö: tilitunnuksella haettaessa vain sen tilin ilmoitukset
+        const tiliHaku = String(kysely.get('tili') || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+        return json(res, 200, { palautteet: sovellus.palautteet(tiliHaku || undefined) });
+      }
+      m = /^\/palautteet\/([A-Za-z0-9]{8,20})(\/liite|\/kuva|\/kasitelty)?$/.exec(p);
       if (m && !m[2] && req.method === 'DELETE') return json(res, 200, sovellus.muokkaaPalautetta(m[1], { poista: true }));
       if (m && m[2] === '/kasitelty' && req.method === 'POST') return json(res, 200, sovellus.muokkaaPalautetta(m[1], { kasitelty: !!(body && body.kasitelty) }));
       if (m && m[2] === '/liite' && req.method === 'GET') {
@@ -542,6 +582,15 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         if (!s || !s.isFile()) throw new Virhe('Liitettä ei löydy.', 404);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': s.size, 'Content-Disposition': `attachment; filename="ilmoitus-${m[1]}.akveri"`, 'Cache-Control': 'no-store' });
         return fs.createReadStream(polku).pipe(res);
+      }
+      if (m && m[2] === '/kuva' && req.method === 'GET') {
+        // Kuvakaappaus ladataan tiedostona (ei avata hallinnan sivulla): sisältö ei voi vaikuttaa hallintaan
+        const k = sovellus.palautteenKuva(m[1]);
+        let s; try { s = k && fs.lstatSync(k.polku); } catch (e) { s = null; }
+        if (!s || !s.isFile()) throw new Virhe('Kuvaa ei löydy.', 404);
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': s.size, 'Content-Disposition': `attachment; filename="ilmoitus-${m[1]}.${k.tyyppi}"`,
+          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return fs.createReadStream(k.polku).pipe(res);
       }
       // Kehitystiedostot (suostumuksella lähetetyt mittaustiedostot ilman tunnisteita)
       if (p === '/kehitystiedostot' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kehitystiedostot() });
@@ -563,7 +612,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         return json(res, 200, { ok: true, poistettu: loydetyt.length });
       }
       m = /^\/viestit\/([a-f0-9]{16})$/.exec(p);
-      if (m && req.method === 'POST') { const v = varasto.get('viestit')[m[1]]; if (!v) throw new Virhe('Viestiä ei löydy.', 404); v.kasitelty = body.kasitelty !== false; varasto.tallenna('viestit'); return json(res, 200, { ok: true }); }
+      if (m && req.method === 'POST') { const v = varasto.get('viestit')[m[1]]; if (!v) throw new Virhe('Viestiä ei löydy.', 404); v.kasitelty = body.kasitelty !== false; v.kasiteltyAika = v.kasitelty ? new Date(nyt()).toISOString() : null; varasto.tallenna('viestit'); return json(res, 200, { ok: true }); }
       const mv = /^\/viestit\/([a-f0-9]{16})\/vastaa$/.exec(p);
       if (mv && req.method === 'POST') {
         const v = varasto.get('viestit')[mv[1]]; if (!v) throw new Virhe('Viestiä ei löydy.', 404);
@@ -572,7 +621,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         if (!postitus || !postitus.kaytossa()) throw new Virhe('Sähköpostia ei ole asetettu. Aseta se kohdassa Sivusto ja ehdot → Sähköposti.', 409);
         try { await postitus.omaViesti(v.sahkoposti, 'Re: AKVERI' + (v.aihe ? ': ' + v.aihe : ''), teksti); }
         catch (e) { throw new Virhe('Vastauksen lähetys epäonnistui: ' + e.message, 502); }
-        v.vastaukset = [...(v.vastaukset || []), { aika: new Date(nyt()).toISOString(), teksti }].slice(-20); v.kasitelty = true;
+        v.vastaukset = [...(v.vastaukset || []), { aika: new Date(nyt()).toISOString(), teksti }].slice(-20); v.kasitelty = true; v.kasiteltyAika = new Date(nyt()).toISOString();
         varasto.tallenna('viestit');
         return json(res, 200, { ok: true });
       }
@@ -583,7 +632,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         return json(res, 200, { ok: true, viesti: 'Testiviesti lähetettiin osoitteeseen ' + (postiNakyma() || {}).vastaanottaja + '. Tarkista myös roskapostikansio.' });
       }
       if (m && req.method === 'DELETE') { delete varasto.get('viestit')[m[1]]; varasto.tallenna('viestit'); return json(res, 200, { ok: true }); }
-      if (p === '/asetukset' && req.method === 'GET') return json(res, 200, julkisetAsetukset());
+      if (p === '/asetukset' && req.method === 'GET') return json(res, 200, { ...julkisetAsetukset(), oletusasiakirjat: oletusasiakirjat() });
       if (p === '/asetukset' && req.method === 'PUT') return json(res, 200, tallennaAsetukset(body));
       if (p === '/lataukset' && req.method === 'GET') return json(res, 200, { lataukset: lataukset() });
       m = /^\/lataukset\/([^/]+)$/.exec(p);
@@ -591,9 +640,26 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (p === '/varmuuskopio' && req.method === 'POST') return json(res, 200, { nimi: varasto.varmuuskopioi(true) });
       if (p === '/perutut-ostot' && req.method === 'POST') return json(res, 200, { vahennetty: await sovellus.tarkistaPerutut() });
       if (p === '/kirjanpito' && req.method === 'GET') return json(res, 200, { rivit: varasto.kirjanpito({ raja: 500 }), ehja: varasto.kirjanpitoEhja });
+      // Tietoturva: tapahtumat, osoitteiden esto ja ilmoitusasetukset
+      if (valvonta && p === '/tietoturva' && req.method === 'GET') return json(res, 200, { ...valvonta.lista({ taso: String(kysely.get('taso') || ''), kasittelemattomat: kysely.get('avoimet') === '1' }), omaIp: ipOsoite(req, env) });
+      if (valvonta && p === '/tietoturva/asetukset' && req.method === 'PUT') return json(res, 200, valvonta.asetaAsetukset(body));
+      if (valvonta && p === '/tietoturva/kasitelty' && req.method === 'POST') return json(res, 200, { merkitty: valvonta.merkitseKaikki() });
+      m = /^\/tietoturva\/([0-9a-f]{12})$/.exec(p);
+      if (valvonta && m && req.method === 'POST') { if (!valvonta.merkitse(m[1], body.kasitelty !== false)) throw new Virhe('Tapahtumaa ei löydy.', 404); return json(res, 200, { ok: true }); }
+      if (valvonta && p === '/tietoturva/esto' && req.method === 'POST') {
+        const ip = String(body.ip || '').trim();
+        if (valvonta.normalisoi(ip) === valvonta.normalisoi(ipOsoite(req, env))) throw new Virhe('Et voi estää omaa osoitettasi.', 409);
+        const kesto = { '1h': 3600000, '24h': 86400000, '7vrk': 7 * 86400000, pysyva: 0 }[body.kesto || '24h'];
+        if (kesto === undefined) throw new Virhe('Tuntematon eston kesto.');
+        try { return json(res, 200, valvonta.esta(ip, { kesto, syy: puhdista(body.syy, 200) })); } catch (e) { throw new Virhe(e.message); }
+      }
+      if (valvonta && p === '/tietoturva/esto' && req.method === 'DELETE') return json(res, 200, { ok: valvonta.vapauta(String(body.ip || '')) });
       throw new Virhe('Tuntematon pyyntö.', 404);
     } catch (e) {
-      if (e instanceof Virhe) return json(res, e.status, { virhe: e.message });
+      if (e instanceof Virhe) {
+        if (e.tapahtuma && valvonta) valvonta.kirjaa(e.tapahtuma, { ip: ipOsoite(req, env), polku, lisatieto: e.status === 429 ? 'Kirjautuminen estetty pyyntörajoituksella.' : '' });
+        return json(res, e.status, { virhe: e.message });
+      }
       console.error('[hallinta]', e); return json(res, 500, { virhe: 'Palvelinvirhe: ' + (e && e.message || '') });
     }
   }

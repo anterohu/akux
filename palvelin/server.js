@@ -14,6 +14,7 @@
 //   GOOGLE_PALVELUTILI       polku Google Play -palvelutilin avaintiedostoon (JSON)
 //   AKVERI_VARMUUSKOPIOT     päivittäisten varmuuskopioiden kansio (oletus DB_DIR/varmuuskopiot)
 //   AKVERI_LATAUKSET         omien latausten kansio (oletus DB_DIR/lataukset)
+//   AKVERI_LIITTEET_ENINTAAN_MT  ongelmailmoitusten ja kehitystiedostojen liitteiden yhteiskoko enintään (oletus 10240 Mt)
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -23,7 +24,8 @@ const { GooglePlay } = require('./lib/google');
 const { luoSovellusRajapinta } = require('./lib/sovellus');
 const { luoHallinta } = require('./lib/hallinta');
 const { luoPostitus } = require('./lib/posti');
-const { json, luoRajoitin } = require('./lib/apu');
+const { luoValvonta } = require('./lib/valvonta');
+const { json, luoRajoitin, ipOsoite } = require('./lib/apu');
 
 const VERSIO = (() => { try { return require('./package.json').version; } catch (e) { return ''; } })();
 const SIVUSTO = path.join(__dirname, 'sivusto');
@@ -51,8 +53,10 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
   const google = new GooglePlay({ paketti: env.GOOGLE_PLAY_PAKETTI, palvelutiliTiedosto: env.GOOGLE_PALVELUTILI, haku, nyt });
   const rajoitin = luoRajoitin(nyt);
   const postitus = luoPostitus(varasto, postiLahetin ? { lahetin: postiLahetin } : {});
-  const sovellus = luoSovellusRajapinta({ varasto, google, env, nyt, rajoitin, postitus });
-  const hallinta = luoHallinta({ varasto, sovellus, env, nyt, rajoitin, postitus });
+  const valvonta = luoValvonta({ varasto, nyt, postitus, julkinenOsoite: () => String(env.JULKINEN_OSOITE || 'https://akveri.fi').replace(/\/+$/, '') });
+  const sovellus = luoSovellusRajapinta({ varasto, google, env, nyt, rajoitin, postitus, valvonta });
+  const hallinta = luoHallinta({ varasto, sovellus, env, nyt, rajoitin, postitus, valvonta });
+  if (!varasto.kirjanpitoEhja) valvonta.kirjaa('kirjanpito', { lisatieto: 'Havaittu palvelimen käynnistyksessä.' });
 
   function staattinen(req, res, polku) {
     let nimi = SIVUT[polku];
@@ -60,7 +64,7 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
     if (!nimi && /^\/[a-z0-9-]+\.(js|css|svg|png|ico|webmanifest)$/.test(polku)) nimi = polku.slice(1);
     if (!nimi) { res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(SIVUSTO, '404.html'))); }
     if (HALLINNAN_TIEDOSTOT.has(nimi)) {
-      if (!hallinta.sallittu(req)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Sivua ei löydy'); }
+      if (!hallinta.sallittu(req)) { valvonta.kirjaa('hallinta_estetty', { ip: ipOsoite(req, env), polku }); res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Sivua ei löydy'); }
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
       res.setHeader('Cache-Control', 'no-store');
     }
@@ -88,6 +92,13 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
     let osoite;
     try { osoite = new URL(req.url || '/', 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
     const polku = osoite.pathname;
+    // Estetty osoite (hallinta → Tietoturva tai automaattinen esto). Kirjautunut omistaja pääsee aina hallintaan.
+    if (valvonta.estetty(ipOsoite(req, env)) && !(polku.startsWith('/api/hallinta/') && hallinta.kirjautunut(req))) {
+      res.setHeader('Retry-After', '3600');
+      if (polku.startsWith('/api/')) return json(res, 403, { virhe: 'Pääsy on estetty epäilyttävän toiminnan vuoksi. Jos kyse on virheestä, ota yhteyttä AKVERIn asiakaspalveluun.' });
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('Pääsy on estetty. Access denied.');
+    }
     const virhe = () => { if (!res.headersSent) json(res, 500, { virhe: 'Palvelinvirhe.' }); };
     // Huoltotila (akveri.fi/hallinta → Sivusto ja ehdot → Huoltotila)
     const huolto = hallinta.huoltotila();
@@ -103,7 +114,7 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
     if (polku.startsWith('/api/v1/')) return sovellus.kasittele(req, res, polku, osoite.searchParams).catch(virhe);
     if (polku.startsWith('/api/hallinta/')) return hallinta.kasittele(req, res, polku, osoite.searchParams).catch(virhe);
     if (polku.startsWith('/api/sivusto/')) return hallinta.kasitteleJulkinen(req, res, polku).catch(virhe);
-    if (polku.startsWith('/api/')) return json(res, 404, { virhe: 'Tuntematon pyyntö.' });
+    if (polku.startsWith('/api/')) { valvonta.kirjaa('tuntematon', { ip: ipOsoite(req, env), polku }); return json(res, 404, { virhe: 'Tuntematon pyyntö.' }); }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
     if (polku === '/hallinta/') { res.writeHead(302, { Location: '/hallinta' }); return res.end(); }
     staattinen(req, res, polku);
@@ -114,7 +125,11 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
   function ajoitetut() {
     try { varasto.varmuuskopioi(); } catch (e) { console.error('[varmuuskopio]', e.message); }
     try { const s = hallinta.sailytysajat(); if (s.viestit || s.raportit || s.pyynnot) console.log('[säilytysajat] poistettu', JSON.stringify(s)); } catch (e) { console.error('[säilytysajat]', e.message); }
+    try { const s = sovellus.siivoa(); if (s.palautteita || s.kehitystiedostoja) console.log('[säilytysajat] poistettu', JSON.stringify(s)); } catch (e) { console.error('[säilytysajat]', e.message); }
+    try { const n = valvonta.siivoa(); if (n) console.log('[säilytysajat] tietoturvatapahtumia poistettu', n); } catch (e) { console.error('[säilytysajat]', e.message); }
+    try { if (!varasto.tarkistaKirjanpito()) valvonta.kirjaa('kirjanpito', { lisatieto: 'Havaittu ajoitetussa tarkistuksessa.' }); } catch (e) { console.error('[kirjanpito]', e.message); }
   }
+  palvelin.valvonta = valvonta;
   palvelin.kaynnista = () => {
     ajoitetut();
     ajastimet.push(setInterval(ajoitetut, 3 * 3600000));

@@ -29,7 +29,7 @@ IDLE_EXIT_S = 300
 
 def _running(port: int, timeout: float = 1.5) -> bool:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tila", timeout=timeout) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tietoja", timeout=timeout) as r:
             return str(json.load(r).get("nimi", "")).upper() == "AKVERI"
     except Exception:  # noqa: BLE001
         return False
@@ -114,7 +114,9 @@ class IkkunaApi:
     def _fetch(self, path: str):
         if not path.startswith("/api/"):
             raise ValueError("Virheellinen osoite")
-        with urllib.request.urlopen(self._base + path, timeout=300) as r:
+        from . import istunto  # noqa: PLC0415  ohjelman omat pyynnöt kulkevat istuntoavaimella
+        req = urllib.request.Request(self._base + path, headers={istunto.OTSAKE: istunto.lue()})
+        with urllib.request.urlopen(req, timeout=300) as r:
             cd = r.headers.get("Content-Disposition") or ""
             m = re.search(r"filename\*=UTF-8''([^;]+)", cd) or re.search(r'filename="?([^";]+)"?', cd)
             name = urllib.parse.unquote(m.group(1)) if m else Path(urllib.parse.urlparse(path).path).name
@@ -308,6 +310,12 @@ def _warm_up():
         pass
 
 
+def _oma_url() -> str:
+    """Käyttöliittymän osoite istuntoavaimen kanssa (avain luetaan käynnissä olevan ohjelman datakansiosta)."""
+    from . import istunto  # noqa: PLC0415
+    return f"http://127.0.0.1:{PORT}/?istunto={istunto.lue()}"
+
+
 def main():
     if "--esilataus" in sys.argv:
         _warm_up()
@@ -330,11 +338,11 @@ def main():
         if no_window:
             return
         if wv:
-            sys.exit(run_window(wv, url, test=test, watch=True))
+            sys.exit(run_window(wv, _oma_url(), test=test, watch=True))
         if test:
             print("Ikkunatesti: WebView2-ikkuna ei ole käytettävissä")
             sys.exit(3)
-        open_window(url)
+        open_window(_oma_url())
         return
     if wv:
         # Palvelin omaan prosessiinsa: ikkuna ei voi hidastaa mittausta eikä palvelinta, ja
@@ -344,7 +352,7 @@ def main():
         def on_start(win):
             for _ in range(600):              # odotetaan, että palvelin vastaa (hidas kone: enintään 5 min)
                 if _running(PORT, timeout=5):
-                    win.load_url(url)
+                    win.load_url(_oma_url())
                     return
                 time.sleep(0.5)
             print("Palvelin ei käynnistynyt", flush=True)

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import io
+import re
 import time
+from xml.sax.saxutils import escape as _xml_escape
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -79,8 +81,30 @@ def _t(text):
     return tulos.replace("Tesla", _BRAND["nimi"]) if _BRAND["nimi"] != "Tesla" else tulos
 
 
+# Kappaleen merkintäkieli: raportin omissa teksteissä käytetään vain lihavointia ja rivinvaihtoa. Kaikki muu (käyttäjän
+# kirjoittamat nimet ja lisätiedot, mittaustiedostosta avatut tiedot) näytetään tekstinä: esimerkiksi "A&B Oy" ei muutu,
+# eikä tekstiin voi upottaa kuvia, linkkejä tai muotoiluja, jotka muuttaisivat raportin sisältöä tai ulkoasua.
+_SALLITUT_MERKINNAT = re.compile(r"</?b>|<br\s*/?>")
+
+
+def _turvaa(teksti) -> str:
+    s = "" if teksti is None else str(teksti)
+    out, pos = [], 0
+    for m in _SALLITUT_MERKINNAT.finditer(s):
+        out.append(_xml_escape(s[pos:m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(_xml_escape(s[pos:]))
+    return "".join(out)
+
+
 def P(text, style="body"):
-    return Paragraph(_t(text), ST[style] if isinstance(style, str) else style)
+    tyyli = ST[style] if isinstance(style, str) else style
+    try:
+        return Paragraph(_turvaa(_t(text)), tyyli)
+    except ValueError:
+        # Pariton lihavointi (esim. nimessä "<b>"): koko teksti näytetään sellaisenaan, raportti valmistuu silti.
+        return Paragraph(_xml_escape(str(_t(text))), tyyli)
 
 
 GRADE_LEVEL = {"Erinomainen": 5, "Kunnossa": 5, "Hyvä": 4, "Tyydyttävä": 3, "Huomioitava": 3,
@@ -1062,7 +1086,7 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         _osat = summ["tulkinta"].split(". ", 1)
         _eka = _osat[0] + ("." if len(_osat) > 1 else "")
         _loput = _osat[1] if len(_osat) > 1 else ""
-        E.append(Paragraph(f"<b>{_t(_eka)}</b> {_t(_loput)}", ST["body"]))
+        E.append(Paragraph(f"<b>{_turvaa(_t(_eka))}</b> {_turvaa(_t(_loput))}", ST["body"]))
         E.append(Spacer(1, 2 * mm))
     E.append(P(summ.get("teksti", ""), "body"))
     if src_line:

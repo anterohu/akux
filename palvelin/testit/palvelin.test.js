@@ -246,6 +246,20 @@ test('hallinta: asetukset, asiakirjat, lataukset ja IP-rajaus', async (t) => {
   const tiedot = (await pyynto('/api/sivusto/tiedot')).d;
   assert.equal(tiedot.yhteystiedot.nimi, 'Testi Oy'); assert.match(tiedot.playLinkki, /^https:\/\/play\.google\.com/);
   assert.match((await pyynto('/api/sivusto/asiakirja/ehdot')).d.teksti, /\{\{nimi\}\}/);
+  // Kullakin kielellä oma muokattava teksti; muokkaamaton kieli näyttää oletustekstin
+  assert.deepEqual((await pyynto('/api/sivusto/asiakirja/ehdot?kieli=en')).d, {});
+  assert.equal((await put({ asiakirja: { tyyppi: 'ehdot', kieli: 'en', teksti: '## Terms\n\nProvided by {{nimi}}.' } })).status, 200);
+  assert.match((await pyynto('/api/sivusto/asiakirja/ehdot?kieli=en')).d.teksti, /^## Terms/);
+  assert.match((await pyynto('/api/sivusto/asiakirja/ehdot?kieli=fi')).d.teksti, /^## Ehdot/);
+  assert.equal((await put({ asiakirja: { tyyppi: 'ehdot', kieli: 'de', teksti: 'x' } })).status, 400);
+  // Editoriin esitäytetään voimassa oleva oletusteksti kaikilla kielillä (myynti ja hylly)
+  const ol = (await pyynto('/api/hallinta/asetukset', { evaste: s.evaste, otsakkeet: s.otsakkeet })).d.oletusasiakirjat;
+  for (const n of ['ehdot', 'tietosuoja']) for (const k of ['fi', 'en', 'sv']) {
+    assert.match(ol[n][k].myynti, /^## /); assert.match(ol[n][k].hylly, /^## /);
+    assert.doesNotMatch(ol[n][k].myynti + ol[n][k].hylly, /<[a-z/]/i, 'ei HTML-merkintää');
+  }
+  assert.match(ol.tietosuoja.fi.myynti, /\[\[yTunnus\|, Y-tunnus \{\{yTunnus\}\}\]\]/);
+  assert.doesNotMatch(ol.tietosuoja.fi.hylly, /krediit/i);
   // Omat lataukset vain kirjautuneelle, ei polkujen ohitusta
   fs.mkdirSync(path.join(palvelin.varasto.kansio, 'lataukset'));
   fs.writeFileSync(path.join(palvelin.varasto.kansio, 'lataukset', 'AKVERI-2.0.0.exe'), 'MZ');
@@ -630,7 +644,7 @@ test('alasivut kolmella kielellä: ajan tasalla, reitit, kielivalinta, ei suomea
     if (s.kieli !== 'fi') {
       const naky = r.d.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<[^>]+>/g, ' ').replace(/\[[^\]]+\]/g, '').replace(/tietosuoja\.fi/g, '');
       assert.doesNotMatch(naky, SUOMEA, `${s.polku}: näkyvä teksti on käännetty`);
-      assert.ok(!/data-asiakirja/.test(r.d), `${s.polku}: hallinnan suomenkielinen teksti ei korvaa käännöstä`);
+
     }
   }
   // Ehdot vastaavat mittaustyyppikohtaista hinnoittelua
@@ -922,6 +936,64 @@ test('ongelmailmoitus: kuvaus, vapaaehtoinen sähköposti ja mittaustiedosto nä
   assert.equal((await pyynto('/api/hallinta/palautteet', h)).d.palautteet.length, 1);
 });
 
+test('ongelmailmoitus: kuvakaappaus, haku tilitunnuksella, tilin poisto ja automaattinen poisto 12 kk:n jälkeen', async (t) => {
+  const { pyynto, aika, palvelin, kansio } = await kaynnista(t);
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const b = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(300, 3)]);
+  const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(200, 7)]);
+  assert.equal((await pyynto('/api/v1/palaute', { method: 'POST', auth: a, body: { kuvaus: 'Näkymä jäi tyhjäksi', kuva: png.toString('base64'), liite: zip.toString('base64') } })).status, 200);
+  // Vain kuvat kelpaavat kuvakaappaukseksi (sisällön perusteella), ja kuvalla on kokoraja
+  const html = Buffer.from('<html><script>alert(1)</script></html>').toString('base64');
+  assert.equal((await pyynto('/api/v1/palaute', { method: 'POST', auth: a, body: { kuvaus: 'Hei', kuva: html } })).status, 400);
+  const iso = Buffer.concat([png, Buffer.alloc(6 * 1024 * 1024)]).toString('base64');
+  assert.equal((await pyynto('/api/v1/palaute', { method: 'POST', auth: a, body: { kuvaus: 'Hei', kuva: iso } })).status, 413);
+  assert.equal((await pyynto('/api/v1/palaute', { method: 'POST', auth: b, body: { kuvaus: 'Toisen tilin ilmoitus' } })).status, 200);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  assert.equal((await pyynto('/api/hallinta/palautteet', h)).d.palautteet.length, 2);
+  const omat = (await pyynto('/api/hallinta/palautteet?tili=' + a.tili, h)).d.palautteet;
+  assert.equal(omat.length, 1);
+  assert.deepEqual(omat[0].kuva, { tyyppi: 'png', koko: png.length });
+  const kuva = await pyynto('/api/hallinta/palautteet/' + omat[0].id + '/kuva', h);
+  assert.equal(kuva.status, 200);
+  assert.match(kuva.h.get('content-disposition'), /^attachment;/);
+  assert.equal(kuva.h.get('content-type'), 'application/octet-stream');
+  assert.equal((await pyynto('/api/hallinta/palautteet/' + omat[0].id + '/kuva')).status, 401);
+  // Tietopyyntö sisältää ilmoitukset, tilin poisto poistaa ne liitteineen
+  const tiedot = (await pyynto('/api/hallinta/tilit/' + a.tili + '/tiedot', h)).d;
+  assert.equal(tiedot.ongelmailmoitukset.length, 1);
+  assert.equal(tiedot.ongelmailmoitukset[0].kuvakaappaus, true);
+  const kansioP = path.join(kansio, 'data', 'palautteet');
+  assert.equal(fs.readdirSync(kansioP).length, 2);
+  assert.equal((await pyynto('/api/hallinta/tilit/' + a.tili, { method: 'DELETE', ...h, body: { vahvista: a.tili } })).d.palautteita, 1);
+  assert.equal(fs.readdirSync(kansioP).length, 0);
+  assert.equal((await pyynto('/api/hallinta/palautteet', h)).d.palautteet.length, 1);
+  // Automaattinen poisto: ajastettu siivous poistaa yli 12 kk vanhat ilman, että hallintaa avataan
+  aika.t += 366 * 86400000;
+  assert.deepEqual(palvelin.sovellus.siivoa(), { palautteita: 1, kehitystiedostoja: 0 });
+});
+
+test('yhteydenotot: käsitelty viesti poistuu automaattisesti puolen vuoden kuluttua, käsittelemätön viimeistään kahden vuoden kuluttua', async (t) => {
+  const { pyynto, aika, palvelin } = await kaynnista(t);
+  for (const n of ['Eka', 'Toka']) {
+    assert.equal((await pyynto('/api/sivusto/viesti', { method: 'POST', body: { nimi: n, sahkoposti: n.toLowerCase() + '@example.com', viesti: 'Kysymys', suostumus: true } })).status, 200);
+  }
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const v = (await pyynto('/api/hallinta/viestit', h)).d.viestit;
+  assert.equal(v.length, 2);
+  const eka = v.find(x => x.nimi === 'Eka');
+  assert.equal((await pyynto('/api/hallinta/viestit/' + eka.id, { method: 'POST', ...h, body: { kasitelty: true } })).status, 200);
+  aika.t += 150 * 86400000;
+  assert.equal(palvelin.hallinta.sailytysajat().viestit, 0);
+  aika.t += 40 * 86400000;
+  assert.equal(palvelin.hallinta.sailytysajat().viestit, 1);
+  assert.deepEqual(Object.values(palvelin.varasto.get('viestit')).map(x => x.nimi), ['Toka']);
+  aika.t += 2 * 365 * 86400000;
+  assert.equal(palvelin.hallinta.sailytysajat().viestit, 1);
+});
+
 test('kehitystiedostot: vain rekisteröidystä mittauksesta, hallinnassa ilman tilitunnusta, poisto suostumuksen perumisella, raportin ja tilin poistolla', async (t) => {
   const { pyynto, g, palvelin, aika } = await kaynnista(t);
   const V = { 'X-AKVERI-Versio': '2.0.25' };
@@ -1004,4 +1076,132 @@ test('raportin mittaustyyppi vaaditaan versiolta 1.0.0', async (t) => {
   assert.ok(l.tunnus, JSON.stringify(l));
   const r = await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l.tunnus, tarkiste: TARKISTE, versio: '1.0.0', yhteenveto: { kunto_pct: 90 } } });
   assert.equal(r.status, 409);
+});
+
+test('tietoturva: väärinkäytökset kirjataan, ilmoitetaan sähköpostiin ja koneelliset yritykset estetään', async (t) => {
+  const smtp = await smtpPalvelin(); t.after(smtp.sulje);
+  const { pyynto, aika, palvelin, g } = await kaynnista(t, { lisaEnv: { LUOTETTU_PROXY: '1' } });
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const H = s.otsakkeet;
+  const posti = { host: '127.0.0.1', port: smtp.portti, lahettaja: 'AKVERI <noreply@akveri.fi>', vastaanottaja: 'omistaja@akveri.fi' };
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: H, body: { posti } })).status, 200);
+  const odotaPostia = async (n) => { for (let i = 0; i < 100 && smtp.viestit.length < n; i++) await new Promise(r => setTimeout(r, 20)); return smtp.viestit.length; };
+  const otsikot = () => smtp.viestit.map(v => v.data);
+  const ip = (osoite) => ({ 'X-Forwarded-For': osoite });
+  const tt = async (kysely = '') => (await pyynto('/api/hallinta/tietoturva' + kysely, { evaste: s.evaste })).d;
+
+  // 1. Sama osto toiselle tilille → vakava tapahtuma ja ilmoitus heti
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const b = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  osto(g, 'token-x', 'akveri_testi_1', a.tili);
+  assert.equal((await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_1', ostotunnus: 'token-x' } })).status, 200);
+  assert.equal((await pyynto('/api/v1/osto', { method: 'POST', auth: b, otsakkeet: ip('198.51.100.7'), body: { tuote: 'akveri_testi_1', ostotunnus: 'token-x' } })).status, 409);
+  assert.equal(await odotaPostia(1), 1);
+  assert.match(otsikot()[0], /Subject: =\?UTF-8\?|Subject: AKVERI: TIETOTURVAH/);
+  let d = await tt();
+  const ostoRivi = d.rivit.find(r => r.tyyppi === 'osto_toinen_tili');
+  assert.ok(ostoRivi && ostoRivi.taso === 'vakava' && ostoRivi.tili === b.tili && ostoRivi.ip === '198.51.100.7' && ostoRivi.ilmoitettu);
+
+  // 2. Väärät tunnukset samasta osoitteesta: 20 → ilmoitus (kerran), 200 → automaattinen esto tunniksi
+  const vaara = { tili: a.tili, avain: 'x'.repeat(43) };
+  for (let i = 0; i < 19; i++) await pyynto('/api/v1/saldo', { auth: vaara, otsakkeet: ip('203.0.113.5') });
+  assert.equal(smtp.viestit.length, 1, '19 yritystä ei vielä ilmoita');
+  await pyynto('/api/v1/saldo', { auth: vaara, otsakkeet: ip('203.0.113.5') });
+  assert.equal(await odotaPostia(2), 2);
+  for (let i = 0; i < 30; i++) await pyynto('/api/v1/saldo', { auth: vaara, otsakkeet: ip('203.0.113.5') });
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(smtp.viestit.length, 2, 'sama asia ilmoitetaan vain kerran kuudessa tunnissa');
+  d = await tt();
+  const tunnistus = d.rivit.find(r => r.tyyppi === 'tunnistus');
+  assert.equal(tunnistus.maara, 50, 'toistuvat yritykset kootaan yhdelle riville');
+  for (let i = 0; i < 150; i++) await pyynto('/api/v1/saldo', { auth: vaara, otsakkeet: ip('203.0.113.5') });
+  assert.equal(await odotaPostia(3), 3, 'automaattisesta estosta ilmoitetaan');
+  assert.match(Buffer.from(smtp.viestit[2].data.split('\n\n')[1].replace(/\n/g, ''), 'base64').toString(), /estettiin automaattisesti/);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: a, otsakkeet: ip('203.0.113.5') })).status, 403, 'estetty osoite ei pääse oikeallakaan tunnuksella');
+  assert.equal((await pyynto('/', { otsakkeet: ip('203.0.113.5') })).status, 403, 'estetty osoite ei näe sivustoa');
+  assert.equal((await pyynto('/api/v1/saldo', { auth: a, otsakkeet: ip('203.0.113.6') })).status, 200, 'muut osoitteet toimivat');
+  assert.ok((await tt()).estot.some(e => e.ip === '203.0.113.5' && e.tekija === 'automaattinen'));
+  // Jos omistaja on estänyt itsensä, palvelimen ylläpitokomento vapauttaa eston käynnissä olevalta palvelimelta
+  const { suorita } = require('../yllapito');
+  const ulos = []; await new Promise(r => setTimeout(r, 20));
+  assert.equal(suorita(['vapauta-estot', '203.0.113.5'], { env: { DB_DIR: palvelin.varasto.kansio }, ulos: (x) => ulos.push(x), nyt: () => aika.t }), 0);
+  assert.match(ulos[0], /Vapautettu: 203\.0\.113\.5/);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: a, otsakkeet: ip('203.0.113.5') })).status, 200, 'vapautus tulee voimaan heti');
+  aika.t += 3600000 + 1000;
+  // Hallinnan istunto vanheni ajan kuluessa: kirjaudutaan uudelleen samasta (tutusta) osoitteesta
+  aika.t += 31000;
+  const uusi = await pyynto('/api/hallinta/kirjaudu', { method: 'POST', otsakkeet: H, body: { sahkoposti: 'omistaja@akveri.fi', salasana: 'pitka-salasana-123', koodi: totp.koodiNyt(s.salaisuus, aika.t) } });
+  assert.equal(uusi.status, 200); s.evaste = uusi.h.get('set-cookie').split(';')[0];
+
+  // 3. Raportin muutosyritys: toinen mittaus samalle luvalle
+  osto(g, 'token-y', 'akveri_testi_1', a.tili);
+  await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_1', ostotunnus: 'token-y' } });
+  const lupa = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: {} })).d;
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { vin: VIN, mittaustyyppi: 'pikatarkastus' } } })).status, 200);
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: 'cd'.repeat(32), yhteenveto: { vin: VIN, mittaustyyppi: 'pikatarkastus' } } })).status, 409);
+  assert.ok((await tt()).rivit.some(r => r.tyyppi === 'raportti_ristiriita' && r.tili === a.tili));
+  // Valmistenumeron arvailu ja tunnusten arvailu tarkistussivulla
+  for (let i = 0; i < 10; i++) await pyynto('/api/v1/vahvistus/' + lupa.tunnus + '?vin=5YJ3E7EB1LF00' + String(1000 + i), { otsakkeet: ip('192.0.2.44') });
+  for (let i = 0; i < 30; i++) await pyynto('/api/v1/vahvistus/AK' + String(i).padStart(10, '0'), { otsakkeet: ip('192.0.2.44') });
+  d = await tt();
+  assert.ok(d.rivit.some(r => r.tyyppi === 'vin_arvailu' && r.ip === '192.0.2.44' && r.maara === 10));
+  assert.ok(d.rivit.some(r => r.tyyppi === 'raportin_haku' && r.maara === 30));
+  // Haavoittuvuuksien haku tuntemattomiin osoitteisiin
+  for (let i = 0; i < 30; i++) await pyynto('/api/wp-admin' + i, { otsakkeet: ip('192.0.2.99') });
+  assert.ok((await tt()).rivit.some(r => r.tyyppi === 'tuntematon' && r.maara === 30));
+
+  // 4. Hallinnan kirjautumisyritykset ja kirjautuminen uudesta osoitteesta
+  const ennen = await odotaPostia(99);
+  for (let i = 0; i < 5; i++) await pyynto('/api/hallinta/kirjaudu', { method: 'POST', otsakkeet: { ...H, ...ip('198.51.100.66') }, body: { sahkoposti: 'omistaja@akveri.fi', salasana: 'vaara-salasana-000', koodi: '000000' } });
+  assert.ok(await odotaPostia(ennen + 1) > ennen, 'toistuvista kirjautumisyrityksistä ilmoitetaan');
+  assert.ok((await tt()).rivit.some(r => r.tyyppi === 'kirjautuminen' && r.taso === 'vakava'));
+  aika.t += 31000;
+  const kk = await pyynto('/api/hallinta/kirjaudu', { method: 'POST', otsakkeet: { ...H, ...ip('198.51.100.200') }, body: { sahkoposti: 'omistaja@akveri.fi', salasana: 'pitka-salasana-123', koodi: totp.koodiNyt(s.salaisuus, aika.t) } });
+  assert.equal(kk.status, 200);
+  d = await tt();
+  assert.ok(d.rivit.some(r => r.tyyppi === 'uusi_osoite' && r.kayttaja), 'kirjautuminen uudesta osoitteesta kirjataan');
+  assert.ok(!d.rivit.some(r => r.tyyppi === 'uusi_osoite' && r.ip === '127.0.0.1'), 'ensimmäinen kirjautuminen ei ole hälytys');
+
+  // 5. Käsin esto ja vapautus; omaa osoitetta ei voi estää
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'POST', evaste: s.evaste, otsakkeet: H, body: { ip: '127.0.0.1' } })).status, 409);
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'POST', evaste: s.evaste, otsakkeet: H, body: { ip: 'ei osoite' } })).status, 400);
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'POST', evaste: s.evaste, otsakkeet: H, body: { ip: '192.0.2.99', kesto: '7vrk', syy: 'Skanneri' } })).status, 200);
+  assert.equal((await pyynto('/api/v1/tila', { otsakkeet: ip('192.0.2.99') })).status, 403);
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'DELETE', evaste: s.evaste, otsakkeet: H, body: { ip: '192.0.2.99' } })).d.ok, true);
+  assert.equal((await pyynto('/api/v1/tila', { otsakkeet: ip('192.0.2.99') })).status, 200);
+  // IPv6: esto koskee liittymän koko /64-verkkoa, joten osoitetta vaihtamalla ei pääse ohi
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'POST', evaste: s.evaste, otsakkeet: H, body: { ip: '2001:db8:1:2::9', kesto: '1h' } })).status, 200);
+  assert.equal((await pyynto('/api/v1/tila', { otsakkeet: ip('2001:db8:1:2:aaaa::77') })).status, 403);
+  assert.equal((await pyynto('/api/v1/tila', { otsakkeet: ip('2001:db8:1:3::77') })).status, 200);
+  assert.ok((await tt()).estot.some(e => e.ip === '2001:db8:1:2::/64'));
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'DELETE', evaste: s.evaste, otsakkeet: H, body: { ip: '2001:db8:1:2::/64' } })).d.ok, true);
+  // Muutokset vaativat kirjautumisen ja hallinnan otsakkeen
+  assert.equal((await pyynto('/api/hallinta/tietoturva')).status, 401);
+  assert.equal((await pyynto('/api/hallinta/tietoturva/esto', { method: 'POST', evaste: s.evaste, body: { ip: '192.0.2.1' } })).status, 403);
+
+  // 6. Käsittely, yhteenveto ja tietosuoja (tilin tiedot, tilin poisto)
+  const id = (await tt()).rivit[0].id;
+  assert.equal((await pyynto('/api/hallinta/tietoturva/' + id, { method: 'POST', evaste: s.evaste, otsakkeet: H, body: { kasitelty: true } })).status, 200);
+  assert.ok(!(await tt('?avoimet=1')).rivit.some(r => r.id === id));
+  assert.ok((await pyynto('/api/hallinta/yhteenveto', { evaste: s.evaste })).d.tietoturva.vakavat >= 1);
+  assert.ok((await pyynto('/api/v1/tili/tiedot', { method: 'POST', auth: b, body: {} })).d.tietoturvatapahtumat.length >= 1);
+  assert.equal((await pyynto('/api/v1/tili/poista', { method: 'POST', auth: b, body: { vahvista: true } })).status, 200);
+  assert.ok(!(await tt()).rivit.some(r => r.tili === b.tili), 'tilin poisto poistaa sen tapahtumat');
+  // Ilmoitukset voi ottaa pois käytöstä
+  assert.deepEqual((await pyynto('/api/hallinta/tietoturva/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: H, body: { ilmoitukset: false } })).d, { ilmoitukset: false, autoesto: true });
+  const n = await odotaPostia(99);
+  for (let i = 0; i < 25; i++) await pyynto('/api/v1/saldo', { auth: vaara, otsakkeet: ip('203.0.113.77') });
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(smtp.viestit.length, n);
+
+  // 7. Kirjanpidon muutos palvelimen ulkopuolelta havaitaan ajoitetussa tarkistuksessa
+  const kp = path.join(palvelin.varasto.kansio, 'kirjanpito.jsonl');
+  fs.writeFileSync(kp, fs.readFileSync(kp, 'utf8').replace('"muutos":1', '"muutos":9'));
+  assert.equal(palvelin.varasto.tarkistaKirjanpito(), false);
+
+  // 8. Tapahtumat poistuvat 90 päivän kuluttua
+  aika.t += 91 * 86400000;
+  palvelin.valvonta.siivoa();
+  assert.equal(palvelin.valvonta.lista().rivit.length, 0);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(palvelin.varasto.kansio, 'tapahtumat.json'), 'utf8')).rivit.length === 0);
 });

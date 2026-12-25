@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -80,11 +81,18 @@ def inspect_backup(data: bytes) -> dict:
     return meta
 
 
+_PALAUTETTAVAT = re.compile(r"(?:%s|%s|asetukset\.json|logo\.(?:png|jpe?g|webp|gif)|raakadata/[\w-][\w.-]{0,119}|raportit/[\w(-][\w.,() -]{0,159}\.pdf)"
+                           % (re.escape(TIETOKANTA), re.escape(VANHA_TIETOKANTA)))
+_PALAUTUS_ENINTAAN = 8 * 1024 ** 3      # koko varmuuskopio purettuna (tavua); estää muistin tai levyn täyttävän tiedoston
+
+
 def restore(storage, data: bytes) -> dict:
     """Palauttaa varmuuskopion. Nykyiset tiedot siirretään ensin talteen kansioon
     'ennen_palautusta_<aika>', joten mitään ei menetetä."""
     meta = inspect_backup(data)
     z = zipfile.ZipFile(io.BytesIO(data))
+    if sum(i.file_size for i in z.infolist()) > _PALAUTUS_ENINTAAN:
+        raise ValueError("Varmuuskopio on liian suuri palautettavaksi.")
     keep = storage.dir / f"ennen_palautusta_{time.strftime('%Y-%m-%d_%H%M%S')}"
     keep.mkdir()
     storage.close()
@@ -100,7 +108,9 @@ def restore(storage, data: bytes) -> dict:
         (storage.dir / sub).mkdir(exist_ok=True)
     for info in z.infolist():
         name = info.filename
-        if name.endswith("/") or name in (TIEDOT, VANHA_VARMUUSKOPIOTIEDOT) or ".." in name or name.startswith("/"):
+        # Vain varmuuskopioon kuuluvat tiedostot palautetaan, ja vain datakansioon: muutettu tai väärennetty varmuuskopio
+        # ei voi kirjoittaa muualle eikä korvata muita ohjelman tiedostoja (esimerkiksi istuntoavainta).
+        if name in (TIEDOT, VANHA_VARMUUSKOPIOTIEDOT) or not _PALAUTETTAVAT.fullmatch(name):
             continue
         target = storage.dir / (TIETOKANTA if name == VANHA_TIETOKANTA else name)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -115,6 +125,7 @@ def restore(storage, data: bytes) -> dict:
     if s_path.exists():
         try:
             s = json.loads(s_path.read_text(encoding="utf-8"))
+            s.pop("logo", None)             # logo vain palautetusta tiedostosta, ei muuta polkua laitteelta
             for lg in storage.dir.glob("logo.*"):
                 s["logo"] = str(lg)
             s_path.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -69,6 +69,22 @@ def test_palvelimen_ja_mittauksen_viestit():
     _tarkista(tekstit, "python")
 
 
+def test_akveri_palvelun_viestit():
+    """akveri.fi-palvelun virheilmoitukset näkyvät sovelluksessa sellaisenaan, joten ne käännetään sovelluksessa."""
+    tekstit = []
+    for nimi in ("lib/sovellus.js", "lib/apu.js", "server.js"):
+        lahde = (JUURI / "palvelin" / nimi).read_text(encoding="utf-8")
+        loydot = [m.group(2) for m in re.finditer(r"(?:new Virhe|VT)\((['`])((?:(?!\1).)*)\1", lahde)]
+        loydot += re.findall(r"virhe: '([^']*)'", lahde)
+        for t in loydot:
+            # ${ehto ? 'a' : 'b'} → kumpikin muoto, muut ${...} → {}
+            m = re.search(r"\$\{[^{}]*\?\s*'([^']*)'\s*:\s*'([^']*)'\}", t)
+            muodot = [t[:m.start()] + v + t[m.end():] for v in m.groups()] if m else [t]
+            tekstit += [re.sub(r"\$\{(?:[^{}]|\([^()]*\))*\}", "{}", x) for x in muodot]
+    assert len(tekstit) > 40
+    _tarkista(tekstit, "akveri.fi-palvelu")
+
+
 def test_nimet_ja_syyt():
     from akveri import hkmc, mg, vin, profiles
     from akveri.recorder import TYYPIT, VAIHEET

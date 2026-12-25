@@ -272,9 +272,10 @@ class MainActivity : ComponentActivity() {
                     val c = URL("$BASE/api/tietoja").openConnection() as HttpURLConnection
                     c.connectTimeout = 1000
                     c.readTimeout = 2000
-                    if (c.responseCode == 200) {
+                    if (c.responseCode == 200 && UsbBridge.istunto.isNotEmpty()) {
                         runOnUiThread {
-                            web.loadUrl(BASE)
+                            // Avain evästeeksi: ohjelma vastaa vain tämän sovelluksen omalle näkymälle
+                            web.loadUrl("$BASE/?istunto=${Uri.encode(UsbBridge.istunto)}")
                             splash.visibility = View.GONE
                         }
                         runOnUiThread { pageReady = true }
@@ -304,11 +305,13 @@ class MainActivity : ComponentActivity() {
         thread(name = "akveri-lataus") {
             try {
                 val c = URL(url).openConnection() as HttpURLConnection
+                c.setRequestProperty(UsbBridge.ISTUNTO_OTSAKE, UsbBridge.istunto)
                 c.readTimeout = 180_000
                 if (c.responseCode != 200) throw Exception(Kieli.t(this, "Tiedostoa ei voitu muodostaa (${c.responseCode}).", "The file could not be created (${c.responseCode}).", "Filen kunde inte skapas (${c.responseCode})."))
                 val disp = c.getHeaderField("Content-Disposition") ?: ""
-                val name = Regex("filename=\"?([^\";]+)").find(disp)?.groupValues?.get(1)
-                    ?: Uri.parse(url).lastPathSegment ?: "akveri"
+                // Vain tiedostonimi (ei kansioita): tiedosto tallentuu aina sovelluksen vientikansioon
+                val name = File(Regex("filename=\"?([^\";]+)").find(disp)?.groupValues?.get(1)
+                    ?: Uri.parse(url).lastPathSegment ?: "akveri").name.ifBlank { "akveri" }
                 val mime = (c.contentType ?: "application/octet-stream").substringBefore(";")
                 val bytes = c.inputStream.use { it.readBytes() }
 

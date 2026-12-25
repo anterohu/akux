@@ -4,8 +4,8 @@
 //   node sivut.js  → kirjoittaa sivusto/<sivu>.html, <sivu>-en.html ja <sivu>-sv.html.
 // Testi varmistaa, että tiedostot vastaavat tätä lähdettä.
 //
-// Käyttöehdot ja tietosuojaseloste: hallinnassa muokattu teksti korvaa suomenkielisen oletustekstin. Englannin- ja
-// ruotsinkieliset versiot ovat tässä tiedostossa, ja ne päivitetään tänne, jos suomenkielistä tekstiä muutetaan.
+// Käyttöehdot ja tietosuojaseloste: hallinnassa muokattu teksti korvaa saman kielen oletustekstin. Editoriin
+// esitäytetään voimassa oleva teksti (muokattavaTeksti), joten muokkaus alkaa aina ajantasaisesta versiosta.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -239,14 +239,14 @@ const TEKSTIT = {
 <li><b>Ostot:</b> Google Playn tilausnumero, ostettu tuote ja ostoaika. Maksutiedot käsittelee Google, eikä niitä välitetä AKVERIlle.</li>
 <li><b>Rekisteröidyt raportit:</b> raportin tunnus, mittauksen tyyppi ja aika, auton merkki ja malli, valmistenumeron kolme ensimmäistä ja kuusi viimeistä merkkiä, valmistenumeron tiiviste, mittarilukema, mittaustulokset, raakadatan tarkiste sekä mittauksen suorittajaksi ilmoitettu nimi tai yritys, joka näkyy myös tarkistussivulla. Rekisterikilpeä tai auton omistajaa ei tallenneta palveluun.</li>
 <li><b>Yhteydenotot:</b> lomakkeella lähetetty nimi, sähköpostiosoite ja viesti.</li>
-<li><b>Tekniset lokit:</b> IP-osoite käsitellään väliaikaisesti väärinkäytösten estämiseksi (pyyntöjen rajoitus).</li>
+<li><b>Tekniset lokit ja tietoturva:</b> IP-osoite käsitellään väliaikaisesti väärinkäytösten estämiseksi (pyyntöjen rajoitus). Jos pyynnöissä havaitaan väärinkäytökseen tai murtoyritykseen viittaavaa toimintaa, tapahtuma, IP-osoite ja mahdollinen sovelluksen tilitunnus tallennetaan tietoturvalokiin, ja osoite voidaan estää. Tietoturvaloki poistuu automaattisesti 90 päivän kuluttua.</li>
 </ul>
 <h2>Käsittelyn tarkoitus ja peruste</h2>
-<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous), yhteydenottoihin ja ongelmailmoituksiin vastaamiseksi ja niiden perusteella ohjelmiston kehittämiseen (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus). Tietojen perusteella ei tehdä automaattisia päätöksiä eikä profilointia.</p>
+<p>Tietoja käsitellään palvelun toimittamiseksi (sopimus), krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus), raporttien aitouden tarkistamiseksi (oikeutettu etu: raportin vastaanottajan mahdollisuus varmistaa raportin aitous), yhteydenottoihin ja ongelmailmoituksiin vastaamiseksi ja niiden perusteella ohjelmiston kehittämiseen (oikeutettu etu), palvelun tietoturvan varmistamiseksi ja väärinkäytösten estämiseksi (oikeutettu etu) sekä suostumuksella lähetettyjen mittaustiedostojen käyttämiseksi ohjelmiston kehittämiseen (suostumus). Selvästi koneellisten murtoyritysten lyhytaikaista automaattista estoa lukuun ottamatta tietojen perusteella ei tehdä automaattisia päätöksiä eikä profilointia.</p>
 <h2>Säilytysaika</h2>
-<p>Sovelluksen tili säilyy, kunnes poistat sen. Rekisteröity raportti säilytetään, jotta sen voi tarkistaa myös myöhemmin auton myynnin yhteydessä, kuitenkin enintään kymmenen vuotta. Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan. Yhteydenotot poistetaan, kun asia on käsitelty, viimeistään kahden vuoden kuluttua.</p>
+<p>Sovelluksen tili säilyy, kunnes poistat sen. Rekisteröity raportti säilytetään, jotta sen voi tarkistaa myös myöhemmin auton myynnin yhteydessä, kuitenkin enintään kymmenen vuotta. Krediittien kirjanpito säilytetään kirjanpitolain edellyttämän ajan. Yhteydenotot poistetaan puolen vuoden kuluttua asian käsittelystä, viimeistään kahden vuoden kuluttua.</p>
 <h2>Ongelmailmoitukset</h2>
-<p>Jos lähetät sovelluksesta ongelmailmoituksen, tallennamme kuvauksesi, sovelluksen version sekä auton merkin ja mallin. Sähköpostiosoite tallennetaan vain, jos annat sen, ja sitä käytetään vain ilmoitukseen vastaamiseen. Mittaustiedosto liitetään vain, jos valitset sen. Siinä on auton valmistenumero ja mittauksen tiedot. Ilmoituksia ja liitteitä käytetään ongelman selvittämiseen ja ohjelmiston kehittämiseen. Ilmoitukset ja liitteet poistetaan 12 kuukauden kuluttua, ja voit pyytää niiden poistamista aiemmin.</p>
+<p>Jos lähetät sovelluksesta ongelmailmoituksen, tallennamme kuvauksesi, sovelluksen version sekä auton merkin ja mallin. Sähköpostiosoite tallennetaan vain, jos annat sen, ja sitä käytetään vain ilmoitukseen vastaamiseen. Mittaustiedosto liitetään vain, jos valitset sen. Siinä on auton valmistenumero ja mittauksen tiedot. Samoin kuvakaappaus liitetään vain, jos valitset sen. Ilmoituksia ja liitteitä käytetään ongelman selvittämiseen ja ohjelmiston kehittämiseen. Ilmoitukset ja liitteet poistetaan 12 kuukauden kuluttua ja tilin poiston yhteydessä, ja voit pyytää niiden poistamista aiemmin.</p>
 <h2>Anonyymi mittausaineisto</h2>
 <p>Jokaisesta rekisteröidystä mittauksesta tallennetaan erikseen anonyymi aineisto ohjelmiston kehittämistä varten: auton merkki, malli ja vuosimalli, akkutyyppi, mittaustyyppi, mittauksen kuukausi, mittarilukema tuhannen kilometrin tarkkuudella, mittaustulokset sekä mittauksen aikasarja (aika mittauksen alusta, akun jännite, virta, varaus ja lämpötilat, kennoryhmien jännitteet ja mittauksen vaiheet). Aineistossa ei ole raportin tunnusta, tilitunnusta, valmistenumeroa, rekisterinumeroa, mittauksen suorittajaa eikä kellonaikaa, ja se tallennetaan satunnaisessa järjestyksessä erillään raporteista. Aineistoa ei voi yhdistää raporttiin, autoon tai henkilöön, joten se ei ole henkilötietoa eikä poistu tietojen poiston yhteydessä.</p>
 <p>Lisäksi jokaisesta mittauksesta, myös keskeytetystä, tallennetaan anonyymisti, mihin tietoihin auto vastasi ja mihin ei, käytetty sovitin ja kuinka moni viesti hylättiin virheellisenä. Valmistenumerosta tallennetaan vain 8 ensimmäistä merkkiä, jotka kertovat valmistajan ja mallin. Tietoa käytetään eri automallien yhteensopivuuden parantamiseen.</p>
@@ -270,14 +270,14 @@ const TEKSTIT = {
 <li><b>Purchases:</b> the Google Play order number, the product purchased and the time of purchase. Payment details are processed by Google and are not passed on to AKVERI.</li>
 <li><b>Registered reports:</b> the report ID, the test type and time, the car's make and model, the first three and last six characters of the VIN, a hash of the VIN, the odometer reading, the test results, a checksum of the raw data and the name or company given as having carried out the test, which is also shown on the verification page. The registration plate and the car's owner are not stored in the service.</li>
 <li><b>Messages:</b> the name, email address and message sent with the contact form.</li>
-<li><b>Technical logs:</b> IP addresses are processed temporarily to prevent misuse (rate limiting).</li>
+<li><b>Technical logs and security:</b> IP addresses are processed temporarily to prevent misuse (rate limiting). If requests indicate misuse or an intrusion attempt, the event, the IP address and any app account ID are stored in a security log, and the address may be blocked. The security log is deleted automatically after 90 days.</li>
 </ul>
 <h2>Purpose and legal basis</h2>
-<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine), to reply to messages and problem reports and to develop the software based on them (legitimate interest) and to use measurement files sent with consent for developing the software (consent). No automated decisions or profiling are based on the data.</p>
+<p>Data is processed to provide the service (contract), to keep records of credits (legal obligation and contract), to verify that reports are genuine (legitimate interest: the recipient of a report can confirm that it is genuine), to reply to messages and problem reports and to develop the software based on them (legitimate interest), to keep the service secure and prevent misuse (legitimate interest) and to use measurement files sent with consent for developing the software (consent). Apart from short automatic blocking of clearly automated intrusion attempts, no automated decisions or profiling are based on the data.</p>
 <h2>Retention</h2>
-<p>The app account is kept until you delete it. A registered report is kept so that it can also be verified later when the car is sold, but for no longer than ten years. Records of credits are kept for the period required by the Finnish Accounting Act. Messages are deleted once the matter has been dealt with, at the latest after two years.</p>
+<p>The app account is kept until you delete it. A registered report is kept so that it can also be verified later when the car is sold, but for no longer than ten years. Records of credits are kept for the period required by the Finnish Accounting Act. Messages are deleted six months after the matter has been dealt with, and at the latest after two years.</p>
 <h2>Problem reports</h2>
-<p>If you send a problem report from the app, we store your description, the app version and the car's make and model. The email address is stored only if you provide it, and it is used only to reply to the report. The measurement file is attached only if you choose so. It contains the car's VIN and the measurement data. Reports and attachments are used to investigate the problem and to develop the software. Reports and attachments are deleted after 12 months, and you can ask for earlier deletion.</p>
+<p>If you send a problem report from the app, we store your description, the app version and the car's make and model. The email address is stored only if you provide it, and it is used only to reply to the report. The measurement file is attached only if you choose so. It contains the car's VIN and the measurement data. Likewise, a screenshot is attached only if you choose so. Reports and attachments are used to investigate the problem and to develop the software. Reports and attachments are deleted after 12 months and when the account is deleted, and you can ask for earlier deletion.</p>
 <h2>Anonymous test data</h2>
 <p>For each registered test, anonymous data is stored separately for developing the software: the car's make, model and model year, battery type, test type, the month of the test, the odometer reading rounded to the nearest thousand kilometres, the test results and the time series of the test (time from the start of the test, battery voltage, current, state of charge and temperatures, cell group voltages and the phases of the test). The data contains no report ID, account ID, VIN, registration plate, name of the person who carried out the test or clock time, and it is stored in random order separately from the reports. It cannot be linked to a report, a car or a person, so it is not personal data and is not removed when data is deleted.</p>
 <p>In addition, for every measurement, including interrupted ones, we store anonymously which data the car responded to and which it did not, the adapter used and how many messages were rejected as faulty. Only the first 8 characters of the VIN are stored, which identify the manufacturer and model. The data is used to improve compatibility with different car models.</p>
@@ -301,14 +301,14 @@ const TEKSTIT = {
 <li><b>Köp:</b> Google Plays ordernummer, den köpta produkten och tidpunkten för köpet. Betalningsuppgifterna hanteras av Google och lämnas inte ut till AKVERI.</li>
 <li><b>Registrerade rapporter:</b> rapportens kod, testtyp och tidpunkt, bilens märke och modell, chassinumrets tre första och sex sista tecken, en hash av chassinumret, mätarställningen, testresultaten, en kontrollsumma för rådata samt det namn eller företag som angetts som utförare av testet, vilket också visas på kontrollsidan. Registreringsskylten och bilens ägare sparas inte i tjänsten.</li>
 <li><b>Kontakter:</b> namn, e-postadress och meddelande som skickats via kontaktformuläret.</li>
-<li><b>Tekniska loggar:</b> IP-adresser behandlas tillfälligt för att förhindra missbruk (begränsning av förfrågningar).</li>
+<li><b>Tekniska loggar och säkerhet:</b> IP-adresser behandlas tillfälligt för att förhindra missbruk (begränsning av förfrågningar). Om förfrågningarna tyder på missbruk eller intrångsförsök sparas händelsen, IP-adressen och ett eventuellt konto-ID för appen i en säkerhetslogg, och adressen kan blockeras. Säkerhetsloggen raderas automatiskt efter 90 dagar.</li>
 </ul>
 <h2>Ändamål och rättslig grund</h2>
-<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta), för att svara på kontakter och felanmälningar och utveckla programvaran utifrån dem (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke). Uppgifterna används inte för automatiserade beslut eller profilering.</p>
+<p>Uppgifterna behandlas för att tillhandahålla tjänsten (avtal), för bokföringen av krediter (rättslig förpliktelse och avtal), för att kontrollera att rapporter är äkta (berättigat intresse: mottagaren av en rapport kan försäkra sig om att den är äkta), för att svara på kontakter och felanmälningar och utveckla programvaran utifrån dem (berättigat intresse), för att skydda tjänstens säkerhet och förhindra missbruk (berättigat intresse) och för att använda mätfiler som skickats med samtycke för utveckling av programvaran (samtycke). Med undantag för kortvarig automatisk blockering av uppenbart automatiserade intrångsförsök används uppgifterna inte för automatiserade beslut eller profilering.</p>
 <h2>Lagringstid</h2>
-<p>Appkontot sparas tills du raderar det. En registrerad rapport sparas så att den kan kontrolleras även senare när bilen säljs, dock högst tio år. Bokföringen av krediter sparas den tid som bokföringslagen kräver. Kontakter raderas när ärendet har behandlats, senast efter två år.</p>
+<p>Appkontot sparas tills du raderar det. En registrerad rapport sparas så att den kan kontrolleras även senare när bilen säljs, dock högst tio år. Bokföringen av krediter sparas den tid som bokföringslagen kräver. Kontakter raderas ett halvår efter att ärendet har behandlats, senast efter två år.</p>
 <h2>Problemrapporter</h2>
-<p>Om du skickar en problemrapport från appen sparas din beskrivning, appversionen samt bilens märke och modell. E-postadressen sparas endast om du anger den, och den används bara för att svara på rapporten. Mätfilen bifogas endast om du väljer det. Den innehåller bilens chassinummer och mätuppgifterna. Rapporter och bilagor används för att utreda problemet och för att utveckla programvaran. Rapporter och bilagor raderas efter 12 månader, och du kan begära att de raderas tidigare.</p>
+<p>Om du skickar en problemrapport från appen sparas din beskrivning, appversionen samt bilens märke och modell. E-postadressen sparas endast om du anger den, och den används bara för att svara på rapporten. Mätfilen bifogas endast om du väljer det. Den innehåller bilens chassinummer och mätuppgifterna. På samma sätt bifogas en skärmbild endast om du väljer det. Rapporter och bilagor används för att utreda problemet och för att utveckla programvaran. Rapporter och bilagor raderas efter 12 månader och när kontot raderas, och du kan begära att de raderas tidigare.</p>
 <h2>Anonyma mätdata</h2>
 <p>För varje registrerat test sparas separat anonyma uppgifter för utveckling av programvaran: bilens märke, modell och årsmodell, batterityp, testtyp, testmånad, mätarställning avrundad till närmaste tusen kilometer, testresultaten och testets tidsserie (tid från testets början, batteriets spänning, ström, laddningsnivå och temperaturer, cellgruppernas spänningar och testets faser). Uppgifterna innehåller ingen rapportkod, inget konto-id, inget chassinummer, ingen registreringsskylt, inte namnet på den som utfört testet och inget klockslag, och de sparas i slumpmässig ordning skilt från rapporterna. De kan inte kopplas till en rapport, en bil eller en person och är därför inte personuppgifter och raderas inte när uppgifter raderas.</p>
 <p>Dessutom sparas anonymt för varje mätning, även avbrutna, vilka uppgifter bilen svarade på och vilka inte, den adapter som användes och hur många meddelanden som avvisades som felaktiga. Av chassinumret sparas endast de 8 första tecknen, som anger tillverkare och modell. Uppgifterna används för att förbättra kompatibiliteten med olika bilmodeller.</p>
@@ -377,7 +377,7 @@ function hyllyksi(nimi, kieli, teksti) {
 
 // Oletustekstien voimaantulopäivä. Päivitä, kun käyttöehtojen tai tietosuojaselosteen sisältö muuttuu.
 // Hallinnassa muokatulle tekstille näytetään sen tallennuspäivä (sivusto.js).
-const VOIMASSA = { fi: 'Voimassa 24.12.2026 alkaen.', en: 'Effective from 24 December 2026.', sv: 'Gäller från och med den 24 december 2026.' };
+const VOIMASSA = { fi: 'Voimassa 25.12.2026 alkaen.', en: 'Effective from 25 December 2026.', sv: 'Gäller från och med den 25 december 2026.' };
 const SIVUT = ['tarkista', 'yhteystiedot', 'ehdot', 'tietosuoja'];
 const TIEDOSTO = (sivu, kieli) => kieli === 'fi' ? `${sivu}.html` : `${sivu}-${kieli}.html`;
 
@@ -393,9 +393,9 @@ function sivu(nimi, kieli, hylly = false) {
     sisalto = t.sisalto.replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])
       .replace('AIHEET', (t.aiheet || []).map((a, i) => (hylly && i === 2 ? '' : `<option value="${e(TEKSTIT.yhteystiedot.fi.aiheet[i])}">${e(a)}</option>`)).join(''));
   } else {
-    // Käyttöehdot ja tietosuojaseloste: suomenkielinen teksti voidaan korvata hallinnassa muokatulla (data-asiakirja).
-    sisalto = `<section class="leveys"><article class="proosa"${kieli === 'fi' ? ` data-asiakirja="${nimi}"` : ''}>
-<h1>${e(t.h1)}</h1><p class="paivays" id="asiakirja-versio">${e([VOIMASSA[kieli], t.huomio].filter(Boolean).join(' '))}</p>
+    // Käyttöehdot ja tietosuojaseloste: kunkin kielen teksti voidaan korvata hallinnassa muokatulla (data-asiakirja).
+    sisalto = `<section class="leveys"><article class="proosa" data-asiakirja="${nimi}">
+<h1>${e(t.h1)}</h1><p class="paivays" id="asiakirja-versio"${t.huomio ? ` data-huomio="${e(t.huomio)}"` : ''}>${e([VOIMASSA[kieli], t.huomio].filter(Boolean).join(' '))}</p>
 <div class="asiakirja-teksti">
 ${(hylly ? hyllyksi(nimi, kieli, t.teksti) : t.teksti).replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])}
 </div></article></section>`;
@@ -447,7 +447,33 @@ function tiedostot() {
 // Reitit server.js:lle: osoite → tiedosto
 function reitit() { return Object.fromEntries(kaikki().map(s => [s.polku, s.tiedosto])); }
 
-module.exports = { kaikki, tiedostot, reitit, TEKSTIT };
+// Hallinnan asiakirjaeditoriin esitäytettävä teksti: suomenkielinen oletusteksti editorin muotoilulla
+// ("## otsikko", kappaleet, "- " luettelo, **lihavointi**, {{yhteystieto}} ja [[yhteystieto|teksti]], joka näkyy vain,
+// jos yhteystieto on asetettu). Sama teksti piirretään sivulle täsmälleen kuten oletusteksti.
+function muokattavaTeksti(nimi, hylly = false, kieli = 'fi') {
+  const t = TEKSTIT[nimi][kieli];
+  let x = hylly ? hyllyksi(nimi, kieli, t.teksti) : t.teksti;
+  x = x.replace(/<span data-yt-rivi="(\w+)">([\s\S]*?)<\/span>(?=<span data-yt-rivi|[.,;:\s])/g, (m, k, sis) => `[[${k}|${sis}]]`);
+  x = x.replace(/<span data-yt="(\w+)"[^>]*>[^<]*<\/span>/g, (m, k) => `{{${k}}}`);
+  x = x.replace(/<a [^>]*>([^<]*)<\/a>/g, '$1').replace(/<b>([\s\S]*?)<\/b>/g, '**$1**');
+  const lohkot = [];
+  // Otsikon tunniste (sovelluksen linkit osioihin, esim. #kehitys) säilyy muodossa "## Otsikko {#tunniste}".
+  const loydetyt = [];
+  for (const m of x.matchAll(/<h2(?: id="([\w-]+)")?>([\s\S]*?)<\/h2>|<p>([\s\S]*?)<\/p>|<ul>([\s\S]*?)<\/ul>/g)) {
+    loydetyt.push(m[0]);
+    if (m[2] !== undefined) lohkot.push('## ' + m[2].trim() + (m[1] ? ` {#${m[1]}}` : ''));
+    else if (m[3] !== undefined) lohkot.push(m[3].replace(/\s*\n\s*/g, ' ').trim());
+    else lohkot.push([...m[4].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(l => '- ' + l[1].replace(/\s*\n\s*/g, ' ').trim()).join('\n'));
+  }
+  // Kaikki teksti on muunnettu: jäljelle ei saa jäädä mitään (muuten osa tekstistä katoaisi editorista)
+  let jaljella = x; for (const l of loydetyt) jaljella = jaljella.replace(l, '');
+  if (jaljella.trim()) throw new Error(`Asiakirjan ${nimi} (${kieli}) oletustekstiä ei voitu muuntaa: ${jaljella.trim().slice(0, 80)}`);
+  const teksti = lohkot.join('\n\n').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  if (/<[a-z\/]/i.test(teksti)) throw new Error(`Asiakirjan ${nimi} oletustekstissä on muuntamatonta merkintää`);
+  return teksti;
+}
+
+module.exports = { kaikki, tiedostot, reitit, TEKSTIT, muokattavaTeksti };
 
 if (require.main === module) {
   for (const s of tiedostot()) fs.writeFileSync(path.join(__dirname, 'sivusto', s.tiedosto), s.sisalto);

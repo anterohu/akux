@@ -31,6 +31,7 @@ class AkveriSovellusTest {
 
     private fun request(path: String, body: String? = null, timeout: Int = 30_000): Pair<Int, ByteArray> {
         val c = URL(base + path).openConnection() as HttpURLConnection
+        c.setRequestProperty(UsbBridge.ISTUNTO_OTSAKE, UsbBridge.istunto)
         c.connectTimeout = 3000
         c.readTimeout = timeout
         if (body != null) {
@@ -73,7 +74,10 @@ class AkveriSovellusTest {
 
     @Test
     fun kokoMittausketju() {
-        assertTrue("Palvelin ei käynnistynyt", waitFor(240) { request("/api/tietoja").first == 200 })
+        assertTrue("Palvelin ei käynnistynyt", waitFor(240) { UsbBridge.istunto.isNotEmpty() && request("/api/tietoja").first == 200 })
+        // Muut sovellukset eivät pääse ohjelmaan ilman istuntoavainta
+        val ilman = URL("$base/api/tila").openConnection() as HttpURLConnection
+        assertEquals("Ohjelma vastasi ilman istuntoavainta", 401, ilman.responseCode)
         val info = json("/api/tietoja")
         assertEquals("android", info.getString("alusta"))
 

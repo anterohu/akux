@@ -42,6 +42,7 @@
   function asetaHylly(h) {
     HYLLY = !!h;
     document.body.classList.toggle('hylly', HYLLY);
+    naytaAsiakirja();   // editorin oletusteksti myynnin tai hyllyn mukaan
     document.querySelectorAll('[data-hylly]').forEach(function (b) { b.textContent = b.getAttribute(HYLLY ? 'data-hylly' : 'data-myynti'); });
     // Valikon vaihtoehto poistetaan kokonaan (piilotettu vaihtoehto näkyisi osassa selaimia ja ruudunlukijoissa).
     var s = $('#testi-suodatin');
@@ -181,21 +182,63 @@
     var p = $('#huolto-nyt'); p.textContent = 'Nyt: ' + HUOLTO_KUVAUS[h.tila] + (h.muutettu ? ' Muutettu ' + aika(h.muutettu) + '.' : '');
     p.className = 'paivays' + (h.tila === 'pois' ? '' : ' huomio-teksti');
   }
+  document.addEventListener('submit', function (e) {
+    if (e.target && e.target.id === 'palautehaku') { e.preventDefault(); LATAA.tietosuoja(); }
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'palaute-kaikki') { $('#palaute-tili').value = ''; LATAA.tietosuoja(); }
+  });
   var LATAA = {
+    tietoturva: function () {
+      var s = $('#tt-suodatin').value;
+      api('/tietoturva' + (s === 'avoimet' ? '?avoimet=1' : s ? '?taso=' + s : '')).then(function (d) {
+        $('#tt-ilmoitukset').checked = d.asetukset.ilmoitukset; $('#tt-autoesto').checked = d.asetukset.autoesto;
+        $('#tt-omaip').textContent = 'Oma osoitteesi nyt: ' + d.omaIp + '. Omaa osoitetta ei voi estää.';
+        taulu($('#estotaulu'), ['IP-osoite', 'Estetty', 'Päättyy', 'Syy', ''], d.estot, function (e) {
+          var tr = el('tr'); solu(tr, e.ip); solu(tr, aika(e.lisatty)); solu(tr, e.asti ? aika(e.asti) : 'Pysyvä'); solu(tr, e.syy || '–');
+          var t = el('td'); t.appendChild(nappi('Poista esto', function () { api('/tietoturva/esto', { method: 'DELETE', body: { ip: e.ip } }).then(LATAA.tietoturva).catch(virhe()); })); tr.appendChild(t);
+          return tr;
+        });
+        taulu($('#tapahtumataulu'), ['Viimeksi', 'Taso', 'Tapahtuma', '#Määrä', 'IP-osoite', 'Tili', 'Lisätieto', ''], d.rivit, function (r) {
+          var tr = el('tr'); if (r.kasitelty) tr.className = 'himmea';
+          solu(tr, aika(r.viimeksi));
+          var tt = el('td'); tt.appendChild(el('span', r.taso === 'vakava' ? 'Vakava' : 'Huomio', 'merkki ' + (r.taso === 'vakava' ? 'virhe' : 'varoitus'))); tr.appendChild(tt);
+          var n = el('td'); n.appendChild(el('b', r.nimi)); n.appendChild(el('br')); n.appendChild(el('span', r.ohje, 'paivays'));
+          if (r.estetty) { n.appendChild(el('br')); n.appendChild(el('span', 'Osoite estettiin automaattisesti.', 'huomio-teksti')); }
+          if (r.ilmoitettu) { n.appendChild(el('br')); n.appendChild(el('span', 'Ilmoitettu sähköpostiin.', 'paivays')); }
+          tr.appendChild(n);
+          solu(tr, String(r.maara), 'luku'); solu(tr, r.ip || '–'); solu(tr, r.tili || r.kayttaja || '–');
+          var l = el('td'); l.style.whiteSpace = 'pre-wrap'; l.textContent = [r.polku, r.lisatieto].filter(Boolean).join('\n') || '–'; tr.appendChild(l);
+          var t = el('td');
+          t.appendChild(nappi(r.kasitelty ? 'Avaa' : 'Käsitelty', function () { api('/tietoturva/' + r.id, { method: 'POST', body: { kasitelty: !r.kasitelty } }).then(LATAA.tietoturva).catch(virhe()); }));
+          if (r.ip && r.ip !== d.omaIp && !d.estot.some(function (e) { return e.ip === r.ip; })) {
+            t.appendChild(document.createTextNode(' '));
+            t.appendChild(nappi('Estä 24 h', function () { api('/tietoturva/esto', { method: 'POST', body: { ip: r.ip, kesto: '24h', syy: r.nimi } }).then(function () { ilmoita('Osoite ' + r.ip + ' estettiin 24 tunniksi.', true); LATAA.tietoturva(); }).catch(virhe()); }, 'vaara'));
+          }
+          tr.appendChild(t);
+          return tr;
+        });
+      }).catch(virhe());
+    },
     tietosuoja: function () {
-      api('/palautteet').then(function (d) {
-        taulu($('#palautetaulu'), ['Aika', 'Auto', 'Mittaus', 'Kuvaus', 'Sähköposti', 'Liite', ''], d.palautteet, function (p) {
+      var tiliHaku = ($('#palaute-tili') && $('#palaute-tili').value || '').trim();
+      api('/palautteet' + (tiliHaku ? '?tili=' + encodeURIComponent(tiliHaku) : '')).then(function (d) {
+        taulu($('#palautetaulu'), ['Aika', 'Auto', 'Mittaus', 'Kuvaus', 'Sähköposti', 'Liitteet', ''], d.palautteet, function (p) {
           var tr = el('tr'); if (p.kasitelty) tr.className = 'himmea';
           solu(tr, aika(p.aika)); solu(tr, [p.merkki, p.malli].filter(Boolean).join(' ') || '–');
           solu(tr, [p.mittaustyyppi, p.tila].filter(Boolean).join(', ') || '–');
           var k = el('td'); k.style.whiteSpace = 'pre-wrap'; k.textContent = p.kuvaus + (p.versio ? '\n(versio ' + p.versio + (p.laite ? ', ' + p.laite : '') + ')' : ''); tr.appendChild(k);
           var s = el('td'); if (p.sahkoposti) { var a = el('a', p.sahkoposti); a.href = 'mailto:' + p.sahkoposti + '?subject=' + encodeURIComponent('AKVERI: ilmoituksesi'); s.appendChild(a); } else s.textContent = '–'; tr.appendChild(s);
-          var l = el('td'); if (p.liite) { var la = el('a', 'Lataa'); la.href = '/api/hallinta/palautteet/' + p.id + '/liite'; l.appendChild(la); } else l.textContent = '–'; tr.appendChild(l);
+          var l = el('td');
+          if (p.liite) { var la = el('a', 'Mittaustiedosto'); la.href = '/api/hallinta/palautteet/' + p.id + '/liite'; l.appendChild(la); }
+          if (p.kuva) { if (p.liite) l.appendChild(el('br')); var ka = el('a', 'Kuvakaappaus'); ka.href = '/api/hallinta/palautteet/' + p.id + '/kuva'; l.appendChild(ka); }
+          if (!p.liite && !p.kuva) l.textContent = '–';
+          tr.appendChild(l);
           var t = el('td');
           var kb = el('button', p.kasitelty ? 'Avaa uudelleen' : 'Käsitelty', 'nappi pieni'); kb.type = 'button';
           kb.addEventListener('click', function () { api('/palautteet/' + p.id + '/kasitelty', { method: 'POST', body: { kasitelty: !p.kasitelty } }).then(LATAA.tietosuoja).catch(virhe()); });
           var pb = el('button', 'Poista', 'nappi pieni vaara'); pb.type = 'button';
-          pb.addEventListener('click', function () { if (confirm('Poistetaanko ilmoitus ja sen liite?')) api('/palautteet/' + p.id, { method: 'DELETE' }).then(LATAA.tietosuoja).catch(virhe()); });
+          pb.addEventListener('click', function () { if (confirm('Poistetaanko ilmoitus ja sen liitteet?')) api('/palautteet/' + p.id, { method: 'DELETE' }).then(LATAA.tietosuoja).catch(virhe()); });
           t.appendChild(kb); t.appendChild(document.createTextNode(' ')); t.appendChild(pb); tr.appendChild(t);
           return tr;
         });
@@ -246,6 +289,8 @@
         else if (!d.kirjanpitoEhja) ul.appendChild(el('li', 'VAROITUS: palvelimen tietojen tarkisteketju ei täsmää. Tietoja on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
         ul.appendChild(el('li', d.viimeisinVarmuuskopio ? 'Viimeisin varmuuskopio: ' + d.viimeisinVarmuuskopio : 'Varmuuskopiota ei ole vielä otettu.'));
         if (d.testitilit && d.testitilit.length) ul.appendChild(el('li', 'Testitilejä käytössä: ' + d.testitilit.join(', ') + (HYLLY ? '. Niiden mittaukset näkyvät tarkistussivulla testimittauksina.' : '. Niiden mittaukset eivät kuluta krediittejä ja näkyvät tarkistussivulla testimittauksina.') + ' Esittelytila ja esimerkkiautot näkyvät sovelluksessa vain testitileillä. Testimittauksia 30 pv: ' + d.testimittaukset30 + '.'));
+        if (d.tietoturva) ul.appendChild(el('li', d.tietoturva.vakavat ? 'VAROITUS: käsittelemättömiä vakavia tietoturvatapahtumia ' + d.tietoturva.vakavat + '. Katso Tietoturva-välilehti.'
+          : 'Tietoturva: ei käsittelemättömiä vakavia tapahtumia' + (d.tietoturva.kasittelemattomat ? ' (huomioita ' + d.tietoturva.kasittelemattomat + ')' : '') + (d.tietoturva.estot ? ', estettyjä osoitteita ' + d.tietoturva.estot : '') + '.'));
         ul.appendChild(el('li', 'Palvelimen versio: ' + (d.versio || 'tuntematon')));
         h.appendChild(ul);
       }).catch(virhe());
@@ -292,7 +337,7 @@
         $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
         $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || '';
-        asiakirjat = a.asiakirjat || {}; naytaAsiakirja();
+        asiakirjat = a.asiakirjat || {}; if (a.oletusasiakirjat) oletusasiakirjat = a.oletusasiakirjat; naytaAsiakirja();
         naytaHuolto(a.huoltotila); naytaPosti(a.posti);
       }).catch(virhe());
     },
@@ -427,8 +472,14 @@
       return tr;
     });
   }
-  var asiakirjat = {};
-  function naytaAsiakirja() { var a = asiakirjat[$('#ak-tyyppi').value]; $('#ak-teksti').value = a && a.teksti || ''; }
+  var asiakirjat = {}, oletusasiakirjat = {};
+  // Editorissa näkyy aina voimassa oleva teksti: muokattu teksti tai, jos sitä ei ole, ohjelman oletusteksti.
+  function oletusAsiakirja() { var o = (oletusasiakirjat[$('#ak-tyyppi').value] || {})[$('#ak-kieli').value]; return o ? (HYLLY ? o.hylly : o.myynti) : ''; }
+  function naytaAsiakirja() {
+    var a = (asiakirjat[$('#ak-tyyppi').value] || {})[$('#ak-kieli').value];
+    $('#ak-teksti').value = a && a.teksti || oletusAsiakirja();
+    $('#ak-tila').textContent = a && a.teksti ? 'Sivulla näkyy tämä muokattu teksti.' : 'Sivulla näkyy ohjelman oletusteksti. Muokkaa ja tallenna, jos haluat muuttaa sitä.';
+  }
 
   var kutsuTunnus = '';
   function alusta() {
@@ -492,6 +543,18 @@
         .then(function () { ilmoita('Tunnus on luotu. Kirjaudu sisään.', true, $('#kirjautumisilmoitus')); naytaNakyma('kirjautuminen'); }).catch(virhe($('#alustusilmoitus')));
     });
     $('#tilihaku').addEventListener('submit', function (e) { e.preventDefault(); haeTilit($('#tili-haku').value); });
+    $('#tt-suodatin').addEventListener('change', function () { LATAA.tietoturva(); });
+    $('#tt-kaikki').addEventListener('click', function () { api('/tietoturva/kasitelty', { method: 'POST' }).then(function (d) { ilmoita('Käsitellyiksi merkittiin ' + d.merkitty + ' tapahtumaa.', true); LATAA.tietoturva(); }).catch(virhe()); });
+    ['tt-ilmoitukset', 'tt-autoesto'].forEach(function (id) {
+      $('#' + id).addEventListener('change', function () {
+        api('/tietoturva/asetukset', { method: 'PUT', body: { ilmoitukset: $('#tt-ilmoitukset').checked, autoesto: $('#tt-autoesto').checked } }).then(function () { ilmoita('Tietoturva-asetukset tallennettu.', true); }).catch(virhe());
+      });
+    });
+    $('#estolomake').addEventListener('submit', function (e) {
+      e.preventDefault();
+      api('/tietoturva/esto', { method: 'POST', body: { ip: $('#tt-ip').value.trim(), kesto: $('#tt-kesto').value, syy: $('#tt-syy').value } })
+        .then(function () { ilmoita('Osoite ' + $('#tt-ip').value.trim() + ' estettiin.', true); $('#tt-ip').value = ''; $('#tt-syy').value = ''; LATAA.tietoturva(); }).catch(virhe());
+    });
     $('#testihaku').addEventListener('submit', function (e) { e.preventDefault(); haeTestit(); });
     $('#perutut').addEventListener('click', function () { api('/perutut-ostot', { method: 'POST' }).then(function (d) { ilmoita(d.vahennetty ? 'Perutuista ostoista vähennettiin krediittejä: ' + d.vahennetty + ' ostoa.' : 'Uusia perumisia ei ole.', true); LATAA.ostot(); }).catch(virhe()); });
     $('#ytlomake').addEventListener('submit', function (e) {
@@ -523,10 +586,19 @@
         .then(function (a) { naytaHuolto(a.huoltotila); ilmoita(a.huoltotila.tila === 'pois' ? 'Huoltotila on pois päältä.' : 'Huoltotila on päällä.', true); }).catch(virhe());
     });
     $('#ak-tyyppi').addEventListener('change', naytaAsiakirja);
+    $('#ak-kieli').addEventListener('change', naytaAsiakirja);
+    $('#ak-oletus').addEventListener('click', function () {
+      if (!confirm('Palautetaanko ohjelman oletusteksti? Muokattu teksti poistetaan.')) return;
+      api('/asetukset', { method: 'PUT', body: { asiakirja: { tyyppi: $('#ak-tyyppi').value, kieli: $('#ak-kieli').value, teksti: '' } } })
+        .then(function (a) { asiakirjat = a.asiakirjat; naytaAsiakirja(); ilmoita('Sivulla näkyy ohjelman oletusteksti.', true); }).catch(virhe());
+    });
     $('#asiakirjalomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { asiakirja: { tyyppi: $('#ak-tyyppi').value, teksti: $('#ak-teksti').value } } })
-        .then(function (a) { asiakirjat = a.asiakirjat; ilmoita($('#ak-teksti').value.trim() ? 'Asiakirja tallennettu ja julkaistu.' : 'Muokattu teksti poistettu, sivulla näkyy oletusteksti.', true); }).catch(virhe());
+      // Muuttamaton oletusteksti ei tallennu muokatuksi: ohjelman päivitykset oletustekstiin tulevat silloin voimaan.
+      var teksti = $('#ak-teksti').value;
+      var oletus = teksti.replace(/\r\n?/g, '\n').trim() === oletusAsiakirja().trim();
+      api('/asetukset', { method: 'PUT', body: { asiakirja: { tyyppi: $('#ak-tyyppi').value, kieli: $('#ak-kieli').value, teksti: oletus ? '' : teksti } } })
+        .then(function (a) { asiakirjat = a.asiakirjat; naytaAsiakirja(); ilmoita(!oletus && teksti.trim() ? 'Asiakirja tallennettu ja julkaistu.' : 'Sivulla näkyy ohjelman oletusteksti.', true); }).catch(virhe());
     });
     $('#salasanalomake').addEventListener('submit', function (e) {
       e.preventDefault();

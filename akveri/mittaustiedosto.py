@@ -111,11 +111,30 @@ def save_to_folder(storage, tid: int, folder: Path | None = None) -> list[Path]:
     return out
 
 
+# Mittaustiedoston osien enimmäiskoot purettuna. Pitkänkin mittauksen tiedostot ovat näitä selvästi pienempiä; rajat
+# estävät muokatun tiedoston, joka purettuna täyttäisi muistin ja kaataisi ohjelman.
+_JSON_ENINTAAN = 400 * 1024 ** 2
+_YHTEENSA_ENINTAAN = 2 * 1024 ** 3
+
+
+def _tarkista_koot(z: zipfile.ZipFile):
+    yht = 0
+    for i in z.infolist():
+        yht += i.file_size
+        if i.filename.endswith(".json") and i.file_size > _JSON_ENINTAAN:
+            raise ValueError("Mittaustiedosto on vioittunut tai sitä on muutettu.")
+    if yht > _YHTEENSA_ENINTAAN:
+        raise ValueError("Mittaustiedosto on vioittunut tai sitä on muutettu.")
+
+
 def inspect(data: bytes) -> dict:
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
+        _tarkista_koot(z)
         m = json.loads(z.read("mittaus.json"))
-    except (zipfile.BadZipFile, KeyError, json.JSONDecodeError):
+    except (zipfile.BadZipFile, KeyError, json.JSONDecodeError, UnicodeDecodeError):
+        raise ValueError("Tiedosto ei ole AKVERIn mittaustiedosto.")
+    if not isinstance(m, dict) or not isinstance(m.get("mittaus"), dict):
         raise ValueError("Tiedosto ei ole AKVERIn mittaustiedosto.")
     from .yhteensopivuus import VANHA_MUOTO
     if m.get("muoto") not in (MUOTO, VANHA_MUOTO):

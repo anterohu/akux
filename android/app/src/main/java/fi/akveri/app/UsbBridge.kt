@@ -209,4 +209,12 @@ class UsbBridge(private val context: Context) {
      * etualalle siirtyminen ei onnistunut (esim. sovellus oli taustalla); Python yrittää silloin myöhemmin uudelleen.
      */
     fun setMeasuring(on: Boolean): Boolean = AkveriService.asetaMittaus(context, on)
+
+    /** Ohjelman istuntoavain: vain sovelluksen oma näkymä ja tiedostojen lataus saavat käyttää ohjelmaa. */
+    fun asetaIstunto(avain: String) { istunto = avain }
+
+    companion object {
+        @Volatile @JvmStatic var istunto: String = ""
+        const val ISTUNTO_OTSAKE = "X-AKVERI-Istunto"
+    }
 }

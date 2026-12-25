@@ -110,6 +110,8 @@ function ilmoitaOngelma(mittaus = null) {
     <label class="f"><span>Sähköposti (vapaaehtoinen)</span><input id="ioSposti" type="email" autocomplete="email" maxlength="200"></label>
     <p class="small muted" style="margin-top:-4px">Jos annat osoitteen, voimme vastata ja kertoa lisätietoa. Osoitetta käytetään vain tähän ilmoitukseen.</p>
     ${mittaus ? `<label class="row" style="gap:8px;align-items:flex-start;margin:10px 0"><input type="checkbox" id="ioLiite" checked style="margin-top:4px"><span class="small">Liitä mittaustiedosto. Sen avulla ongelma selvitetään ja ohjelmaa kehitetään juuri tälle automallille. Tiedostossa on auton valmistenumero ja mittauksen tiedot.</span></label>` : ""}
+    <label class="f"><span>Kuvakaappaus (vapaaehtoinen)</span><input id="ioKuva" type="file" accept="image/*"></label>
+    <p class="small muted" style="margin-top:-4px">Kuvakaappaus näyttää, miltä näkymä näytti. Liitä se vain, jos siinä ei ole muita kuin AKVERIn tietoja.</p>
     <div id="ioViesti"></div>
     <div class="row"><span class="spacer"></span><button class="btn" id="ioPeru">Peruuta</button><button class="btn primary" id="ioLaheta">Lähetä</button></div></div>`;
   const loppu = () => { tausta.remove(); document.removeEventListener("keydown", nappain); };
@@ -122,8 +124,9 @@ function ilmoitaOngelma(mittaus = null) {
     const b = q("#ioLaheta");
     b.disabled = true; b.textContent = "Lähetetään…";
     try {
+      const kuva = q("#ioKuva").files && q("#ioKuva").files[0] ? await kuvaLiitteeksi(q("#ioKuva").files[0]) : "";
       await api("/api/palaute", { method: "POST", body: { kuvaus: q("#ioKuvaus").value, sahkoposti: q("#ioSposti").value,
-        mittaus, liita: !!(q("#ioLiite") && q("#ioLiite").checked) } });
+        mittaus, liita: !!(q("#ioLiite") && q("#ioLiite").checked), kuva } });
       loppu();
       ilmoita("Kiitos, viesti on lähetetty." + (q("#ioSposti").value.trim() ? " Vastaamme antamaasi sähköpostiosoitteeseen." : ""));
     } catch (e) {
@@ -132,6 +135,24 @@ function ilmoitaOngelma(mittaus = null) {
     }
   };
   q("#ioKuvaus").focus();
+}
+// Kuvakaappaus ongelmailmoitukseen: iso kuva pienennetään (enintään 2000 px, JPEG), jotta lähetys onnistuu hitaallakin
+// yhteydellä. Palautetaan base64-muodossa ilman data-etuliitettä.
+async function kuvaLiitteeksi(tiedosto) {
+  if (!/^image\//.test(tiedosto.type || "")) throw new Error("Liitä kuva PNG-, JPEG- tai WebP-muodossa.");
+  const lue = blob => new Promise((ok, virhe) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.onerror = virhe; fr.readAsDataURL(blob); });
+  if (tiedosto.size <= 1.5 * 1024 * 1024 && /^image\/(png|jpeg|webp)$/.test(tiedosto.type)) return lue(tiedosto);
+  const url = URL.createObjectURL(tiedosto);
+  try {
+    const img = await new Promise((ok, virhe) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => virhe(new Error("Kuvaa ei voitu avata.")); i.src = url; });
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.85));
+    if (!blob || blob.size > 5 * 1024 * 1024) throw new Error("Kuva on liian suuri.");
+    return lue(blob);
+  } finally { URL.revokeObjectURL(url); }
 }
 function toast(msg, err = false) {
   const t = $("#toast");
@@ -1220,7 +1241,7 @@ views.mittaukset = {
   },
   async renderOne(id) {
     const g = reittiNro;
-    const t = await api(`/api/mittaukset/${id}`);
+    const [t, E] = await Promise.all([api(`/api/mittaukset/${id}`), esittelySallittu()]);
     if (g !== reittiNro) return;
     const r = t.tulos || {};
     const y = r.yhteenveto || {};
@@ -1254,7 +1275,7 @@ views.mittaukset = {
       <div class="grid g2" style="margin-top:16px">
         <div class="card"><h2>Tietojen eheys</h2><p class="small muted">Kaikki vastaanotetut viestit on tallennettu muuttamattomina. Tarkistus laskee raakadatan tarkisteen uudelleen ja vertaa sitä raporttiin merkittyyn.</p>
           <div class="small" style="word-break:break-all"><span class="muted">Tarkiste</span> ${esc(t.tarkiste || "–")}</div>
-          <div class="row" style="margin-top:10px"><button class="btn sm" id="tVerify">Tarkista raakadata</button><a class="btn sm" href="/api/mittaukset/${id}/raakadata.csv.gz">Lataa raakadata</a><span id="tVerRes" class="small"></span></div></div>
+          <div class="row" style="margin-top:10px"><button class="btn sm" id="tVerify">Tarkista raakadata</button>${E ? `<a class="btn sm" href="/api/mittaukset/${id}/raakadata.csv.gz">Lataa raakadata</a>` : ""}<span id="tVerRes" class="small"></span></div></div>
         <div class="card"><h2>Tapahtumat</h2>${tapahtumalista(t.tapahtumat || [])}</div>
       </div>
       ${done ? `<div class="card" style="margin-top:16px"><h2>Tuloksen laskenta</h2>

@@ -28,7 +28,7 @@ rem Poistetaan internetista ladattujen tiedostojen esto, jotta Windows ei kysy e
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%APPDIR%' -Recurse -File | Unblock-File" >nul 2>nul
 
 rem Suljetaan mahdollisesti kaynnissa oleva vanha versio
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:8765/api/sulje' -Body '{\"vahvistettu\": false}' -ContentType 'application/json' -TimeoutSec 2 | Out-Null } catch {}" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$h = @{}; $f = Join-Path $env:APPDATA 'AKVERI\istunto.avain'; if (Test-Path $f) { $h['X-AKVERI-Istunto'] = (Get-Content $f -Raw).Trim() }; try { Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:8765/api/sulje' -Headers $h -Body '{\"vahvistettu\": false}' -ContentType 'application/json' -TimeoutSec 2 | Out-Null } catch {}" >nul 2>nul
 
 rem Odotetaan, etta vanha versio ehtii sulkeutua
 timeout /t 3 /nobreak >nul

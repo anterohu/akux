@@ -61,6 +61,7 @@
     <button type="button" data-v="ostot" class="myynti">Ostot</button>
     <button type="button" data-v="viestit">Viestit</button>
     <button type="button" data-v="tietosuoja">Tietosuoja</button>
+    <button type="button" data-v="tietoturva">Tietoturva</button>
     <button type="button" data-v="asetukset">Sivusto ja ehdot</button>
     <button type="button" data-v="lataukset">Omat lataukset</button>
     <button type="button" data-v="kirjanpito" class="myynti">Kirjanpito</button>
@@ -95,6 +96,27 @@
   </div>
 
   <div data-nakyma="viestit" class="piilossa"><div class="taulukko"><table id="viestitaulu"></table></div></div>
+
+  <div data-nakyma="tietoturva" class="piilossa">
+    <div class="kortti">
+      <h2>Väärinkäytösten valvonta</h2>
+      <p class="paivays">Palvelin tunnistaa epäilyttävän toiminnan: väärät tunnukset, uudelleenkäytetyt ostot, raporttien muutosyritykset, raporttitunnusten ja valmistenumeroiden arvailun, haavoittuvuuksien haun sekä hallinnan kirjautumisyritykset ja kirjautumiset uudesta osoitteesta. Kun raja ylittyy, ilmoitus lähtee sähköpostiin (Sivusto ja ehdot → Sähköposti), saman asian osalta enintään kuuden tunnin välein. Tapahtumat poistuvat automaattisesti 90 päivän kuluttua.</p>
+      <label class="valinta-rivi"><input type="checkbox" id="tt-ilmoitukset"> Lähetä ilmoitukset sähköpostiin</label>
+      <label class="valinta-rivi"><input type="checkbox" id="tt-autoesto"> Estä selvästi koneelliset murtoyritykset automaattisesti tunniksi</label>
+      <p class="paivays" id="tt-omaip"></p>
+    </div>
+    <form class="kortti" id="estolomake">
+      <h2>Estetyt osoitteet</h2>
+      <p class="paivays">Estetty osoite ei pääse sivustolle, sovelluksen palveluun eikä hallintaan. Huomaa, että mobiiliverkossa sama IP-osoite voi olla monella käyttäjällä, joten käytä pitkää estoa harkiten.</p>
+      <div class="rivi-lomake"><label class="vh" for="tt-ip">IP-osoite</label><input id="tt-ip" placeholder="IP-osoite" maxlength="45" required>
+        <label class="vh" for="tt-kesto">Kesto</label><select id="tt-kesto"><option value="1h">1 tunti</option><option value="24h" selected>24 tuntia</option><option value="7vrk">7 vuorokautta</option><option value="pysyva">Pysyvästi</option></select>
+        <label class="vh" for="tt-syy">Syy</label><input id="tt-syy" placeholder="Syy (vapaaehtoinen)" maxlength="200"><button class="nappi" type="submit">Estä</button></div>
+      <div class="taulukko"><table id="estotaulu"></table></div>
+    </form>
+    <div class="rivi-lomake"><label class="vh" for="tt-suodatin">Näytä</label><select id="tt-suodatin"><option value="avoimet">Käsittelemättömät</option><option value="vakava">Vakavat</option><option value="">Kaikki</option></select>
+      <button class="nappi toissijainen" type="button" id="tt-kaikki">Merkitse kaikki käsitellyiksi</button></div>
+    <div class="taulukko"><table id="tapahtumataulu"></table></div>
+  </div>
 
   <div data-nakyma="asetukset" class="piilossa">
     <form class="kortti" id="huoltolomake">
@@ -181,9 +203,11 @@
     <form class="kortti" id="asiakirjalomake">
       <h2>Käyttöehdot ja tietosuojaseloste</h2>
       <label for="ak-tyyppi">Asiakirja</label><select id="ak-tyyppi"><option value="ehdot">Käyttöehdot</option><option value="tietosuoja">Tietosuojaseloste</option></select>
+      <label for="ak-kieli">Kieli</label><select id="ak-kieli"><option value="fi">Suomi</option><option value="en">Englanti</option><option value="sv">Ruotsi</option></select>
       <label for="ak-teksti">Teksti</label><textarea id="ak-teksti" class="iso-teksti"></textarea>
-      <p class="paivays">Muotoilu: "## Otsikko" aloittaa otsikon, tyhjä rivi erottaa kappaleet ja "- " aloittaa luettelon. {{nimi}}, {{yTunnus}}, {{osoite}}, {{sahkoposti}} ja {{puhelin}} täytetään yhteystiedoista. Kun teksti on tyhjä, sivulla näkyy oletusteksti. Tallennus päivittää voimassaolopäivän. Muokattu teksti näkyy suomenkielisellä sivulla; englannin- ja ruotsinkieliset versiot ovat ohjelmassa, ja niissä todetaan, että suomenkielinen versio on ensisijainen.</p>
-      <p><button class="nappi" type="submit">Tallenna asiakirja</button></p>
+      <p class="paivays" id="ak-tila"></p>
+      <p class="paivays">Muotoilu: "## Otsikko" aloittaa otsikon (otsikon lopun {#tunniste} on sovelluksen linkkejä varten, älä poista sitä), tyhjä rivi erottaa kappaleet, "- " aloittaa luettelon ja **teksti** lihavoi. {{nimi}}, {{yTunnus}}, {{osoite}}, {{sahkoposti}} ja {{puhelin}} täytetään yhteystiedoista. [[yTunnus|, Y-tunnus {{yTunnus}}]] näkyy vain, jos Y-tunnus on asetettu (sama osoitteelle). Tallennus päivittää kyseisen kielen voimassaolopäivän. Kullakin kielellä on oma tekstinsä: jos muutat sisältöä, muuta se kaikkiin kolmeen kieleen. Englannin- ja ruotsinkielisillä sivuilla todetaan, että suomenkielinen versio on ensisijainen. Muokattu teksti ei vaihdu myynnin ja hyllyn välillä: tarkista se, jos muutat Myynti käytössä -valintaa.</p>
+      <p><button class="nappi" type="submit">Tallenna asiakirja</button> <button class="nappi toissijainen" type="button" id="ak-oletus">Palauta oletusteksti</button></p>
     </form>
   </div>
 
@@ -195,6 +219,10 @@
         <li class="vain-hylly"><b>Tilin tiedot ja poisto:</b> Tilit → avaa tili → Lataa tilin tiedot tai Poista tilin tiedot. Asiakas voi tehdä saman itse sovelluksen Tili-näkymässä.</li>
         <li><b>Raportin tiedot:</b> Testit<span class="myynti"> ja hyvitykset</span> → Poista tiedot (koko raportti tarkistuspalvelusta) tai Poista suorittajan nimi (raportti pysyy tarkistettavana).</li>
         <li><b>Yhteydenotot:</b> hae alla lähettäjän sähköpostiosoitteella.</li>
+        <li><b>Ongelmailmoitukset:</b> hae Ongelmailmoitukset-kohdassa tilitunnuksella. Tilin tiedot ja poisto sisältävät myös tilin ilmoitukset liitteineen.</li>
+        <li><b>Oikaisu:</b> raportin tietoja ei muuteta jälkikäteen, koska raportti on todiste mittauksesta. Virheellinen suorittajan nimi poistetaan tai raportin tiedot poistetaan, ja asiakas tekee uuden mittauksen.</li>
+        <li><b>Käsittelyn rajoittaminen:</b> avaa tili ja sulje se. Suljettu tili ei voi aloittaa mittauksia eikä rekisteröidä raportteja, mutta sen tiedot säilyvät.</li>
+        <li><b>Automaattinen poisto:</b> käsitellyt yhteydenotot puolen vuoden kuluttua (viimeistään kahden vuoden kuluttua), ongelmailmoitukset ja kehitystiedostot 12 kuukauden kuluttua, tietoturvatapahtumat 90 päivän kuluttua, raportit 10 vuoden kuluttua. Tilin poisto poistaa myös tilin tietoturvatapahtumat, ja ne ovat mukana tilin tiedoissa.</li>
       </ul>
       <form class="rivi-lomake" id="tietosuoja-viestit"><label class="vh" for="ts-posti">Sähköpostiosoite</label><input id="ts-posti" type="email" placeholder="Pyytäjän sähköpostiosoite" required>
         <button class="nappi" type="submit">Hae viestit</button></form>
@@ -217,7 +245,8 @@
     </div>
     <div class="kortti">
       <h2>Ongelmailmoitukset</h2>
-      <p class="paivays">Asiakkaiden ilmoitukset sovelluksen Ilmoita ongelmasta -kohdasta. Sähköpostiosoite ja mittaustiedosto ovat mukana vain, jos asiakas on antanut ne. Ilmoitukset poistuvat 12 kuukauden kuluttua.</p>
+      <p class="paivays">Asiakkaiden ilmoitukset sovelluksen Ilmoita ongelmasta -kohdasta. Sähköpostiosoite, mittaustiedosto ja kuvakaappaus ovat mukana vain, jos asiakas on antanut ne. Mittaustiedoston voi avata omassa AKVERIssa kohdasta Avaa mittaustiedosto. Ilmoitukset ja liitteet poistuvat automaattisesti 12 kuukauden kuluttua sekä tilin poiston yhteydessä.</p>
+      <form id="palautehaku" class="rivi"><input id="palaute-tili" placeholder="Tilitunnus (tietosuojapyyntö)" autocomplete="off"><button class="nappi" type="submit">Hae</button><button class="nappi" type="button" id="palaute-kaikki">Näytä kaikki</button></form>
       <div class="taulukko"><table id="palautetaulu"></table></div>
     </div>
     <div class="kortti">

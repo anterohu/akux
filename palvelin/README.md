@@ -34,12 +34,23 @@ Ensimmäinen käyttäjä luodaan alkutunnuksella, jonka Hallintatyökalu näytt�
 - Automaattisesti kerran vuorokaudessa: yhteydenotot poistetaan 2 vuoden, hyvityspyyntöjen tekstit 2 vuoden ja raporttien tiedot 10 vuoden jälkeen.
 - Palvelimelle ei kerry turhaa dataa: päivittäisiä varmuuskopioita säilytetään 30, palvelimella on vain nykyinen ja edellinen versio, ja Hallintatyökalun versiovarastossa 10 uusinta pakettia.
 
+## Tietoturvan valvonta
+
+Palvelin kirjaa väärinkäytökseen tai murtoyritykseen viittaavat tapahtumat ja lähettää niistä ilmoituksen hallinnan sähköpostiin (Sivusto ja ehdot → Sähköposti). Tapahtumat näkyvät hallinnassa välilehdellä Tietoturva, jossa osoitteita voi myös estää ja vapauttaa.
+
+- Valvottavat asiat: väärät sovelluksen tunnukset, suljetun tilin käyttö, uudelleenkäytetyt tai vahvistamattomat ostot, raportin vaihto- ja väärennysyritykset, toistuvat hyvityspyynnöt ja peruutukset, jälkikäteen perutut ostot (saldo miinuksella), raporttitunnusten ja valmistenumeroiden arvailu, tuntemattomien osoitteiden haku, hallinnan kirjautumisyritykset, kirjautuminen uudesta osoitteesta, käyttöönotto- ja kutsuyritykset, liitteiden tallennustila sekä kirjanpidon muuttaminen palvelimen ulkopuolelta (tarkistus käynnistyksessä ja kolmen tunnin välein).
+- Sama asia ilmoitetaan enintään kerran kuudessa tunnissa, ja ilmoituksia lähetetään enintään 30 vuorokaudessa.
+- Selvästi koneelliset yritykset estetään automaattisesti tunniksi (voi kytkeä pois). IPv6-osoitteissa esto koskee liittymän /64-verkkoa.
+- Tapahtumat poistuvat 90 päivän kuluttua. Tilin poisto poistaa myös tilin tapahtumat.
+- Liitteiden (ongelmailmoitukset ja kehitystiedostot) enimmäiskoko yhteensä on 10 Gt (`AKVERI_LIITTEET_ENINTAAN_MT`).
+- Jos olet estänyt itsesi, aja palvelimella `node yllapito.js vapauta-estot` (tai `vapauta-estot <IP-osoite>`). Muutos tulee voimaan heti ilman uudelleenkäynnistystä. `node yllapito.js estot` näyttää estot.
+
 ## Tiedot palvelimella
 
 | Polku | Sisältö |
 |---|---|
 | `/opt/akveri` | Ohjelma (vaihdetaan päivityksessä, edellinen versio jää kansioon `/opt/akveri.edellinen`) |
-| `/var/lib/akveri` | Tiedot: tilit, testit, ostot, viestit, asetukset, kirjanpito ja allekirjoitusavain |
+| `/var/lib/akveri` | Tiedot: tilit, testit, ostot, viestit, asetukset, tietoturvatapahtumat, kirjanpito ja allekirjoitusavain |
 | `/var/lib/akveri-paivittaiset` | Palvelimen omat päivittäiset varmuuskopiot (30 uusinta) |
 | `/var/lib/akveri-lataukset` | Omat lataukset (esim. Windows-versio), vain hallinnasta kirjautuneena |
 | `/var/lib/akveri-varmuuskopiot` | Hallintatyökalun ottamat varmuuskopiot (ennen jokaista päivitystä) |

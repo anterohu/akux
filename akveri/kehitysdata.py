@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 EHDOT_VERSIO = "2026-12-24"          # käyttöehtojen ja tietosuojaselosteen versio, joka on hyväksyttävä
-ENIMMAISKOKO = 7 * 1024 * 1024       # palvelun pyyntöraja 8 Mt (base64 kasvattaa kokoa kolmanneksella)
+ENIMMAISKOKO = 25 * 1024 * 1024      # palvelun raja (versiosta 1.0.5 alkaen 25 Mt; base64 kasvattaa pyyntöä kolmanneksella)
 
 
 def _kansio(storage) -> Path:

@@ -9,6 +9,7 @@
 //   omistaja.json     hallinnan tunnus (salasanan tiiviste ja kaksivaiheisen tunnistuksen salaisuus)
 //   tilasto.json      anonyymi mittausaineisto ohjelmiston kehittämiseen (ei tunnisteita, satunnainen järjestys)
 //   kokemukset.json   autokohtaiset kokemukset: mihin auto vastasi (ei tunnisteita, satunnainen järjestys)
+//   tapahtumat.json   tietoturvatapahtumat ja IP-estot (poistuvat 90 päivässä)
 //   kirjanpito.jsonl  krediittien kirjanpito: vain lisäyksiä, jokainen rivi ketjutettu edelliseen tiivisteellä
 //
 // Krediittisaldo lasketaan aina kirjanpidosta, ei tallenneta erikseen. Kirjanpitoa ei koskaan muokata:
@@ -19,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const TIEDOSTOT = ['tilit', 'testit', 'ostot', 'viestit', 'asetukset', 'omistaja', 'tilasto', 'kayrat', 'kokemukset', 'palautteet', 'kehitystiedostot'];
+const TIEDOSTOT = ['tilit', 'testit', 'ostot', 'viestit', 'asetukset', 'omistaja', 'tilasto', 'kayrat', 'kokemukset', 'palautteet', 'kehitystiedostot', 'tapahtumat'];
 const KIRJANPITO = 'kirjanpito.jsonl';
 const VARMUUSKOPIOITA = 30;
 
@@ -95,6 +96,23 @@ class Varasto {
     return { ...sisalto, ketju };
   }
   saldo(tili) { return this.saldot.get(tili) || 0; }
+  // Lukee kirjanpidon levyltä ja tarkistaa, ettei sitä ole muutettu palvelimen ulkopuolelta käynnistyksen jälkeen.
+  tarkistaKirjanpito() {
+    let teksti = '';
+    try { teksti = fs.readFileSync(path.join(this.kansio, KIRJANPITO), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') return false; }
+    let edellinen = '', riveja = 0, ehja = true;
+    for (const rivi of teksti.split('\n')) {
+      if (!rivi.trim()) continue;
+      let r;
+      try { r = JSON.parse(rivi); } catch (e) { ehja = false; continue; }
+      const { ketju, ...sisalto } = r;
+      if (ketju !== tiiviste(edellinen + JSON.stringify(sisalto))) ehja = false;
+      edellinen = ketju || edellinen; riveja++;
+    }
+    if (riveja !== this.kirjanpitoRiveja || edellinen !== this.ketju) ehja = false;
+    if (!ehja) this.kirjanpitoEhja = false;
+    return ehja;
+  }
   kirjanpito({ tili = null, raja = 200 } = {}) {
     let teksti = '';
     try { teksti = fs.readFileSync(path.join(this.kansio, KIRJANPITO), 'utf8'); } catch (e) { return []; }

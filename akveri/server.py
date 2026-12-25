@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import NIMI, VERSIO, analysis, docs, kielet, maintenance, mittaustiedosto, polled, profiles, report
+from . import NIMI, VERSIO, analysis, docs, istunto, kielet, maintenance, mittaustiedosto, polled, profiles, report
 from . import krediitit as krediittimoduuli
 from . import vin as vinmod
 from .app import App
@@ -129,6 +129,7 @@ class Api:
         self.network = False
         self.port = 8765
         self.key = None
+        self.istunto = None     # paikallisen käyttöliittymän avain (serve asettaa); None = ei vaadita (yksikkötestit)
         self.last_seen = time.time()
         self.httpd = None
         self.exit_action = None      # "sulje" tai "uudelleen"
@@ -661,9 +662,21 @@ class Api:
                 _, data = mittaustiedosto.export(st, tid, with_report=False)
             except (OSError, ValueError, KeyError) as e:
                 raise ApiError("Mittaustiedostoa ei voitu liittää.") from e
-            if len(data) > 5 * 1024 * 1024:
+            if len(data) > 25 * 1024 * 1024:
                 raise ApiError("Mittaustiedosto on liian suuri lähetettäväksi. Lähetä ilmoitus ilman sitä.")
             lahetys["liite"] = base64.b64encode(data).decode("ascii")
+        kuva = str(body.get("kuva") or "")
+        if kuva:
+            try:
+                kuvadata = base64.b64decode(kuva, validate=True)
+            except ValueError:
+                raise ApiError("Liitä kuva PNG-, JPEG- tai WebP-muodossa.") from None
+            if len(kuvadata) > 5 * 1024 * 1024:
+                raise ApiError("Kuva on liian suuri.")
+            if not (kuvadata.startswith(b"\x89PNG") or kuvadata.startswith(b"\xff\xd8\xff")
+                    or (kuvadata[:4] == b"RIFF" and kuvadata[8:12] == b"WEBP")):
+                raise ApiError("Liitä kuva PNG-, JPEG- tai WebP-muodossa.")
+            lahetys["kuva"] = kuva
         try:
             r = self.app.krediitit._kutsu("POST", "/api/v1/palaute", lahetys, aikaraja=60.0)
         except PalveluVirhe as e:
@@ -1092,33 +1105,82 @@ def make_handler(api: Api):
         def _json(self, code, obj):
             self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8"))
 
+        def _evasteet(self) -> dict:
+            out = {}
+            for osa in (self.headers.get("Cookie") or "").split(";"):
+                k, _, v = osa.strip().partition("=")
+                if k:
+                    out[k] = v
+            return out
+
         def _authorized(self, q) -> bool:
-            if not api.key or self.client_address[0] in ("127.0.0.1", "::1"):
+            ev = self._evasteet()
+            if api.istunto is not None:
+                # Paikallinen käyttö: oma ikkuna (eväste) tai sovelluksen omat osat (otsake). Muut ohjelmat ja nettisivut
+                # eivät tunne avainta. Ilman avainta toimii vain ohjelman tunnistus (nimi ja versio).
+                if istunto.sama(ev.get(istunto.EVASTE, ""), api.istunto) or istunto.sama(self.headers.get(istunto.OTSAKE, ""), api.istunto):
+                    return True
+            elif not api.key or self.client_address[0] in ("127.0.0.1", "::1"):
                 return True
-            cookie = self.headers.get("Cookie") or ""
-            if f"avain={api.key}" in cookie.replace(" ", "").split(";"):
+            # Puhelin samassa verkossa: suojakoodi evästeenä. Väärät koodit lasketaan arvailun estämiseksi.
+            if not api.key:
+                return False
+            if istunto.sama(ev.get("avain", ""), api.key):
                 return True
+            if ev.get("avain"):
+                _vaara_koodi(self.client_address[0])
             return False
 
         def _dispatch(self, method):
             url = urlparse(self.path)
             path = url.path
             q = parse_qs(url.query)
+            origin = self.headers.get("Origin")
+            if origin and origin != "null" and urlparse(origin).netloc != (self.headers.get("Host") or ""):
+                # Toisen sivuston lähettämä pyyntö (selain kertoo lähteen): ei käsitellä
+                self._json(403, {"virhe": kielet.t("Avaa AKVERI ohjelman omasta ikkunasta.")})
+                return
+            if not _sallittu_isanta(self.headers.get("Host")):
+                # DNS rebinding: verkkosivun oma verkkotunnus ohjattu tähän koneeseen. AKVERI avataan aina IP-osoitteella.
+                self._json(403, {"virhe": kielet.t("Avaa AKVERI ohjelman omasta ikkunasta.")})
+                return
+            if api.key and self.client_address[0] not in ("127.0.0.1", "::1") and _koodi_lukittu(self.client_address[0]):
+                self._send(429, kielet.t("Liian monta yritystä. Yritä hetken kuluttua uudelleen.").encode("utf-8"), "text/plain; charset=utf-8")
+                return
             if not self._authorized(q):
-                if q.get("avain", [""])[0] == api.key:
+                if api.istunto is not None and istunto.sama(q.get("istunto", [""])[0], api.istunto):
+                    # Oma ikkuna avataan osoitteella, jossa on avain: avain evästeeksi ja osoite siistiksi.
                     self._send(302, b"", "text/plain", {
-                        "Location": "/", "Set-Cookie": f"avain={api.key}; Max-Age=31536000; SameSite=Strict; Path=/"})
+                        "Location": "/" + (("#" + q["sivu"][0]) if q.get("sivu") else ""),
+                        "Set-Cookie": f"{istunto.EVASTE}={api.istunto}; Max-Age=31536000; SameSite=Strict; HttpOnly; Path=/"})
                     return
+                if method == "GET" and path == "/api/tietoja":
+                    self._json(200, {"nimi": NIMI, "versio": VERSIO})
+                    return
+                if api.key and q.get("avain"):
+                    if istunto.sama(q["avain"][0], api.key):
+                        self._send(302, b"", "text/plain", {
+                            "Location": "/", "Set-Cookie": f"avain={api.key}; Max-Age=31536000; SameSite=Strict; HttpOnly; Path=/"})
+                        return
+                    _vaara_koodi(self.client_address[0])
                 if path.startswith("/fonts/") or path in ("/style.css",):
                     pass
+                elif path.startswith("/api/"):
+                    self._json(401, {"virhe": kielet.t("Avaa AKVERI ohjelman omasta ikkunasta.")})
+                    return
+                elif self.client_address[0] in ("127.0.0.1", "::1"):
+                    html = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+                            "<title>AKVERI</title><body style='font-family:system-ui;padding:24px;max-width:480px'>"
+                            f"<h2>AKVERI</h2><p>{kielet.t('Avaa AKVERI ohjelman kuvakkeesta. Käyttöliittymä toimii vain AKVERIn omassa ikkunassa.')}</p></body>")
+                    self._send(403, html.encode("utf-8"), "text/html; charset=utf-8")
+                    return
                 else:
                     html = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
                             "<title>AKVERI</title><body style='font-family:system-ui;padding:24px;max-width:480px'>"
-                            "<h2>AKVERI</h2><p>Avaa ohjelma puhelimella osoitteesta, jonka ohjelma näyttää "
-                            "tietokoneen ikkunassa ja Asetukset-sivulla, tai syötä suojakoodi.</p>"
-                            "<form><input name='avain' inputmode='numeric' placeholder='Suojakoodi' "
+                            f"<h2>AKVERI</h2><p>{kielet.t('Avaa ohjelma puhelimella osoitteesta, jonka ohjelma näyttää tietokoneen ikkunassa ja Asetukset-sivulla, tai syötä suojakoodi.')}</p>"
+                            f"<form><input name='avain' inputmode='numeric' placeholder='{kielet.t('Suojakoodi')}' "
                             "style='font-size:18px;padding:8px;width:100%'><button style='margin-top:10px;font-size:16px;"
-                            "padding:8px 16px'>Avaa</button></form></body>")
+                            f"padding:8px 16px'>{kielet.t('Avaa')}</button></form></body>")
                     self._send(403, html.encode("utf-8"), "text/html; charset=utf-8")
                     return
             try:
@@ -1127,6 +1189,9 @@ def make_handler(api: Api):
                 body = {}
                 if method in ("POST", "PUT"):
                     n = int(self.headers.get("Content-Length") or 0)
+                    tiedosto = (self.headers.get("Content-Type") or "").startswith("application/octet-stream")
+                    if n < 0 or n > (_TIEDOSTO_ENINTAAN if tiedosto else _JSON_ENINTAAN):
+                        raise ApiError("Tiedosto on liian suuri.", 413)
                     raw = self.rfile.read(n) if n else b""
                     if (self.headers.get("Content-Type") or "").startswith("application/octet-stream"):
                         body = {"_raw": raw}
@@ -1212,6 +1277,10 @@ def make_handler(api: Api):
                     self._send(200, ("﻿" + buf.getvalue()).encode("utf-8"), "text/csv; charset=utf-8",
                                {"Content-Disposition": f'attachment; filename="mittaus_{tid:05d}.csv"'})
                 else:
+                    # Auton väylän raa'at viestit vain testitileille: niissä on valmistenumero ja sarjanumeroita, eikä
+                    # niistä ole hyötyä raportin käyttäjälle. Raakadata säilyy mittaustiedostossa raakadatan tarkistusta varten.
+                    if not api.app.krediitit.esittely_sallittu():
+                        raise ApiError("Raakadatan lataus on käytössä vain testitileillä.", 403)
                     p = Path(t.get("raakadata") or "")
                     if not p.exists():
                         raise ApiError("Raakadataa ei löydy.", 404)
@@ -1297,11 +1366,63 @@ def bind_server(api, host, port, attempts=20):
     raise last
 
 
+_VAARAT_KOODIT: dict = {}
+_KOODILUKKO = threading.Lock()
+
+
+def _vaara_koodi(ip: str) -> None:
+    """Väärä suojakoodi samasta verkosta (osoitteessa tai evästeessä)."""
+    nyt = time.time()
+    with _KOODILUKKO:
+        if len(_VAARAT_KOODIT) > 1000:
+            _VAARAT_KOODIT.clear()
+        _VAARAT_KOODIT[ip] = [t for t in _VAARAT_KOODIT.get(ip, []) if nyt - t < 600][-50:] + [nyt]
+
+
+def _koodi_lukittu(ip: str) -> bool:
+    """Enintään 20 väärää suojakoodia 10 minuutissa osoitetta kohden: 8-numeroista koodia ei voi arvata."""
+    nyt = time.time()
+    with _KOODILUKKO:
+        return len([t for t in _VAARAT_KOODIT.get(ip, []) if nyt - t < 600]) >= 20
+
+
+def _sallittu_isanta(host) -> bool:
+    """Host-otsakkeessa saa olla vain IP-osoite tai localhost (ei verkkotunnusta)."""
+    import ipaddress
+    h = (host or "").strip().lower()
+    if not h:
+        return True  # HTTP/1.0 ilman Host-otsaketta (ei selain)
+    if h.startswith("["):
+        h = h[1:h.find("]")] if "]" in h else h[1:]
+    elif h.count(":") == 1:
+        h = h.split(":")[0]
+    if h in ("localhost",):
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        return False
+
+# Pyyntöjen enimmäiskoot: mittaustiedosto tai varmuuskopio ja tavallinen pyyntö
+_TIEDOSTO_ENINTAAN = 4 * 1024 ** 3
+_JSON_ENINTAAN = 20 * 1024 ** 2
+
+# Android: sovellus saa istuntoavaimen, jotta sen oma näkymä ja tiedostojen lataus voivat käyttää ohjelmaa.
+ISTUNTO_HOOK = None
+
+
 def serve(host=None, port=8765, data_dir=None, open_browser=True, open_window=None, idle_exit=None):
     """Käynnistää palvelimen. Palauttaa "sulje", "uudelleen" tai None (Ctrl+C / joutokäynti)."""
     app = App(data_dir)
     api = Api(app)
     api.port = port
+    api.istunto = istunto.lue_tai_luo(app.storage.dir)
+    if ISTUNTO_HOOK:
+        try:
+            ISTUNTO_HOOK(api.istunto)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
     if host is None:
         host = "0.0.0.0" if app.settings.get("puhelin_kaytossa") else "127.0.0.1"
     if host in ("0.0.0.0", ""):
@@ -1342,11 +1463,12 @@ def serve(host=None, port=8765, data_dir=None, open_browser=True, open_window=No
         print("Jos Windows kysyy palomuurin lupaa, salli yhteys yksityisissä verkoissa.")
         print("")
     print("Sulje ohjelma painamalla Ctrl+C.")
+    oma_url = f"{url}/?istunto={api.istunto}"
     if open_window:
-        threading.Timer(0.3, lambda: open_window(url)).start()
+        threading.Timer(0.3, lambda: open_window(oma_url)).start()
     elif open_browser:
         import webbrowser
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.8, lambda: webbrowser.open(oma_url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

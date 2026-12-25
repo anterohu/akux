@@ -62,7 +62,10 @@ function lataaAvain(kansio) {
   return { yksityinen, julkinen: crypto.createPublicKey(yksityinen).export({ type: 'spki', format: 'der' }).toString('base64') };
 }
 
-function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => Date.now(), rajoitin, postitus }) {
+function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => Date.now(), rajoitin, postitus, valvonta = null }) {
+  // Tietoturvatapahtuma: virhe merkitään, ja kasittele() kirjaa sen valvontaan pyynnön tiedoin.
+  const VT = (viesti, status, tapahtuma) => Object.assign(new Virhe(viesti, status), { tapahtuma });
+  const kirjaaTapahtuma = (tyyppi, tiedot) => { if (valvonta) valvonta.kirjaa(tyyppi, tiedot); };
   const avain = lataaAvain(varasto.kansio);
   const tilit = () => varasto.get('tilit');
   const testit = () => varasto.get('testit');
@@ -109,8 +112,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   function tunnista(req) {
     const m = /^AKVERI (T[0-9A-Z]{12})\.([A-Za-z0-9_-]{43})$/.exec(String(req.headers.authorization || ''));
     const tili = m && tilit()[m[1]];
-    if (!tili || !vakioaikainenVertailu(tili.avainTiiviste, tiiviste(m[2]))) throw new Virhe('Tunnistus epäonnistui. Sovelluksen tili ei ole voimassa.', 401);
-    if (tili.suljettu) throw new Virhe('Tili on suljettu. Ota yhteyttä AKVERIn asiakaspalveluun.', 403);
+    if (!tili || !vakioaikainenVertailu(tili.avainTiiviste, tiiviste(m[2]))) throw VT('Tunnistus epäonnistui. Sovelluksen tili ei ole voimassa.', 401, 'tunnistus');
+    req.akveriTili = tili.id;
+    if (tili.suljettu) throw VT('Tili on suljettu. Ota yhteyttä AKVERIn asiakaspalveluun.', 403, 'suljettu_tili');
     return tili;
   }
 
@@ -142,14 +146,14 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     const avainOsto = tiiviste(ostotunnus);
     const aiempi = ostot()[avainOsto];
     if (aiempi) {
-      if (aiempi.tili !== tili.id) throw new Virhe('Osto on jo käytetty toisella tilillä.', 409);
+      if (aiempi.tili !== tili.id) throw VT('Osto on jo käytetty toisella tilillä.', 409, 'osto_toinen_tili');
       return { ...saldo(tili), hyvitetty: 0, jo: true };
     }
     const g = await google.tarkistaOsto(tuote, ostotunnus);
     if (g.tila === 'odottaa') return { ...saldo(tili), hyvitetty: 0, odottaa: true };
-    if (g.tila !== 'maksettu') throw new Virhe('Google Play ei vahvistanut ostoa.', 402);
+    if (g.tila !== 'maksettu') throw VT('Google Play ei vahvistanut ostoa.', 402, 'osto_hylatty');
     // Osto on sidottu siihen tiliin, jolle sovellus sen teki (obfuscatedAccountId). Toisen tilin ostotunnus ei kelpaa.
-    if (g.tili !== tili.id) throw new Virhe('Osto on tehty toiselle tilille.', 409);
+    if (g.tili !== tili.id) throw VT('Osto on tehty toiselle tilille.', 409, 'osto_toinen_tili');
     ostot()[avainOsto] = { tili: tili.id, tuote, krediitit: maaritys.krediitit, tilaus: g.tilaus, testiosto: !!g.testiosto, aika: new Date(nyt()).toISOString(), tila: 'hyvitetty' };
     varasto.tallenna('ostot');
     varasto.kirjaa({ tili: tili.id, muutos: maaritys.krediitit, syy: 'osto', viite: g.tilaus || avainOsto.slice(0, 16), selite: tuote + (g.testiosto ? ' (testiosto)' : '') });
@@ -189,7 +193,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!t.maksuton && !t.testi && nyt() - Date.parse(t.varattu) > hyvitysaikaMs()) throw new Virhe(`Luvan voi perua ${hyvitysaikaMs() / 60000} minuutin kuluessa. Lähetä hyvityspyyntö, niin ylläpito käsittelee sen.`, 409);
     t.tila = 'peruttu'; t.peruttu = new Date(nyt()).toISOString(); t.perumisenSyy = yksiRivi(puhdista(body.syy, 300));
     varasto.tallenna('testit');
-    if (!t.testi && !t.maksuton) varasto.kirjaa({ tili: tili.id, muutos: t.krediitit || 1, syy: 'peruutus', viite: t.tunnus, selite: t.perumisenSyy });
+    if (!t.testi && !t.maksuton) { varasto.kirjaa({ tili: tili.id, muutos: t.krediitit || 1, syy: 'peruutus', viite: t.tunnus, selite: t.perumisenSyy }); kirjaaTapahtuma('peruutukset', { tili: tili.id, lisatieto: 'Mittaus ' + muotoileTunnus(t.tunnus) }); }
     return { ok: true, saldo: varasto.saldo(tili.id) };
   }
 
@@ -200,6 +204,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (t.hyvityspyynto) return { ok: true, jo: true };
     t.hyvityspyynto = { aika: new Date(nyt()).toISOString(), syy: puhdista(body.syy, 1500), tiedot: puhdista(body.tiedot, 4000), tila: 'avoin' };
     varasto.tallenna('testit');
+    kirjaaTapahtuma('hyvityspyynnot', { tili: tili.id, lisatieto: 'Mittaus ' + muotoileTunnus(t.tunnus) });
     if (postitus) postitus.ilmoitaTaustalla('AKVERI: uusi hyvityspyyntö', `Mittaus ${muotoileTunnus(t.tunnus)}, tili ${tili.id}.\nSyy: ${t.hyvityspyynto.syy || '-'}\n\nKäsittele pyyntö akveri.fi/hallinta → Testit ja hyvitykset.\n`);
     return { ok: true };
   }
@@ -207,7 +212,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   function lukuTaiNull(x, min, max) {
     if (x === null || x === undefined || x === '') return null;
     const n = Number(x);
-    if (!Number.isFinite(n) || n < min || n > max) throw new Virhe('Raportin tiedoissa on virheellinen luku.');
+    if (!Number.isFinite(n) || n < min || n > max) throw VT('Raportin tiedoissa on virheellinen luku.', 400, 'raportti_virheellinen');
     return Math.round(n * 100) / 100;
   }
 
@@ -335,12 +340,21 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // mittaustiedosto. Ilmoitukset ja liitteet poistetaan 12 kuukauden kuluttua.
   const PALAUTE_KANSIO = path.join(varasto.kansio, 'palautteet');
   const PALAUTE_SAILYTYS = 365 * 86400e3;
+  const PALAUTE_LIITE_ENINTAAN = 25 * 1024 * 1024;
+  const PALAUTE_KUVA_ENINTAAN = 5 * 1024 * 1024;
   const SPOSTI = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[A-Za-z]{2,}$/;
+  // Ilmoituksen liitteet: mittaustiedosto (.akveri) ja kuvakaappaus (.png/.jpg/.webp)
+  const KUVAT = { png: [0x89, 0x50, 0x4e, 0x47], jpg: [0xff, 0xd8, 0xff], webp: [0x52, 0x49, 0x46, 0x46] };
+  function poistaPalautteenTiedostot(r) {
+    fs.rmSync(path.join(PALAUTE_KANSIO, r.id + '.akveri'), { force: true });
+    if (r.kuva) fs.rmSync(path.join(PALAUTE_KANSIO, r.id + '.' + r.kuva.tyyppi), { force: true });
+  }
   function siivoaPalautteet(pa) {
     const raja = nyt() - PALAUTE_SAILYTYS;
     const vanhat = pa.rivit.filter(r => r.aika < raja);
-    for (const r of vanhat) if (r.liite) fs.rmSync(path.join(PALAUTE_KANSIO, r.id + '.akveri'), { force: true });
+    for (const r of vanhat) poistaPalautteenTiedostot(r);
     pa.rivit = pa.rivit.filter(r => r.aika >= raja);
+    return vanhat.length;
   }
   function lahetaPalaute(tili, body) {
     const b = body && typeof body === 'object' ? body : {};
@@ -357,21 +371,56 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     for (const [k, n] of [['versio', 20], ['alusta', 10], ['merkki', 40], ['malli', 80], ['mittaustyyppi', 20], ['tila', 30], ['laite', 60]]) {
       if (typeof b[k] === 'string') rivi[k] = yksiRivi(puhdista(b[k], n));
     }
+    let liite = null, kuva = null, kuvaTyyppi = null;
     if (typeof b.liite === 'string' && b.liite) {
-      const data = Buffer.from(b.liite, 'base64');
-      if (data.length > 5 * 1024 * 1024) throw new Virhe('Mittaustiedosto on liian suuri.', 413);
-      if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50) throw new Virhe('Liite ei ole AKVERIn mittaustiedosto.');
-      fs.mkdirSync(PALAUTE_KANSIO, { recursive: true, mode: 0o700 });
-      fs.writeFileSync(path.join(PALAUTE_KANSIO, rivi.id + '.akveri'), data, { mode: 0o600 });
-      rivi.liite = data.length;
+      liite = Buffer.from(b.liite, 'base64');
+      if (liite.length > PALAUTE_LIITE_ENINTAAN) throw new Virhe('Mittaustiedosto on liian suuri.', 413);
+      if (liite.length < 4 || liite.readUInt32LE(0) !== 0x04034b50) throw new Virhe('Liite ei ole AKVERIn mittaustiedosto.');
     }
+    if (typeof b.kuva === 'string' && b.kuva) {
+      // Kuvakaappaus: vain PNG-, JPEG- tai WebP-kuva (tunnistetaan sisällöstä, ei nimestä)
+      kuva = Buffer.from(b.kuva, 'base64');
+      if (kuva.length > PALAUTE_KUVA_ENINTAAN) throw new Virhe('Kuva on liian suuri.', 413);
+      kuvaTyyppi = Object.keys(KUVAT).find(k => KUVAT[k].every((x, i) => kuva[i] === x)
+        && (k !== 'webp' || kuva.slice(8, 12).toString('latin1') === 'WEBP'));
+      if (!kuvaTyyppi) throw new Virhe('Liitä kuva PNG-, JPEG- tai WebP-muodossa.');
+    }
+    if (liite || kuva) tarkistaLevytila((liite ? liite.length : 0) + (kuva ? kuva.length : 0), tili.id);
+    if (liite || kuva) fs.mkdirSync(PALAUTE_KANSIO, { recursive: true, mode: 0o700 });
+    if (liite) { fs.writeFileSync(path.join(PALAUTE_KANSIO, rivi.id + '.akveri'), liite, { mode: 0o600 }); rivi.liite = liite.length; }
+    if (kuva) { fs.writeFileSync(path.join(PALAUTE_KANSIO, rivi.id + '.' + kuvaTyyppi), kuva, { mode: 0o600 }); rivi.kuva = { tyyppi: kuvaTyyppi, koko: kuva.length }; }
     pa.rivit.push(rivi);
     varasto.tallenna('palautteet');
     return { ok: true, tunnus: rivi.id };
   }
-  function palautteet() {
+  // Hallinnan lista. Tilitunnuksella haettaessa (tietosuojapyyntö) näytetään vain sen tilin ilmoitukset.
+  function palautteet(tiliId) {
     const pa = varasto.get('palautteet');
-    return (Array.isArray(pa.rivit) ? pa.rivit : []).slice().sort((a, b) => b.aika - a.aika).map(({ tili, ...r }) => r);
+    if (!Array.isArray(pa.rivit)) pa.rivit = [];
+    if (siivoaPalautteet(pa)) varasto.tallenna('palautteet');
+    return pa.rivit.filter(r => !tiliId || r.tili === tiliId).sort((a, b) => b.aika - a.aika).map(({ tili, ...r }) => r);
+  }
+  function palautteenKuva(id) {
+    const r = palautteet().find(x => x.id === id && x.kuva);
+    return r ? { polku: path.join(PALAUTE_KANSIO, r.id + '.' + r.kuva.tyyppi), tyyppi: r.kuva.tyyppi } : null;
+  }
+  function poistaTilinPalautteet(tiliId) {
+    const pa = varasto.get('palautteet');
+    const pois = (pa.rivit || []).filter(r => r.tili === tiliId);
+    for (const r of pois) poistaPalautteenTiedostot(r);
+    pa.rivit = (pa.rivit || []).filter(r => r.tili !== tiliId);
+    varasto.tallenna('palautteet');
+    return pois.length;
+  }
+  // Säilytysajat (ajetaan ajastettuna): ongelmailmoitukset ja kehitystiedostot 12 kuukautta.
+  function siivoa() {
+    const pa = varasto.get('palautteet');
+    if (!Array.isArray(pa.rivit)) pa.rivit = [];
+    const palautteita = siivoaPalautteet(pa);
+    if (palautteita) varasto.tallenna('palautteet');
+    const ennen = kehitysRivit().rivit.length;
+    siivoaKehitys();
+    return { palautteita, kehitystiedostoja: ennen - kehitysRivit().rivit.length };
   }
   function palautteenLiite(id) {
     const r = palautteet().find(x => x.id === id && x.liite);
@@ -381,7 +430,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     const pa = varasto.get('palautteet');
     const i = (pa.rivit || []).findIndex(r => r.id === id);
     if (i < 0) throw new Virhe('Ilmoitusta ei löytynyt.', 404);
-    if (poista) { fs.rmSync(path.join(PALAUTE_KANSIO, id + '.akveri'), { force: true }); pa.rivit.splice(i, 1); }
+    if (poista) { poistaPalautteenTiedostot(pa.rivit[i]); pa.rivit.splice(i, 1); }
     else pa.rivit[i].kasitelty = !!kasitelty;
     varasto.tallenna('palautteet');
     return { ok: true };
@@ -391,17 +440,17 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   function rekisteroi(tili, body) {
     const t = haeOmaTesti(tili, body.tunnus);
-    if (t.tila === 'peruttu' || t.tila === 'mitatoity' || t.tila === 'poistettu') throw new Virhe('Testilupa on peruttu tai poistettu, joten raporttia ei voi rekisteröidä.', 409);
+    if (t.tila === 'peruttu' || t.tila === 'mitatoity' || t.tila === 'poistettu') throw VT('Testilupa on peruttu tai poistettu, joten raporttia ei voi rekisteröidä.', 409, 'raportti_ristiriita');
     const tarkiste = String(body.tarkiste || '').toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(tarkiste)) throw new Virhe('Raakadatan tarkiste puuttuu.');
-    if (t.raportti && t.raportti.tarkiste !== tarkiste) throw new Virhe('Tällä testiluvalla on jo rekisteröity toinen mittaus. Yksi lupa kelpaa yhteen mittaukseen.', 409);
+    if (t.raportti && t.raportti.tarkiste !== tarkiste) throw VT('Tällä testiluvalla on jo rekisteröity toinen mittaus. Yksi lupa kelpaa yhteen mittaukseen.', 409, 'raportti_ristiriita');
     const y = body.yhteenveto && typeof body.yhteenveto === 'object' ? body.yhteenveto : {};
     // Raportin mittaustyypin on vastattava ostettua lupaa (hinta määräytyy tyypin mukaan). Sovellus kertoo tyypin
     // aina, paitsi varhaiset kehitysversiot 2.0.0–2.0.2. Versiointi alkoi alusta versiosta 1.0.0, ja 1.x kertoo tyypin.
     const rv = String(body.versio || '');
     const vaatiiTyypin = !/^2\.0\.[0-2]$/.test(rv);
     if (t.mittaustyyppi && (y.mittaustyyppi || vaatiiTyypin) && y.mittaustyyppi !== t.mittaustyyppi) {
-      throw new Virhe('Mittauksen tyyppi ei vastaa testilupaa, joten raporttia ei voi rekisteröidä.', 409);
+      throw VT('Mittauksen tyyppi ei vastaa testilupaa, joten raporttia ei voi rekisteröidä.', 409, 'raportti_ristiriita');
     }
     const vin = String(y.vin || '').toUpperCase();
     const raportti = {
@@ -436,7 +485,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   function vahvistus(req, tunnus, vinKysely) {
     rajoita(req, 'vahvistus', 120, 3600000);
     const t = testit()[normalisoiTunnus(tunnus)];
-    if (!TUNNUS_RE.test(normalisoiTunnus(tunnus)) || !t) return { loytyi: false };
+    if (!TUNNUS_RE.test(normalisoiTunnus(tunnus)) || !t) { kirjaaTapahtuma('raportin_haku', { ip: ipOsoite(req, env), lisatieto: 'Haettu tunnus: ' + String(tunnus).slice(0, 20) }); return { loytyi: false }; }
     const r = t.raportti || {};
     const ulos = {
       loytyi: true, tunnus: muotoileTunnus(t.tunnus), tila: t.tila, testi: !!t.testi, varattu: t.varattu, rekisteroity: t.rekisteroity || null, paivitetty: t.paivitetty || null,
@@ -451,6 +500,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (vinKysely && t.tila === 'valmis' && r.vinTiiviste) {
       rajoita(req, 'vin', 20, 3600000);
       ulos.vinTasmaa = vakioaikainenVertailu(r.vinTiiviste, tiiviste('AKVERI-VIN|' + String(vinKysely).toUpperCase().replace(/\s/g, '')));
+      if (!ulos.vinTasmaa) kirjaaTapahtuma('vin_arvailu', { ip: ipOsoite(req, env), lisatieto: 'Raportti ' + muotoileTunnus(t.tunnus) });
     }
     return ulos;
   }
@@ -461,6 +511,17 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // vain käyttäjän suostumuksella. Säilytys 12 kuukautta. Poistetaan, kun suostumus perutaan, raportin tiedot
   // poistetaan tai tili poistetaan. Yhteensä enintään 5 Gt; vanhimmat poistuvat ensin.
   const KEHITYS_KANSIO = path.join(varasto.kansio, 'kehitysdata');
+  // Liitteiden (ongelmailmoitukset ja kehitystiedostot) yhteenlaskettu enimmäiskoko: palvelimen levy ei voi täyttyä
+  // lähetyksistä. Oletus 10 Gt (AKVERI_LIITTEET_ENINTAAN_MT).
+  function tarkistaLevytila(lisays, tiliId) {
+    const raja = (Number(env.AKVERI_LIITTEET_ENINTAAN_MT) > 0 ? Number(env.AKVERI_LIITTEET_ENINTAAN_MT) : 10240) * 1024 * 1024;
+    const pa = (varasto.get('palautteet') || {}).rivit || [];
+    const nytKaytossa = pa.reduce((a, r) => a + (Number(r.liite) || 0) + ((r.kuva && r.kuva.koko) || 0), 0) + kehitysRivit().rivit.reduce((a, r) => a + (r.koko || 0), 0);
+    if (nytKaytossa + lisays > raja) {
+      kirjaaTapahtuma('levytila', { tili: tiliId, lisatieto: `Liitteitä ${Math.round(nytKaytossa / 1048576)} Mt, raja ${Math.round(raja / 1048576)} Mt` });
+      throw new Virhe('Liitettä ei voi vastaanottaa juuri nyt. Lähetä ilmoitus ilman liitettä tai yritä myöhemmin uudelleen.', 507);
+    }
+  }
   const KEHITYS_SAILYTYS = 365 * 86400e3;
   const KEHITYS_ENINTAAN = 5 * 1024 * 1024 * 1024;
   function kehitysRivit() { const k = varasto.get('kehitystiedostot'); if (!Array.isArray(k.rivit)) k.rivit = []; return k; }
@@ -488,8 +549,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!x || x.tili !== tili.id) throw new Virhe('Mittausta ei löydy tältä tililtä.', 404);
     if (x.tila !== 'valmis' || !x.raportti) throw new Virhe('Kehitystiedoston voi lähettää vain rekisteröidystä mittauksesta.', 409);
     const data = Buffer.from(String(b.sisalto || ''), 'base64');
-    if (data.length > 7 * 1024 * 1024) throw new Virhe('Mittaustiedosto on liian suuri.', 413);
+    if (data.length > 25 * 1024 * 1024) throw new Virhe('Mittaustiedosto on liian suuri.', 413);
     if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50) throw new Virhe('Tiedosto ei ole AKVERIn mittaustiedosto.');
+    tarkistaLevytila(data.length - kehitysRivit().rivit.filter(r => r.tunnus === x.tunnus).reduce((a, r) => a + (r.koko || 0), 0), tili.id);
     poistaKehitys(r => r.tunnus === x.tunnus);         // sama mittaus uudelleen: uusin korvaa vanhan
     const rivi = { id: satunnaisTunnus(16), aika: nyt(), tili: tili.id, tunnus: x.tunnus, koko: data.length, testi: !!x.testi };
     for (const [k, n] of [['versio', 20], ['mittaustyyppi', 20], ['merkki', 40], ['malli', 80]]) if (typeof b[k] === 'string') rivi[k] = yksiRivi(puhdista(b[k], n));
@@ -536,9 +598,11 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     }
     varasto.tallenna('testit');
     poistaKehitys(r => r.tili === tiliId);
+    const palautteita = poistaTilinPalautteet(tiliId);
+    if (valvonta) valvonta.poistaTilinTapahtumat(tiliId);
     delete tilit()[tiliId];
     varasto.tallenna('tilit');
-    return { ok: true, poistettu: tiliId, raportteja };
+    return { ok: true, poistettu: tiliId, raportteja, palautteita };
   }
   // Kaikki tiliin liittyvät tiedot luettavassa muodossa (sovelluksen "Lataa tietoni" ja hallinnan vienti).
   function tilinTiedot(tiliId) {
@@ -559,7 +623,11 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
         hyvityspyynto: x.hyvityspyynto ? { aika: x.hyvityspyynto.aika, tila: x.hyvityspyynto.tila, syy: x.hyvityspyynto.syy || '' } : null
       })),
       kehitystiedostot: kehitysRivit().rivit.filter(r => r.tili === t.id).map(r => ({ aika: new Date(r.aika).toISOString(),
-        mittaus: muotoileTunnus(r.tunnus), mittaustyyppi: r.mittaustyyppi || '', koko: r.koko }))
+        mittaus: muotoileTunnus(r.tunnus), mittaustyyppi: r.mittaustyyppi || '', koko: r.koko })),
+      ongelmailmoitukset: ((varasto.get('palautteet') || {}).rivit || []).filter(r => r.tili === t.id).map(r => ({
+        aika: new Date(r.aika).toISOString(), kuvaus: r.kuvaus, sahkoposti: r.sahkoposti || '', merkki: r.merkki || '', malli: r.malli || '',
+        mittaustiedosto: !!r.liite, kuvakaappaus: !!r.kuva, kasitelty: !!r.kasitelty })),
+      tietoturvatapahtumat: valvonta ? valvonta.tilinTapahtumat(t.id) : []
     };
   }
   // Asiakkaan oma raportti pois tarkistuspalvelusta (vain oman tilin raportti)
@@ -585,8 +653,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       rajoita(req, 'api', 600, 3600000);
       const tili = tunnista(req);
       if (polku === '/api/v1/saldo' && req.method === 'GET') return json(res, 200, saldo(tili));
-      if (polku === '/api/v1/palaute') return json(res, 200, lahetaPalaute(tili, await lueJson(req, 8 * 1024 * 1024)));
-      if (polku === '/api/v1/kehitystiedosto') return json(res, 200, lahetaKehitystiedosto(tili, await lueJson(req, 10 * 1024 * 1024)));
+      if (polku === '/api/v1/palaute' || polku === '/api/v1/kehitystiedosto') rajoita(req, 'liitteet', 40, 86400000);
+      if (polku === '/api/v1/palaute') return json(res, 200, lahetaPalaute(tili, await lueJson(req, 45 * 1024 * 1024)));
+      if (polku === '/api/v1/kehitystiedosto') return json(res, 200, lahetaKehitystiedosto(tili, await lueJson(req, 40 * 1024 * 1024)));
       const body = await lueJson(req);
       if (polku === '/api/v1/osto') return json(res, 200, await osto(tili, body));
       if (polku === '/api/v1/testi/varaa') return json(res, 200, varaa(tili, body));
@@ -603,7 +672,16 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       }
       throw new Virhe('Tuntematon pyyntö.', 404);
     } catch (e) {
-      if (e instanceof Virhe) return json(res, e.status, { virhe: e.message });
+      if (e instanceof Virhe) {
+        const tyyppi = e.tapahtuma || (e.status === 429 ? 'rajoitus' : e.status === 404 && e.message === 'Tuntematon pyyntö.' ? 'tuntematon' : null);
+        if (tyyppi) {
+          // Lisätieto: kohteena ollut tili (väärä avain) tai virheen syy. Yleisviestejä ei toisteta.
+          const yritetty = tyyppi === 'tunnistus' ? (/^AKVERI (T[0-9A-Z]{12})\./.exec(String(req.headers.authorization || '')) || [])[1] : '';
+          const lisatieto = yritetty ? 'Yritetty tili: ' + yritetty : ['tunnistus', 'suljettu_tili', 'rajoitus', 'tuntematon'].includes(tyyppi) ? '' : e.message;
+          kirjaaTapahtuma(tyyppi, { ip: ipOsoite(req, env), tili: req.akveriTili || '', polku, lisatieto });
+        }
+        return json(res, e.status, { virhe: e.message });
+      }
       console.error('[api]', e && e.stack || e);
       return json(res, 502, { virhe: e && /Google/.test(e.message) ? e.message : 'Palvelinvirhe. Yritä hetken kuluttua uudelleen.' });
     }
@@ -621,6 +699,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (!o || o.tila === 'peruttu') continue;
       o.tila = 'peruttu'; o.peruttu = new Date(v.aika || nyt()).toISOString();
       varasto.kirjaa({ tili: o.tili, muutos: -o.krediitit, syy: 'osto peruttu', viite: o.tilaus, selite: 'Google Play perui tai hyvitti oston' });
+      if (varasto.saldo(o.tili) < 0) kirjaaTapahtuma('saldo_miinuksella', { tili: o.tili, lisatieto: `Saldo ${varasto.saldo(o.tili)}, peruttu ${o.tuote}` });
       maara++;
     }
     if (maara) varasto.tallenna('ostot');
@@ -629,7 +708,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     return maara;
   }
 
-  return { kasittele, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, muokkaaPalautetta };
+  return { kasittele, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, palautteenKuva, muokkaaPalautetta, siivoa };
 }
 
 module.exports = { luoSovellusRajapinta, MITTAUSTYYPIT, OLETUSHINTA, OLETUSHINNAT, muotoileTunnus, normalisoiTunnus, TUNNUS_RE, TILI_RE, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, vertaaVersioita, VERSIO_RE };
