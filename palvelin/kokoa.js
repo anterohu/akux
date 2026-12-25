@@ -13,7 +13,8 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const JUURI = __dirname;
-const MUKAAN = ['server.js', 'yllapito.js', 'package.json', 'README.md', 'lib', 'sivusto'];
+// sivut.js ja etusivu.js tarvitaan myös ajon aikana: hallinta lukee niistä ehtojen ja tietosuojaselosteen oletustekstit.
+const MUKAAN = ['server.js', 'yllapito.js', 'sivut.js', 'etusivu.js', 'package.json', 'README.md', 'lib', 'sivusto'];
 
 function listaa(rel) {
   const polku = path.join(JUURI, rel);

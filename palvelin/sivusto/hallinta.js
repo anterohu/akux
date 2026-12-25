@@ -21,6 +21,12 @@
       });
     });
   }
+  // Lomakkeet, jotka tallentavat ladatut arvot takaisin, eivät saa lähettää tyhjiä kenttiä, jos asetusten lataus epäonnistui.
+  var asetuksetLadattu = false;
+  function tallennaAsetukset(body) {
+    if (!asetuksetLadattu) return Promise.reject(new Error('Asetuksia ei saatu ladattua, joten tallennus estettiin. Päivitä sivu ja yritä uudelleen.'));
+    return api('/asetukset', { method: 'PUT', body: body });
+  }
   function ilmoita(teksti, ok, kohde) {
     var i = kohde || $('#ilmoitus');
     i.textContent = teksti; i.className = 'ilmoitus nakyy ' + (ok ? 'ok' : 'virhe');
@@ -332,7 +338,9 @@
       }).catch(virhe());
     },
     asetukset: function () {
+      asetuksetLadattu = false;
       api('/asetukset').then(function (a) {
+        asetuksetLadattu = true;
         var y = a.yhteystiedot || {};
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
         $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; $('#as-myyntikoe').checked = !!a.myyntiTestitileille; asetaHylly(a.maksuton);
@@ -586,24 +594,24 @@
     $('#perutut').addEventListener('click', function () { api('/perutut-ostot', { method: 'POST' }).then(function (d) { ilmoita(d.vahennetty ? 'Perutuista ostoista vähennettiin krediittejä: ' + d.vahennetty + ' ostoa.' : 'Uusia perumisia ei ole.', true); LATAA.ostot(); }).catch(virhe()); });
     $('#ytlomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { yhteystiedot: { nimi: $('#yt-nimi').value, yTunnus: $('#yt-ytunnus').value, osoite: $('#yt-osoite').value, sahkoposti: $('#yt-sahkoposti').value, puhelin: $('#yt-puhelin').value } } })
+      tallennaAsetukset({ yhteystiedot: { nimi: $('#yt-nimi').value, yTunnus: $('#yt-ytunnus').value, osoite: $('#yt-osoite').value, sahkoposti: $('#yt-sahkoposti').value, puhelin: $('#yt-puhelin').value } })
         .then(function () { ilmoita('Yhteystiedot tallennettu.', true); }).catch(virhe());
     });
     $('#lisaa-tuote').addEventListener('click', function () { tuotteet.push({ tuote: '', krediitit: 1 }); piirraTuotteet(tuotteet); });
     $('#myyntilomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, myyntiTestitileille: $('#as-myyntikoe').checked, tuotteet: tuotteet, hinnat: luetutHinnat() } })
+      tallennaAsetukset({ playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, myyntiTestitileille: $('#as-myyntikoe').checked, tuotteet: tuotteet, hinnat: luetutHinnat() })
         .then(function (a) { piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat); asetaHylly(a.maksuton); $('#as-myynti').checked = !a.maksuton; ilmoita('Tallennettu.', true); }).catch(virhe());
     });
     $('#versiolomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { vahimmaisversio: $('#ve-min').value.trim(), uusinVersio: $('#ve-uusin').value.trim() } })
+      tallennaAsetukset({ vahimmaisversio: $('#ve-min').value.trim(), uusinVersio: $('#ve-uusin').value.trim() })
         .then(function () { ilmoita('Versiot tallennettu.', true); }).catch(virhe());
     });
     window.__postiTunnista = postipalvelu($('#po-palvelu'), $('#po-host'), $('#po-port'), $('#po-secure'), $('#po-palvelu-ohje'), true);
     $('#postilomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { posti: { host: $('#po-host').value.trim(), port: Number($('#po-port').value), secure: $('#po-secure').checked, user: $('#po-user').value.trim(), pass: $('#po-pass').value, lahettaja: $('#po-lahettaja').value.trim(), lahettajaOmat: $('#po-omat').value.trim(), vastausosoite: $('#po-vastaus').value.trim(), vastaanottaja: $('#po-vastaanottaja').value.trim() } } })
+      tallennaAsetukset({ posti: { host: $('#po-host').value.trim(), port: Number($('#po-port').value), secure: $('#po-secure').checked, user: $('#po-user').value.trim(), pass: $('#po-pass').value, lahettaja: $('#po-lahettaja').value.trim(), lahettajaOmat: $('#po-omat').value.trim(), vastausosoite: $('#po-vastaus').value.trim(), vastaanottaja: $('#po-vastaanottaja').value.trim() } })
         .then(function (a) { naytaPosti(a.posti); ilmoita('Sähköpostiasetukset tallennettu.', true); }).catch(virhe());
     });
     $('#po-testi').addEventListener('click', function () { api('/posti/testi', { method: 'POST' }).then(function () { ilmoita('Testiviesti lähetetty ilmoitusten osoitteeseen.', true); }).catch(virhe()); });
@@ -624,7 +632,7 @@
       // Muuttamaton oletusteksti ei tallennu muokatuksi: ohjelman päivitykset oletustekstiin tulevat silloin voimaan.
       var teksti = $('#ak-teksti').value;
       var oletus = teksti.replace(/\r\n?/g, '\n').trim() === oletusAsiakirja().trim();
-      api('/asetukset', { method: 'PUT', body: { asiakirja: { tyyppi: $('#ak-tyyppi').value, kieli: $('#ak-kieli').value, teksti: oletus ? '' : teksti } } })
+      tallennaAsetukset({ asiakirja: { tyyppi: $('#ak-tyyppi').value, kieli: $('#ak-kieli').value, teksti: oletus ? '' : teksti } })
         .then(function (a) { asiakirjat = a.asiakirjat; naytaAsiakirja(); ilmoita(!oletus && teksti.trim() ? 'Asiakirja tallennettu ja julkaistu.' : 'Sivulla näkyy ohjelman oletusteksti.', true); }).catch(virhe());
     });
     $('#salasanalomake').addEventListener('submit', function (e) {

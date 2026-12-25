@@ -332,6 +332,21 @@ test('julkaisupaketti sisältää manifestin ja oikeat tiedostot', async (t) => 
   assert.ok(tiedostot['server.js'] && tiedostot['sivusto/index.html'] && tiedostot['lib/varasto.js']);
   assert.equal(Object.keys(tiedostot).some(n => /testit\/|data\//.test(n)), false);
   for (const [nimi, sha] of Object.entries(manifest.tiedostot)) assert.equal(crypto.createHash('sha256').update(tiedostot[nimi]).digest('hex'), sha, nimi);
+  // Jokaisen paketin JavaScript-tiedoston paikallisen require-viittauksen on löydyttävä paketista (myös funktioiden sisältä).
+  const puuttuvat = [];
+  for (const [nimi, data] of Object.entries(tiedostot)) {
+    if (!nimi.endsWith('.js') || nimi.startsWith('sivusto/')) continue;
+    for (const m of data.toString('utf8').matchAll(/require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) {
+      const kohde = path.posix.normalize(path.posix.join(path.posix.dirname(nimi), m[1]));
+      if (![kohde, kohde + '.js', kohde + '.json', kohde + '/index.js'].some(k => k in tiedostot)) puuttuvat.push(`${nimi} → ${m[1]}`);
+    }
+  }
+  assert.deepEqual(puuttuvat, [], 'Paketista puuttuu tiedostoja');
+  // Puretaan paketti ja varmistetaan, että hallinnan asetukset latautuvat purettuna (oletusasiakirjat mukaan lukien).
+  const purettu = path.join(kansio, 'purettu');
+  for (const [nimi, data] of Object.entries(tiedostot)) { fs.mkdirSync(path.join(purettu, path.dirname(nimi)), { recursive: true }); fs.writeFileSync(path.join(purettu, nimi), data); }
+  const { muokattavaTeksti } = require(path.join(purettu, 'sivut.js'));
+  assert.ok(muokattavaTeksti('tietosuoja', true, 'fi').length > 200);
 });
 
 test('testitili: mittaus ei kuluta krediittiä ja tarkistus näyttää testimittauksen', async (t) => {

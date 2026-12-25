@@ -642,7 +642,12 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         return json(res, 200, { ok: true, viesti: 'Testiviesti lähetettiin osoitteeseen ' + (postiNakyma() || {}).vastaanottaja + '. Tarkista myös roskapostikansio.' });
       }
       if (m && req.method === 'DELETE') { delete varasto.get('viestit')[m[1]]; varasto.tallenna('viestit'); return json(res, 200, { ok: true }); }
-      if (p === '/asetukset' && req.method === 'GET') return json(res, 200, { ...julkisetAsetukset(), oletusasiakirjat: oletusasiakirjat() });
+      if (p === '/asetukset' && req.method === 'GET') {
+        // Oletustekstien puuttuminen ei saa estää asetusten lataamista, muuten lomake tallentaisi tyhjiä arvoja.
+        let oletukset = null;
+        try { oletukset = oletusasiakirjat(); } catch (e) { console.error('Oletusasiakirjoja ei voitu lukea:', e.message); }
+        return json(res, 200, { ...julkisetAsetukset(), oletusasiakirjat: oletukset });
+      }
       if (p === '/asetukset' && req.method === 'PUT') return json(res, 200, tallennaAsetukset(body));
       if (p === '/lataukset' && req.method === 'GET') return json(res, 200, { lataukset: lataukset() });
       m = /^\/lataukset\/([^/]+)$/.exec(p);
