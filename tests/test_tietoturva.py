@@ -134,7 +134,10 @@ def _raakadata_vain_testitileille():
             st, _, _ = _pyynto(port, f"/api/mittaukset/{r['id']}/raakadata.csv.gz", otsakkeet=h)
             assert st == 403, st
             assert _pyynto(port, f"/api/mittaukset/{r['id']}/tiedosto.akveri", otsakkeet=h)[0] == 200
-            app.storage.save_settings({"esittely": True})
+            # Esittelytila kaikille ei avaa raakadataa: se on testitilin oikeus
+            app.storage.save_settings({"esittely": True, "testitili": False})
+            assert _pyynto(port, f"/api/mittaukset/{r['id']}/raakadata.csv.gz", otsakkeet=h)[0] == 403
+            app.storage.save_settings({"esittely": True, "testitili": True})
             assert _pyynto(port, f"/api/mittaukset/{r['id']}/raakadata.csv.gz", otsakkeet=h)[0] == 200
         finally:
             srv.shutdown()

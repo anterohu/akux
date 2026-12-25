@@ -2,7 +2,7 @@
 /* AKVERI – käyttöliittymän kieli (suomi, englanti, ruotsi).
    Käyttöliittymä kirjoitetaan suomeksi. Kun kieli on englanti tai ruotsi, jokainen näkyvä teksti (myös palvelimen viestit)
    käännetään samalla sanastolla kuin raportit (akveri/data/kielet/*.json). {} sanastossa = vaihtuva osa, esim. luku.
-   Käännös tehdään sivulle lisätyille tekstisolmuille ja title-, placeholder- ja aria-label-määreille. */
+   Käännös tehdään sivulle lisätyille tekstisolmuille sekä title-, placeholder-, aria-label- ja valintalistan ryhmien label-määreille. */
 const KIELI = (() => { try { return localStorage.getItem("akveri-kieli") || "fi"; } catch (e) { return "fi"; } })();
 const LOKAALI = { fi: "fi-FI", en: "en-GB", sv: "sv-FI" }[KIELI] || "fi-FI";
 let SANASTO = {}, KUVIOT = [];
@@ -55,7 +55,7 @@ function _tr2(teksti, ydin) {
   if (lauseet.length > 1) return alku + lauseet.map(x => _tr2(x, null)).join(" ") + loppu;
   return teksti;
 }
-const _MAAREET = ["title", "placeholder", "aria-label"];
+const _MAAREET = ["title", "placeholder", "aria-label", "label"];  // label: valintalistan ryhmän otsikko (optgroup)
 function kaannaSolmu(juuri) {
   if (KIELI === "fi" || !juuri) return;
   if (juuri.nodeType === 3) { const u = tr(juuri.nodeValue); if (u !== juuri.nodeValue) juuri.nodeValue = u; return; }
@@ -63,7 +63,7 @@ function kaannaSolmu(juuri) {
   const kaynti = document.createTreeWalker(juuri, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.parentNode && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
   const solmut = []; while (kaynti.nextNode()) solmut.push(kaynti.currentNode);
   for (const s of solmut) { const u = tr(s.nodeValue); if (u !== s.nodeValue) s.nodeValue = u; }
-  const el = [juuri, ...juuri.querySelectorAll("[title],[placeholder],[aria-label],input[type=button],input[type=submit]")];
+  const el = [juuri, ...juuri.querySelectorAll("[title],[placeholder],[aria-label],optgroup[label],input[type=button],input[type=submit]")];
   for (const e of el) {
     for (const a of _MAAREET) if (e.hasAttribute && e.hasAttribute(a)) { const v = e.getAttribute(a), u = tr(v); if (u !== v) e.setAttribute(a, u); }
     if (e.tagName === "INPUT" && (e.type === "button" || e.type === "submit")) { const u = tr(e.value); if (u !== e.value) e.value = u; }

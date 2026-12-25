@@ -21,7 +21,7 @@ ESIM = Path(__file__).resolve().parents[1] / "akveri" / "data" / "esimerkit" / "
 
 
 def _api(st, kehittaja=False):
-    app = SimpleNamespace(storage=st, krediitit=SimpleNamespace(esittely_sallittu=lambda tarkista=False: kehittaja))
+    app = SimpleNamespace(storage=st, krediitit=SimpleNamespace(esittely_sallittu=lambda tarkista=False: kehittaja, testitili=lambda: kehittaja))
     api = server.Api.__new__(server.Api)
     api.app = app
     return api

@@ -1205,3 +1205,24 @@ test('tietoturva: väärinkäytökset kirjataan, ilmoitetaan sähköpostiin ja k
   assert.equal(palvelin.valvonta.lista().rivit.length, 0);
   assert.ok(JSON.parse(fs.readFileSync(path.join(palvelin.varasto.kansio, 'tapahtumat.json'), 'utf8')).rivit.length === 0);
 });
+
+test('esittelytila kaikille: hallinnan valinta avaa esittelyn kaikille tileille ilman testitilin oikeuksia', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  let saldo = (await pyynto('/api/v1/saldo', { auth: a })).d;
+  assert.equal(saldo.esittely, false); assert.equal(saldo.testitili, false);
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { esittelyKaikille: true } })).d.esittelyKaikille, true);
+  saldo = (await pyynto('/api/v1/saldo', { auth: a })).d;
+  assert.equal(saldo.esittely, true, 'esittely avautuu kaikille');
+  assert.equal(saldo.testitili, false, 'testitilin oikeudet eivät tule mukana');
+  assert.equal((await pyynto('/api/hallinta/yhteenveto', { evaste: s.evaste })).d.esittelyKaikille, true);
+  // Testitilin luvat ja maksuttomuus eivät muutu: mittauslupa on tavallinen (ei testi)
+  const lupa = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: {} }));
+  assert.notEqual(lupa.d && lupa.d.testi, true);
+  // Valinnan voi poistaa, ja muut asetukset säilyvät
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { esittelyKaikille: false } })).d.esittelyKaikille, false);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: a })).d.esittely, false);
+  // Vain kirjautunut omistaja voi muuttaa valintaa
+  assert.ok([401, 403].includes((await pyynto('/api/hallinta/asetukset', { method: 'PUT', body: { esittelyKaikille: true } })).status));
+});

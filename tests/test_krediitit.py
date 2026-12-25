@@ -182,15 +182,35 @@ def test_krediitit():
                         kutsu()
                         raise AssertionError("esittelytila avautui asiakkaalle")
                     except ApiError as e:
-                        assert e.code == 403 and "testitileillä" in str(e), e
-                api.tallenna_asetukset({}, {"esittely": True})
+                        assert e.code == 403 and "ole käytössä" in str(e), e
+                api.tallenna_asetukset({}, {"esittely": True, "testitili": True})
                 assert app.storage.settings()["esittely"] is False, "esittelytilaa ei voi avata asetuksista"
+                assert app.storage.settings()["testitili"] is False, "testitiliä ei voi avata asetuksista"
                 assert not [v for v in app.storage.vehicles() if (v.get("opitut") or {}).get("esimerkki")]
+
+                # 3a2. Esittelytila kaikille (hallinnan valinta): esittely ja esimerkit avautuvat, testitilin
+                # oikeudet (raakadata, kehittäjän asetukset, ilmoitusten testaus) eivät.
+                palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"esittelyKaikille": True}, True)
+                assert api.krediitit({}, {})["testitili"] is False
+                t = api.tietoja({}, {})
+                assert t["esittely"] is True and t["testitili"] is False, t
+                assert api.esimerkit({}, {})["ok"] and api.esimerkit({}, {"poista": True})["poistettu"] > 0
+                try:
+                    api.testi_ilmoitus({}, {})
+                    raise AssertionError("ilmoitusten testaus avautui")
+                except ApiError as e:
+                    assert e.code == 403
+                ennen = app.storage.settings()["baud"]
+                api.tallenna_asetukset({}, {"baud": 9600})
+                assert app.storage.settings()["baud"] == ennen, "kehittäjän asetus avautui esittelyllä"
+                palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"esittelyKaikille": False}, True)
+                assert api.krediitit({}, {})["testitili"] is False
+                assert api.tietoja({}, {})["esittely"] is False, "valinnan poisto sulkee esittelyn"
 
                 # 3b. Testitili: mittaus ei kuluta krediittiä ja lupa merkitään testiksi. Esittelytila avautuu.
                 palvelin.pyynto("POST", f"/api/hallinta/tilit/{tili}/tila", {"testitili": True}, True)
                 assert api.krediitit({}, {})["testitili"] is True
-                assert api.tietoja({}, {})["esittely"] is True
+                assert api.tietoja({}, {})["esittely"] is True and api.tietoja({}, {})["testitili"] is True
                 assert api.esimerkit({}, {})["ok"] and api.esimerkit({}, {"poista": True})["poistettu"] > 0
             finally:
                 if vanha_esittely is not None:

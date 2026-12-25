@@ -378,3 +378,11 @@ table.khinnat + p { margin-top: 14px; }
 /* Pakollinen päivitys: näkyy kaikkien näkymien yläpuolella */
 .paivitys-banneri { margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
 .paivitys-banneri .btn { align-self: flex-start; }
+/* Esittelytila asiakkaalle: huomaamaton linkki Yhdistä-kortin alareunassa, avautuu tarvittaessa */
+.demo-kokeilu { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.demo-kokeilu > summary { cursor: pointer; color: var(--muted); font-size: 14px; list-style: none; padding: 4px 0; }
+.demo-kokeilu > summary::-webkit-details-marker { display: none; }
+.demo-kokeilu > summary::after { content: " ›"; }
+.demo-kokeilu[open] > summary::after { content: " ⌄"; }
+.demo-kokeilu > summary:hover, .demo-kokeilu > summary:focus-visible { color: var(--ink); text-decoration: underline; }
+.demo-kokeilu .demo-paneeli { margin-top: 10px; }

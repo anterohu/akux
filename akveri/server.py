@@ -200,7 +200,7 @@ class Api:
         return meta
 
     def testi_ilmoitus(self, q, body):
-        if not self.app.krediitit.esittely_sallittu():
+        if not self.app.krediitit.testitili():
             raise ApiError("Puhelinilmoitukset eivät ole käytössä.", 403)
         if body.get("osoite") is not None:
             self.app.storage.save_settings({"ilmoitus_osoite": body["osoite"].strip()})
@@ -217,7 +217,7 @@ class Api:
     def tietoja(self, q, body):
         import platform
         return {"nimi": NIMI, "versio": VERSIO, "datakansio": str(self.app.storage.dir), "alusta": platform_name(),
-                "esittely": self.app.krediitit.esittely_sallittu(),
+                "esittely": self.app.krediitit.esittely_sallittu(), "testitili": self.app.krediitit.testitili(),
                 "python": platform.python_version(), "jarjestelma": f"{platform.system()} {platform.release()}"}
 
     _esittely_tarkistettu = 0.0
@@ -404,9 +404,10 @@ class Api:
         kind = body.get("tyyppi", "obdlink")
         if kind == "demo":
             if not self.app.krediitit.esittely_sallittu(tarkista=True):
-                raise ApiError("Esittelytila on käytössä vain testitileillä.", 403)
+                raise ApiError("Esittelytila ei ole käytössä.", 403)
             self.app.connect("demo", soc=(_num(body.get("soc")) or 12) / 100, accel=_num(body.get("nopeutus")) or 60,
                              auto=body.get("auto"))
+            self._lisaa_esittelyauto()
         else:
             port = body.get("portti") or self.app.settings.get("portti")
             baud = int(body.get("baud") or 0) or None
@@ -498,6 +499,30 @@ class Api:
         if virhe:
             raise ApiError(virhe)
         return data
+
+    def _lisaa_esittelyauto(self):
+        """Esittelytilan simuloitu auto tallennetaan autoihin, jotta mittauksen voi aloittaa heti (Mittaus → valitse
+        mittaus → Aloita). Auto tunnistetaan valmistenumerosta, kun simulaattori lähettää sen (yleensä alle sekunnissa)."""
+        a = self.app
+        src = a.source
+
+        def odota():
+            for _ in range(150):
+                if a.source is not src or not (src and src.simulated):
+                    return
+                vin = a.decoder.snapshot().get("vin")
+                if vin:
+                    try:
+                        if not a.storage.find_vehicle_by_vin(vin):
+                            nimi = kielet.t("Esittely") + ": " + (getattr(src, "car_name", "") or kielet.t("Auto"))
+                            data = self._vehicle_payload({"nimi": nimi, "vin": vin, "malli_id": getattr(src, "malli_id", None) or ""})
+                            data["opitut"] = {"esittely": True}
+                            a.storage.add_vehicle(data)
+                    except Exception:  # noqa: BLE001 - auton voi aina lisätä myös käsin
+                        traceback.print_exc()
+                    return
+                time.sleep(0.1)
+        threading.Thread(target=odota, daemon=True).start()
 
     def lisaa_ajoneuvo(self, q, body):
         data = self._vehicle_payload(body)
@@ -955,14 +980,14 @@ class Api:
         return kehitysdata.aseta_suostumus(self.app, ehdot=ehdot, kehitysdata=None if kd is None else kd is True)
 
     def tallenna_asetukset(self, q, body):  # noqa: C901
-        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely"):
+        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili"):
             body.pop(k, None)
         if "kaytto" in body and body["kaytto"] not in ("henkilo", "yritys"):
             body.pop("kaytto")
         # Mittaustavan raja-arvot ja raportin ulkoasu ovat kehittäjän päätöksiä ja samat kaikille. Niitä ei muuteta
         # ohjelmasta, vaan oletusarvoja (storage.OLETUSASETUKSET) muutetaan uudessa versiossa.
         from .storage import KIINTEAT_ASETUKSET  # noqa: PLC0415
-        kehittaja = self.app.krediitit.esittely_sallittu()
+        kehittaja = self.app.krediitit.testitili()
         for k in [k for k in body if k in KIINTEAT_ASETUKSET or (not kehittaja and k not in ASIAKKAAN_ASETUKSET)]:
             body.pop(k, None)
         for k in ("mittaaja", "yritys_nimi", "yritys_ytunnus", "yritys_osoite", "yritys_puhelin", "yritys_sahkoposti", "yritys_www"):
@@ -1002,7 +1027,7 @@ class Api:
         if ex:
             return {"ok": True, "lisatty": 0, "autoja": len(ex)}
         if not self.app.krediitit.esittely_sallittu(tarkista=True):
-            raise ApiError("Esimerkkiautot ovat käytössä vain testitileillä.", 403)
+            raise ApiError("Esimerkkiautot eivät ole käytössä.", 403)
         folder = Path(__file__).parent / "data" / "esimerkit"
         n = 0
         for f in sorted(folder.glob("*.akveri")):
@@ -1279,7 +1304,7 @@ def make_handler(api: Api):
                 else:
                     # Auton väylän raa'at viestit vain testitileille: niissä on valmistenumero ja sarjanumeroita, eikä
                     # niistä ole hyötyä raportin käyttäjälle. Raakadata säilyy mittaustiedostossa raakadatan tarkistusta varten.
-                    if not api.app.krediitit.esittely_sallittu():
+                    if not api.app.krediitit.testitili():
                         raise ApiError("Raakadatan lataus on käytössä vain testitileillä.", 403)
                     p = Path(t.get("raakadata") or "")
                     if not p.exists():

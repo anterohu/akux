@@ -257,12 +257,22 @@ class Krediitit:
         return d
 
     # ------------------------------------------------------------ esittelytila
-    # Esittelytila ja esimerkkiautot eivät näy asiakkaille. Ne ovat käytössä vain tileillä, jotka on merkitty
-    # testitileiksi akveri.fi:n hallinnassa, sekä kehitys- ja testiversioissa (AKVERI_ESITTELY=1).
+    # Esittelytila (simuloitu auto, ESIMERKKI-leima) on käytössä testitileillä ja kaikilla, kun omistaja on ottanut
+    # akveri.fi:n hallinnassa käyttöön Esittelytila kaikille -valinnan (Google Playn tarkastus, kokeilu ilman autoa).
+    # Testitilin omat oikeudet (raakadata, kehittäjän asetukset, ilmoitusten testaus) ovat erikseen: testitili().
+    # Kehitys- ja testiversioissa (AKVERI_ESITTELY=1) molemmat ovat käytössä.
     def _muista_esittely(self, d: dict):
-        sallittu = bool(d.get("testitili"))
-        if bool(self.storage.settings().get("esittely")) != sallittu:
-            self.storage.save_settings({"esittely": sallittu})
+        testi = bool(d.get("testitili"))
+        sallittu = bool(d.get("esittely", testi))  # vanha palvelin ei kerro esittelyä erikseen
+        nyt = self.storage.settings()
+        if bool(nyt.get("esittely")) != sallittu or bool(nyt.get("testitili")) != testi:
+            self.storage.save_settings({"esittely": sallittu, "testitili": testi})
+
+    def testitili(self) -> bool:
+        import os  # noqa: PLC0415
+        if os.environ.get("AKVERI_ESITTELY") == "1":
+            return True
+        return bool(self.storage.settings().get("testitili"))
 
     def esittely_sallittu(self, tarkista: bool = False) -> bool:
         import os  # noqa: PLC0415

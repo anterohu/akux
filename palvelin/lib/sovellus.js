@@ -91,6 +91,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   const tuotteet = () => (Array.isArray(asetukset().tuotteet) && asetukset().tuotteet.length ? asetukset().tuotteet : OLETUSTUOTTEET);
   const vahimmaisversio = () => (VERSIO_RE.test(String(asetukset().vahimmaisversio)) ? asetukset().vahimmaisversio : OLETUS_VAHIMMAISVERSIO);
   const maksutonJakso = () => asetukset().maksuton === true;
+  // Esittelytila kaikille (Googlen tarkastus ja kokeilu ilman autoa). Testitilin oikeudet (raakadata, maksuttomat
+  // oikeat mittaukset, TESTIMITTAUS-leima) eivät tule tämän mukana.
+  const esittelyKaikille = () => asetukset().esittelyKaikille === true;
   const uusinVersio = () => (VERSIO_RE.test(String(asetukset().uusinVersio)) ? asetukset().uusinVersio : '');
   // Sovellus kertoo versionsa otsakkeessa X-AKVERI-Versio. Liian vanha versio ei saa luoda tiliä, ostaa krediittejä
   // eikä aloittaa uutta mittausta (426). Ennen vähimmäisversion nostoa aloitetun mittauksen voi viedä loppuun
@@ -134,7 +137,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   }
 
   function saldo(tili) {
-    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, hinnat: hinnat(), maksuton: maksutonJakso() };
+    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, esittely: !!tili.testitili || esittelyKaikille(), hinnat: hinnat(), maksuton: maksutonJakso() };
   }
 
   async function osto(tili, body) {

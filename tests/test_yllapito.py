@@ -100,6 +100,16 @@ def test_yllapito():
             if t["vaylatesti"] and t["vaylatesti"]["kunnossa"] and t["live"]["vin"]:
                 break
             time.sleep(0.3)
+        # Esittelytila tallentaa simuloidun auton automaattisesti (mittauksen voi aloittaa heti). Tässä se poistetaan
+        # ja lisätään käsin, jotta lisäyksen kentät tulevat testatuiksi.
+        for _ in range(50):
+            _, vs = call(base, "/api/ajoneuvot")
+            demo = [x for x in vs["ajoneuvot"] if x.get("vin") == t["live"]["vin"]]
+            if demo:
+                break
+            time.sleep(0.1)
+        assert demo and (demo[0].get("opitut") or {}).get("esittely"), vs
+        call(base, f"/api/ajoneuvot/{demo[0]['id']}", "DELETE")
         _, r = call(base, "/api/ajoneuvot", "POST", {"vin": t["live"]["vin"], "rekisteri": "ABC-123",
                                                      "kayttoonotto": "14.5.2020"})
         vid = r["id"]

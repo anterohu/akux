@@ -10,8 +10,11 @@ let pollTimer = null;
 
 // ---------- apufunktiot ----------
 const ANDROID = !!window.AkveriAndroid;
-// Esittelytila ja esimerkkiautot vain testitileille (merkitään akveri.fi:n hallinnassa). Asiakkaat eivät näe niitä.
+// Esittelytila ja esimerkkiautot: testitileillä aina, muilla kun akveri.fi:n hallinnassa on valittu Esittelytila
+// kaikille (Google Playn tarkastus ja kokeilu ilman autoa). Asiakkaalle esittely näytetään huomaamattomasti.
 async function esittelySallittu() { try { return !!(await api("/api/tietoja")).esittely; } catch (e) { return false; } }
+// Testitilin omat oikeudet: raakadata, kehittäjän työkalut ja näkyvä esittelypaneeli.
+async function testitiliKaytossa() { try { return !!(await api("/api/tietoja")).testitili; } catch (e) { return false; } }
 const MALLIRYHMAT = [
   ["Model 3", m => m.malli_koodi === "3"],
   ["Model Y", m => m.malli_koodi === "Y"],
@@ -367,7 +370,7 @@ views.yleiskuva = {
   },
   async renderStart() {
     const g = reittiNro;
-    const [st, { ajoneuvot }, { mittaukset }, E] = await Promise.all([api("/api/asetukset"), api("/api/ajoneuvot"), api("/api/mittaukset"), esittelySallittu()]);
+    const [st, { ajoneuvot }, { mittaukset }, E] = await Promise.all([api("/api/asetukset"), api("/api/ajoneuvot"), api("/api/mittaukset"), testitiliKaytossa()]);
     if (g !== reittiNro) return;
     this.viimeAuto = viimeisinAuto(ajoneuvot, mittaukset);
     this.autoKey = null;
@@ -402,7 +405,7 @@ views.yleiskuva = {
         hkOpts = brands.map(b => `<optgroup label="${esc(b)}">${hk.filter(m => m.merkki === b).map(m =>
           `<option value="${esc(m.id)}">${esc(m.nimi)}</option>`).join("")}</optgroup>`).join("");
       } catch (e) { /* */ }
-      const E = await esittelySallittu();
+      const [E, T] = await Promise.all([esittelySallittu(), testitiliKaytossa()]);
       // Yhteyden tila ehti muuttua haun aikana: uudempi piirto on jo tehty, vanhaa ei piirretä sen päälle.
       if (g !== reittiNro || this.connRendered !== key) return;
       const opts = ports.portit.map(p => `<option value="${esc(p.laite)}">${esc(p.laite)} – ${esc(p.kuvaus)}${p.todennakoinen ? " (OBDLink)" : ""}</option>`).join("");
@@ -426,9 +429,17 @@ views.yleiskuva = {
               <button class="btn" id="bRefresh">Päivitä portit</button></div>
             <p class="small muted" style="margin-top:10px">${ANDROID ? "Kytke sovitin auton diagnostiikkaliittimeen ja USB-C-sovittimella puhelimeen. Kun Android kysyy lupaa käyttää sovitinta, valitse Salli." : "Kytke sovitin auton diagnostiikkaliittimeen ja tietokoneeseen."} Auton on oltava hereillä: Teslassa riittää oven avaaminen, muissa merkeissä virta päälle. <a href="#/ohjeet/yhdistaminen">Ohje</a></p>
           </div>
-          ${E ? `<div class="demo-paneeli">
+          ${E && T ? `<div class="demo-paneeli">
             <div class="row" style="align-items:baseline"><h3>Esittelytila</h3><span class="spacer"></span><span class="merkinta">Testitili</span></div>
-            <p class="small muted">Kokeile kaikkia toimintoja ilman autoa. Valittu auto simuloidaan, ja aika kulkee nopeutettuna.</p>
+            ${demoValinnat()}
+          </div>` : ""}
+        </div>
+        ${E && !T ? `<details class="demo-kokeilu" id="demoKokeilu">
+          <summary>Kokeile ilman autoa (esittelytila)</summary>
+          <div class="demo-paneeli">${demoValinnat()}</div>
+        </details>` : ""}`;
+      function demoValinnat() {
+        return `<p class="small muted">Kokeile kaikkia toimintoja ilman autoa. Valittu auto simuloidaan, ja aika kulkee nopeutettuna. Esittelyn raporteissa on ESIMERKKI-leima, eikä niitä voi tarkistaa akveri.fi:ssä.</p>
             <label class="f"><span>Simuloitava auto</span>
             <select id="demoCar">
               <optgroup label="Tesla"><option value="m3-lr">Model 3 Long Range 2020 (NCA)</option><option value="m3-lfp">Model 3 SR+ 2020, LFP-akku</option>
@@ -441,9 +452,8 @@ views.yleiskuva = {
               <optgroup label="MG"><option value="mg4-64">MG4 Electric 64 kWh</option><option value="mgzs-44">MG ZS EV 44,5 kWh</option></optgroup>
             </select></label>
             <div class="row"><button class="btn primary" id="bDemo">Käynnistä esittelytila</button>
-              <button class="btn" id="bEx">Esimerkkiraportit</button></div>
-          </div>` : ""}
-        </div>`;
+              <button class="btn" id="bEx">Esimerkkiraportit</button></div>`;
+      }
       const sel = $("#port");
       if (S && sel && ports.portit.length) {
         api("/api/asetukset").then(s => {
@@ -1073,7 +1083,7 @@ views.autot = {
   },
   async renderList() {
     const g = reittiNro;
-    const [{ ajoneuvot }, E] = await Promise.all([api("/api/ajoneuvot"), esittelySallittu()]);
+    const [{ ajoneuvot }, E] = await Promise.all([api("/api/ajoneuvot"), testitiliKaytossa()]);
     if (g !== reittiNro) return;
     const hasEx = ajoneuvot.some(v => v.opitut && v.opitut.esimerkki);
     view.innerHTML = `<div class="head"><div><h1>Autot</h1><div class="muted">Tallennetut autot ja niiden mittaushistoria</div></div>
@@ -1241,7 +1251,7 @@ views.mittaukset = {
   },
   async renderOne(id) {
     const g = reittiNro;
-    const [t, E] = await Promise.all([api(`/api/mittaukset/${id}`), esittelySallittu()]);
+    const [t, E] = await Promise.all([api(`/api/mittaukset/${id}`), testitiliKaytossa()]);
     if (g !== reittiNro) return;
     const r = t.tulos || {};
     const y = r.yhteenveto || {};
@@ -1488,7 +1498,7 @@ window.akveriOstoVirhe = function (viesti) { if (viesti) toast(viesti, true); };
 views.asetukset = {
   async render() {
     const g = reittiNro;
-    const [s, E, info, su] = await Promise.all([api("/api/asetukset"), esittelySallittu(), api("/api/tietoja"), api("/api/suostumus")]);
+    const [s, E, info, su] = await Promise.all([api("/api/asetukset"), testitiliKaytossa(), api("/api/tietoja"), api("/api/suostumus")]);
     if (g !== reittiNro) return;
     // Käyttötapa: aiemmissa asennuksissa valintaa ei ole, jolloin yritys, jos yrityksen nimi on täytetty
     const kaytto = s.kaytto || (s.yritys_nimi ? "yritys" : "henkilo");

@@ -169,6 +169,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       uudetViestit: Object.values(varasto.get('viestit')).filter(v => !v.kasitelty).length,
       tietoturva: valvonta ? valvonta.yhteenveto() : null,
       hylly: sovellus.maksutonJakso(),
+      esittelyKaikille: asetukset().esittelyKaikille === true,
       kirjanpitoEhja: varasto.kirjanpitoEhja, kirjanpitoRiveja: varasto.kirjanpitoRiveja,
       googleKaytossa: sovellus.google.kaytossa, googleVirhe: sovellus.google.virhe || '',
       tilastoRiveja: sovellus.tilasto().length,
@@ -335,6 +336,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       hinnat: Object.fromEntries(MITTAUSTYYPIT.map(t => [t, Number.isInteger((a.hinnat || {})[t]) && a.hinnat[t] >= 1 ? a.hinnat[t] : OLETUSHINNAT[t]])),
       hyvitysaikaMin: Number(a.hyvitysaikaMin) > 0 ? Number(a.hyvitysaikaMin) : 60,
       maksuton: a.maksuton === true,
+      esittelyKaikille: a.esittelyKaikille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
       asiakirjat: { ehdot: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.ehdot), tietosuoja: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.tietosuoja) },
       huoltotila: huoltotila(),
@@ -383,6 +385,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (body.hinnasto !== undefined) a.hinnasto = puhdista(body.hinnasto, 2000);
     // Maksuton jakso: mittaukset eivät kuluta krediittejä, ja sovellus piilottaa ostot.
     if (body.maksuton !== undefined) a.maksuton = body.maksuton === true;
+    // Esittelytila (simuloitu auto, ESIMERKKI-leima, ei tarkistettavissa) kaikille sovelluksille, ei vain testitileille.
+    if (body.esittelyKaikille !== undefined) a.esittelyKaikille = body.esittelyKaikille === true;
     if (body.hyvitysaikaMin !== undefined) {
       const m = Number(body.hyvitysaikaMin);
       if (!Number.isInteger(m) || m < 10 || m > 24 * 60) throw new Virhe('Automaattisen perumisen aika on 10–1440 minuuttia.');

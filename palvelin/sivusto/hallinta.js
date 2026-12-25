@@ -288,7 +288,8 @@
         if (!HYLLY) ul.appendChild(el('li', d.kirjanpitoEhja ? 'Krediittien kirjanpito on eheä (' + d.kirjanpitoRiveja + ' riviä).' : 'VAROITUS: krediittien kirjanpidon tarkisteketju ei täsmää. Kirjanpitoa on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
         else if (!d.kirjanpitoEhja) ul.appendChild(el('li', 'VAROITUS: palvelimen tietojen tarkisteketju ei täsmää. Tietoja on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
         ul.appendChild(el('li', d.viimeisinVarmuuskopio ? 'Viimeisin varmuuskopio: ' + d.viimeisinVarmuuskopio : 'Varmuuskopiota ei ole vielä otettu.'));
-        if (d.testitilit && d.testitilit.length) ul.appendChild(el('li', 'Testitilejä käytössä: ' + d.testitilit.join(', ') + (HYLLY ? '. Niiden mittaukset näkyvät tarkistussivulla testimittauksina.' : '. Niiden mittaukset eivät kuluta krediittejä ja näkyvät tarkistussivulla testimittauksina.') + ' Esittelytila ja esimerkkiautot näkyvät sovelluksessa vain testitileillä. Testimittauksia 30 pv: ' + d.testimittaukset30 + '.'));
+        ul.appendChild(el('li', d.esittelyKaikille ? 'Esittelytila on kaikkien sovellusten käytössä (Sivusto ja ehdot → Lataus ja myynti).' : 'Esittelytila on vain testitilien käytössä. Ota Esittelytila kaikille -valinta käyttöön ennen Google Playn tarkastusta.'));
+        if (d.testitilit && d.testitilit.length) ul.appendChild(el('li', 'Testitilejä käytössä: ' + d.testitilit.join(', ') + (HYLLY ? '. Niiden mittaukset näkyvät tarkistussivulla testimittauksina.' : '. Niiden mittaukset eivät kuluta krediittejä ja näkyvät tarkistussivulla testimittauksina.') + ' Testimittauksia 30 pv: ' + d.testimittaukset30 + '.'));
         if (d.tietoturva) ul.appendChild(el('li', d.tietoturva.vakavat ? 'VAROITUS: käsittelemättömiä vakavia tietoturvatapahtumia ' + d.tietoturva.vakavat + '. Katso Tietoturva-välilehti.'
           : 'Tietoturva: ei käsittelemättömiä vakavia tapahtumia' + (d.tietoturva.kasittelemattomat ? ' (huomioita ' + d.tietoturva.kasittelemattomat + ')' : '') + (d.tietoturva.estot ? ', estettyjä osoitteita ' + d.tietoturva.estot : '') + '.'));
         ul.appendChild(el('li', 'Palvelimen versio: ' + (d.versio || 'tuntematon')));
@@ -334,7 +335,7 @@
       api('/asetukset').then(function (a) {
         var y = a.yhteystiedot || {};
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
-        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; asetaHylly(a.maksuton);
+        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
         $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || '';
         asiakirjat = a.asiakirjat || {}; if (a.oletusasiakirjat) oletusasiakirjat = a.oletusasiakirjat; naytaAsiakirja();
@@ -565,7 +566,7 @@
     $('#lisaa-tuote').addEventListener('click', function () { tuotteet.push({ tuote: '', krediitit: 1 }); piirraTuotteet(tuotteet); });
     $('#myyntilomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, tuotteet: tuotteet, hinnat: luetutHinnat() } })
+      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, tuotteet: tuotteet, hinnat: luetutHinnat() } })
         .then(function (a) { piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat); asetaHylly(a.maksuton); $('#as-myynti').checked = !a.maksuton; ilmoita('Tallennettu.', true); }).catch(virhe());
     });
     $('#versiolomake').addEventListener('submit', function (e) {
