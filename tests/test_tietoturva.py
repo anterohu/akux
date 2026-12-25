@@ -114,6 +114,16 @@ def test_istuntoavain_vaaditaan():
 
 
 def test_raakadata_vain_testitileille():
+    # CI ajaa testit esittelytilassa (AKVERI_ESITTELY=1), joka sallii raakadatan: tässä testataan tavallinen asiakas
+    vanha = os.environ.pop("AKVERI_ESITTELY", None)
+    try:
+        _raakadata_vain_testitileille()
+    finally:
+        if vanha is not None:
+            os.environ["AKVERI_ESITTELY"] = vanha
+
+
+def _raakadata_vain_testitileille():
     with tempfile.TemporaryDirectory() as tmp:
         app, api, srv, port = _palvelin(tmp)
         try:
