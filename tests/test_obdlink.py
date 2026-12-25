@@ -19,18 +19,26 @@ from akveri.simulator import BatterySimulator  # noqa: E402
 
 
 class FakeSerial:
+    """STN-sovitin: läpäisysuodattimet (STFPA, vanha nimi STFAP), STM kuuntelee suodattimien mukaan ja STMA kaikkea.
+    Väylällä on myös muuta liikennettä (kuten autossa), joka ei saa tulla STM-tilassa sarjayhteyteen."""
     commands: list = []
+    tuetut_suodattimet = ("STFPA", "STFAP")
+    suodatus_toimii = True       # False: sovitin hyväksyy suodattimet mutta STM ei välitä mitään
 
     def __init__(self, port, baud, timeout=0.2):
         self.buf = b""
         self.lock = threading.Lock()
         self.cmd = b""
         self.monitor = False
+        self.tila = None
+        self.suodattimet = set()
+        self.ohi = 0                 # sarjayhteyteen päässeet muut kuin suodatetut viestit
         sim = BatterySimulator(soc=0.5, accel=1)
         self.frames = []
-        for _ in range(40):
+        for i in range(40):
             for cid, data in sim._frames(0):
                 self.frames.append(f"{cid:03X}{data.hex().upper()}\r".encode())
+            self.frames.append(f"{0x3E9 + i % 5:03X}0011223344556677\r".encode())   # muu väyläliikenne
         self.idx = 0
 
     @property
@@ -42,8 +50,14 @@ class FakeSerial:
         if self.monitor:
             with self.lock:
                 for _ in range(30):
-                    self.buf += self.frames[self.idx % len(self.frames)]
+                    f = self.frames[self.idx % len(self.frames)]
                     self.idx += 1
+                    cid = int(f[:3], 16)
+                    if self.tila == "STM" and (not self.suodatus_toimii or cid not in self.suodattimet):
+                        continue
+                    if cid not in self.suodattimet:
+                        self.ohi += 1
+                    self.buf += f
 
     def reset_input_buffer(self):
         with self.lock:
@@ -61,10 +75,18 @@ class FakeSerial:
             if not c:
                 continue
             FakeSerial.commands.append(c)
-            if c in ("STMA", "ATMA"):
+            if c in ("STMA", "ATMA", "STM"):
                 self.monitor = True
+                self.tila = c
                 continue
             resp = {"ATI": "ELM327 v1.4b", "STI": "STN2120 v5.6.19", "ATZ": "\r\rELM327 v1.4b"}.get(c, "OK")
+            if c == "STFAC":
+                self.suodattimet = set()
+            elif c[:5] in ("STFPA", "STFAP"):
+                if c[:5] in self.tuetut_suodattimet:
+                    self.suodattimet.add(int(c[6:9], 16))
+                else:
+                    resp = "?"
             with self.lock:
                 self.buf += (resp + "\r\r>").encode()
 
@@ -93,8 +115,8 @@ def test_obdlink_session():
         time.sleep(0.1)
     src.stop()
     cmds = FakeSerial.commands
-    assert "ATSP6" in cmds and "ATCAF0" in cmds and "ATH1" in cmds and "STMA" in cmds, cmds
-    assert any(c.startswith("STFAP 132") for c in cmds)
+    assert "ATSP6" in cmds and "ATCAF0" in cmds and "ATH1" in cmds and "STM" in cmds and "STMA" not in cmds, cmds
+    assert any(c.startswith("STFPA 132") for c in cmds)
     assert dec.state.vin and dec.state.vin.startswith("5YJ3")
     assert dec.state.brick_count == 96
     assert abs(dec.state.nfp_kwh - 75.6) < 0.05
@@ -162,7 +184,7 @@ def test_rajattu_liitanta_ja_kartoitus():
         time.sleep(1.5)
         cmds = FakeSerial.commands
         i = len(cmds) - 1 - cmds[::-1].index("STFAC")
-        assert any(c.startswith("STFAP") for c in cmds[i:]), "suodattimia ei palautettu"
+        assert any(c.startswith("STFPA") for c in cmds[i:]), "suodattimia ei palautettu"
         app.disconnect()
         httpd.shutdown()
         print("OK rajattu liitäntä ja kartoitus")
@@ -177,6 +199,49 @@ class ElmClone(FakeSerial):
                 self.buf += b"?\r\r>"
             return
         super().write(data)
+
+
+def _istunto(sarja, nimi):
+    fake = types.ModuleType("serial")
+    fake.Serial = sarja
+    sys.modules["serial"] = fake
+    FakeSerial.commands = []
+    from akveri.sources import ObdLinkSource
+    dec = TeslaDecoder()
+    src = ObdLinkSource("COM3")
+    src.start(dec.feed)
+    end = time.time() + 25
+    while time.time() < end and not (dec.state.vin and dec.state.brick_count and dec.state.nfp_kwh):
+        time.sleep(0.1)
+    src.stop()
+    assert dec.state.vin and dec.state.brick_count == 96, (nimi, FakeSerial.commands[-12:])
+    return src, list(FakeSerial.commands)
+
+
+class VanhaOhjelmisto(FakeSerial):
+    tuetut_suodattimet = ("STFAP",)
+
+
+class EiSuodatusta(FakeSerial):
+    tuetut_suodattimet = ()
+
+
+class SuodatusRikki(FakeSerial):
+    suodatus_toimii = False
+
+
+def test_suodatus_sovittimessa():
+    """Sovitin suodattaa (STM): sarjayhteydellä kulkevat vain tarvittavat viestit. Jos ohjelmisto tuntee vain
+    vanhan komennon, käytetään sitä; jos suodatus ei toimi, kuunnellaan kaikkea kuten ennen (STMA)."""
+    src, cmds = _istunto(FakeSerial, "nykyinen")
+    assert "STM" in cmds and "STMA" not in cmds and src.info["suodatus"] is True
+    src, cmds = _istunto(VanhaOhjelmisto, "vanha")
+    assert any(c.startswith("STFAP 132") for c in cmds) and "STM" in cmds and src.info["suodatus"] is True, cmds[:30]
+    src, cmds = _istunto(EiSuodatusta, "ei suodatusta")
+    assert "STMA" in cmds and "STM" not in cmds and src.info["suodatus"] is False
+    src, cmds = _istunto(SuodatusRikki, "rikki")
+    assert "STM" in cmds and "STMA" in cmds and src.info["suodatus"] is False, cmds[-10:]
+    print("OK suodatus sovittimessa (STM), vanha komento, ei suodatusta ja rikkinäinen suodatus")
 
 
 def test_elm327_hylataan():
@@ -229,6 +294,7 @@ def test_bluetooth_portit():
 
 
 if __name__ == "__main__":
+    test_suodatus_sovittimessa()
     test_rajattu_liitanta_ja_kartoitus()
     test_elm327_hylataan()
     test_bluetooth_portit()

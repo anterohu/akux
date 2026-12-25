@@ -136,6 +136,9 @@ class ObdLinkSource(Source):
         self.baud = baud
         self.ser = None
         self.stn = False
+        self.suodatin_ok = False      # sovitin hyväksyi läpäisysuodattimet: kuunnellaan komennolla STM
+        self._suodatin = None         # STFPA (nykyinen) tai STFAP (vanha nimi)
+        self._kaikki = False          # kuunnellaan kaikkea (STMA): suodatus ei toimi tai sitä kokeillaan
 
     # -- matalan tason apufunktiot --------------------------------------
     def _cmd(self, cmd: str, timeout: float = 1.5) -> str:
@@ -193,26 +196,50 @@ class ObdLinkSource(Source):
             raise UnsupportedAdapter(
                 f"Sovitin ({self._cmd('ATI') or 'tuntematon'}) ei ole OBDLink. AKVERI toimii OBDLink-sovittimilla: "
                 "EX ja SX (USB) sekä MX+ ja LX (Bluetooth).")
-        self.info = {"sovitin": ident or self._cmd("ATI"), "portti": self.port, "nopeus": self.baud,
-                     "suodatus": self.stn}
+        self._kaikki = False
         self._apply_filters(True)
+        self.info = {"sovitin": ident or self._cmd("ATI"), "portti": self.port, "nopeus": self.baud,
+                     "suodatus": self.suodatin_ok}
 
-    def _apply_filters(self, on: bool):
+    def _apply_filters(self, on: bool) -> bool:
+        """Läpäisysuodattimet AKVERIn käyttämille tunnisteille. Suodatus tehdään sovittimessa (STM), jolloin
+        sarjayhteydellä kulkevat vain tarvittavat viestit eikä niitä katoa väylän kuormasta. Komennon nimi on
+        uusissa ohjelmistoissa STFPA ja vanhoissa STFAP; vastaus tarkistetaan. Jos sovitin ei hyväksy suodattimia,
+        kuunnellaan kaikkea (STMA), kuten ennenkin."""
+        self.suodatin_ok = False
         if not self.stn:
-            return
+            return False
         self._cmd("STFAC")
-        if on:
-            for cid in KAYTETYT_TUNNISTEET:
-                self._cmd(f"STFAP {cid:03X},7FF")
+        if not on:
+            return False
+
+        def hylatty(vastaus: str) -> bool:
+            v = vastaus.upper()
+            return "?" in v or "ERROR" in v or "MEMORY" in v
+        for komento in ([self._suodatin] if self._suodatin else ["STFPA", "STFAP"]):
+            if hylatty(self._cmd(f"{komento} {KAYTETYT_TUNNISTEET[0]:03X},7FF")):
+                continue
+            if any(hylatty(self._cmd(f"{komento} {cid:03X},7FF")) for cid in KAYTETYT_TUNNISTEET[1:]):
+                break
+            self._suodatin = komento
+            self.suodatin_ok = True
+            return True
+        self._cmd("STFAC")
+        return False
 
     def _stop_monitor(self):
         self.ser.write(b"\r")
         time.sleep(0.3)
         self.ser.reset_input_buffer()
 
+    def _monitor_komento(self) -> str:
+        if not self.stn:
+            return "ATMA"
+        return "STM" if self.suodatin_ok and not self._kaikki else "STMA"
+
     def _start_monitor(self):
         self.ser.reset_input_buffer()
-        self.ser.write(b"STMA\r" if self.stn else b"ATMA\r")
+        self.ser.write((self._monitor_komento() + "\r").encode("ascii"))
 
     def _parse(self, line: str):
         line = line.strip().replace(" ", "")
@@ -238,6 +265,7 @@ class ObdLinkSource(Source):
                 last_frame = time.time()
                 yhdistetty = time.time()
                 akku_nahty = False
+                koe_paattyy = None        # STMA-koe: tuleeko suodatetun hiljaisuuden aikana viestejä ilman suodatusta
                 while not self._stop.is_set():
                     if self._scan_req:
                         secs, self._scan_req = self._scan_req, None
@@ -267,6 +295,12 @@ class ObdLinkSource(Source):
                                 self._start_monitor()
                                 continue
                             fr = self._parse(txt)
+                            if fr and koe_paattyy and fr[0] in KAYTETYT_TUNNISTEET:
+                                # Ilman suodatusta tarvittavat viestit tulevat, suodatettuna eivät: sovitin ei
+                                # suodata oikein. Jatketaan kaiken kuuntelulla (STMA) tämän yhteyden ajan.
+                                koe_paattyy = None
+                                self.suodatin_ok = False
+                                self.info["suodatus"] = False
                             if fr and self._cb:
                                 last_frame = now
                                 if not akku_nahty:
@@ -276,9 +310,20 @@ class ObdLinkSource(Source):
                                 self.status = ("Kuunnellaan väylää" if akku_nahty or now - yhdistetty < 15 else
                                                "Väylällä ei akun tietoja – tarkista sovittimen liitäntä")
                                 self._cb(now, fr[0], fr[1])
-                    if now - last_frame > 5:
+                    if koe_paattyy and now > koe_paattyy:
+                        # Väylä on hiljaa myös ilman suodatusta: auto nukkuu. Palataan suodatettuun kuunteluun.
+                        koe_paattyy = None
+                        self._kaikki = False
+                        self._stop_monitor()
+                        self._start_monitor()
+                        last_frame = now
+                    elif now - last_frame > 5:
                         self.status = "Väylä hiljaa – onko auto hereillä?"
                         last_frame = now
+                        if self._monitor_komento() == "STM" and not self.scanning_until:
+                            koe_paattyy = now + 3
+                            self._kaikki = True
+                            self._stop_monitor()
                         self._start_monitor()
             except UnsupportedAdapter as e:
                 self.error = str(e)
