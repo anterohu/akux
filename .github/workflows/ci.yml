@@ -153,15 +153,23 @@ jobs:
           if (-not (Test-Path $exe)) { throw "Edellisen version ohjelmaa ei löydy" }
           Start-Process $exe
           $b = "http://127.0.0.1:8765"
-          for ($i = 0; $i -lt 60; $i++) { try { $r = Invoke-RestMethod "$b/api/tila" -TimeoutSec 2; break } catch { Start-Sleep 2 } }
+          # Versiosta 1.0.5 alkaen rajapinta vaatii istuntoavaimen (data-kansion istunto.avain). Vanhemmat versiot ohittavat otsakkeen.
+          $H = @{}
+          for ($i = 0; $i -lt 60; $i++) { try { $r = Invoke-RestMethod "$b/api/tietoja" -TimeoutSec 2; break } catch { Start-Sleep 2 } }
+          $ak = Join-Path $env:APPDATA "AKVERI\istunto.avain"
+          for ($i = 0; $i -lt 10 -and -not (Test-Path $ak); $i++) { Start-Sleep 1 }
+          if (Test-Path $ak) { $H = @{ "X-AKVERI-Istunto" = (Get-Content $ak -Raw).Trim() } }
           Write-Host "Edellinen versio $($r.versio) käynnissä"
-          Invoke-RestMethod "$b/api/asetukset" -Method Post -ContentType "application/json" -Body '{"yritys_nimi":"CI Testi Oy"}' | Out-Null
-          Invoke-RestMethod "$b/api/yhdista" -Method Post -ContentType "application/json" -Body '{"tyyppi":"demo","soc":60,"nopeutus":60}' | Out-Null
-          for ($i = 0; $i -lt 30; $i++) { $t = Invoke-RestMethod "$b/api/tila"; if ($t.vaylatesti.kunnossa -and $t.live.vin) { break }; Start-Sleep 1 }
-          $v = Invoke-RestMethod "$b/api/ajoneuvot" -Method Post -ContentType "application/json" -Body (@{vin=$t.live.vin; rekisteri="CI-1"} | ConvertTo-Json)
-          $m = Invoke-RestMethod "$b/api/mittaukset" -Method Post -ContentType "application/json" -Body (@{ajoneuvo_id=$v.id; tyyppi="pikatarkastus"} | ConvertTo-Json)
-          for ($i = 0; $i -lt 90; $i++) { $t = Invoke-RestMethod "$b/api/tila"; if (-not $t.mittaus) { break }; Start-Sleep 2 }
-          if ((Invoke-RestMethod "$b/api/mittaukset/$($m.id)").tila -ne "valmis") { throw "Edellisen version mittaus ei valmistunut" }
+          Invoke-RestMethod "$b/api/asetukset" -Headers $H -Method Post -ContentType "application/json" -Body '{"yritys_nimi":"CI Testi Oy"}' | Out-Null
+          Invoke-RestMethod "$b/api/yhdista" -Headers $H -Method Post -ContentType "application/json" -Body '{"tyyppi":"demo","soc":60,"nopeutus":60}' | Out-Null
+          for ($i = 0; $i -lt 30; $i++) { $t = Invoke-RestMethod "$b/api/tila" -Headers $H; if ($t.vaylatesti.kunnossa -and $t.live.vin) { break }; Start-Sleep 1 }
+          # Versiosta 1.0.6 alkaen esittelytila tallentaa simuloidun auton itse: se poistetaan ja lisätään rekisterinumeron kanssa
+          Start-Sleep 2
+          (Invoke-RestMethod "$b/api/ajoneuvot" -Headers $H).ajoneuvot | Where-Object { $_.vin -eq $t.live.vin } | ForEach-Object { Invoke-RestMethod "$b/api/ajoneuvot/$($_.id)" -Headers $H -Method Delete | Out-Null }
+          $v = Invoke-RestMethod "$b/api/ajoneuvot" -Headers $H -Method Post -ContentType "application/json" -Body (@{vin=$t.live.vin; rekisteri="CI-1"} | ConvertTo-Json)
+          $m = Invoke-RestMethod "$b/api/mittaukset" -Headers $H -Method Post -ContentType "application/json" -Body (@{ajoneuvo_id=$v.id; tyyppi="pikatarkastus"} | ConvertTo-Json)
+          for ($i = 0; $i -lt 90; $i++) { $t = Invoke-RestMethod "$b/api/tila" -Headers $H; if (-not $t.mittaus) { break }; Start-Sleep 2 }
+          if ((Invoke-RestMethod "$b/api/mittaukset/$($m.id)" -Headers $H).tila -ne "valmis") { throw "Edellisen version mittaus ei valmistunut" }
           $md = [Environment]::GetFolderPath('MyDocuments')
           $old_files = Get-ChildItem (Join-Path $md "AKVERI\Mittaukset") -ErrorAction SilentlyContinue
           $old_files | ForEach-Object { Write-Host "Edellisen version tiedosto: $($_.FullName)" }

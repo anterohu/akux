@@ -90,7 +90,13 @@ class AkveriSovellusTest {
         // Ennen mittausta AKVERI ei ole etualapalveluna eikä ilmoitusta näy
         assertTrue("Etualapalvelu oli käynnissä ennen mittausta", !AkveriService.etualalla && !ilmoitusNakyy())
         val vin = json("/api/tila").getJSONObject("live").getString("vin")
-        val vid = json("/api/ajoneuvot", """{"vin":"$vin","rekisteri":"TEST-1"}""").getInt("id")
+        // Esittelytila tallentaa simuloidun auton itse, jotta mittauksen voi aloittaa heti
+        var vid = -1
+        assertTrue("Esittelyauto ei tallentunut", waitFor(30) {
+            val autot = json("/api/ajoneuvot").getJSONArray("ajoneuvot")
+            (0 until autot.length()).map { autot.getJSONObject(it) }.firstOrNull { it.optString("vin") == vin }
+                ?.let { vid = it.getInt("id"); true } ?: false
+        })
         val tid = json("/api/mittaukset", """{"ajoneuvo_id":$vid,"tyyppi":"pikatarkastus"}""").getInt("id")
         // Mittauksen ajaksi palvelu siirtyy etualalle ja ilmoitus tulee näkyviin
         assertTrue("Etualapalvelu ei käynnistynyt mittauksen alkaessa", waitFor(30) { AkveriService.etualalla && ilmoitusNakyy() })
