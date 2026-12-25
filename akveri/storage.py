@@ -67,6 +67,7 @@ OLETUSASETUKSET = {
     # Esittelytila ja esimerkkiautot vain testitileille (akveri.fi:n hallinta). Päivittyy palvelimen tiedoista.
     "esittely": False,
     "testitili": False,
+    "tili_myynti": False,
     "raportin_ulkoasu": "d",
     "ajo_lepo_min": 5,          # sama kaikille merkeille; ks. recorder.LEPO_VAHIMMAIS_MIN
     "ajo_loppu_soc": 10,

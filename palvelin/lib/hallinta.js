@@ -15,6 +15,7 @@ const scrypt = promisify(crypto.scrypt);
 const totp = require('./totp');
 const ipraja = require('./ipraja');
 const { json, Virhe, lueJson, ipOsoite, puhdista, yksiRivi, vakioaikainenVertailu } = require('./apu');
+const kirjanpitoraportti = require('./kirjanpitoraportti');
 const { osoiteOsasta } = require('./posti');
 const kayttajat = require('./kayttajat');
 const KIELTEN_NIMET = { fi: 'suomi', en: 'englanti', sv: 'ruotsi' };
@@ -337,6 +338,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       hyvitysaikaMin: Number(a.hyvitysaikaMin) > 0 ? Number(a.hyvitysaikaMin) : 60,
       maksuton: a.maksuton === true,
       esittelyKaikille: a.esittelyKaikille === true,
+      myyntiTestitileille: a.myyntiTestitileille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
       asiakirjat: { ehdot: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.ehdot), tietosuoja: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.tietosuoja) },
       huoltotila: huoltotila(),
@@ -387,6 +389,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (body.maksuton !== undefined) a.maksuton = body.maksuton === true;
     // Esittelytila (simuloitu auto, ESIMERKKI-leima, ei tarkistettavissa) kaikille sovelluksille, ei vain testitileille.
     if (body.esittelyKaikille !== undefined) a.esittelyKaikille = body.esittelyKaikille === true;
+    if (body.myyntiTestitileille !== undefined) a.myyntiTestitileille = body.myyntiTestitileille === true;
     if (body.hyvitysaikaMin !== undefined) {
       const m = Number(body.hyvitysaikaMin);
       if (!Number.isInteger(m) || m < 10 || m > 24 * 60) throw new Virhe('Automaattisen perumisen aika on 10–1440 minuuttia.');
@@ -402,10 +405,13 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (a.uusinVersio && vertaaVersioita(a.uusinVersio, a.vahimmaisversio || OLETUS_VAHIMMAISVERSIO) < 0) throw new Virhe('Uusin versio ei voi olla pienempi kuin vähimmäisversio.');
     if (body.tuotteet !== undefined) {
       if (!Array.isArray(body.tuotteet) || !body.tuotteet.length || body.tuotteet.length > 10) throw new Virhe('Anna 1–10 tuotetta.');
-      const lista = body.tuotteet.map(t => ({ tuote: puhdista(t.tuote, 100), krediitit: Number(t.krediitit) }));
+      // hinta: Suomen hinta euroina sis. alv (Play Console), vain kirjanpidon raportin arviota varten. Valinnainen.
+      const lista = body.tuotteet.map(t => ({ tuote: puhdista(t.tuote, 100), krediitit: Number(t.krediitit), ...(t.hinta === '' || t.hinta === null || t.hinta === undefined ? {} : { hinta: Number(String(t.hinta).replace(',', '.')) }) }));
       for (const t of lista) {
         if (!/^[a-z0-9][a-z0-9._]{0,98}$/.test(t.tuote)) throw new Virhe('Tuotetunnus on Play Consolen tunnus, esim. akveri_krediitit_10 (pienet kirjaimet, numerot, _ ja .).');
         if (!Number.isInteger(t.krediitit) || t.krediitit < 1 || t.krediitit > 1000) throw new Virhe('Krediittimäärä on 1–1000.');
+        if (t.hinta !== undefined && (!Number.isFinite(t.hinta) || t.hinta < 0 || t.hinta > 10000)) throw new Virhe('Hinta on euroina, esim. 19,90.');
+        if (t.hinta !== undefined) t.hinta = Math.round(t.hinta * 100) / 100;
       }
       if (new Set(lista.map(t => t.tuote)).size !== lista.length) throw new Virhe('Sama tuotetunnus on listassa kahdesti.');
       a.tuotteet = lista;
@@ -644,6 +650,19 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (p === '/varmuuskopio' && req.method === 'POST') return json(res, 200, { nimi: varasto.varmuuskopioi(true) });
       if (p === '/perutut-ostot' && req.method === 'POST') return json(res, 200, { vahennetty: await sovellus.tarkistaPerutut() });
       if (p === '/kirjanpito' && req.method === 'GET') return json(res, 200, { rivit: varasto.kirjanpito({ raja: 500 }), ehja: varasto.kirjanpitoEhja });
+      // Kirjanpidon kuukausiyhteenveto ja CSV-viennit (kausi kuukausina VVVV-KK, Suomen aika)
+      m = /^\/kirjanpito\/(raportti|yhteenveto\.csv|tapahtumat\.csv)$/.exec(p);
+      if (m && req.method === 'GET') {
+        const alku = String(kysely.get('alku') || ''), loppu = String(kysely.get('loppu') || '');
+        const lahde = { rivit: varasto.kirjanpito({ raja: Infinity }).reverse(), ostot: varasto.get('ostot'), tuotteet: julkisetAsetukset().tuotteet, alku, loppu };
+        let tulos;
+        try { tulos = m[1] === 'tapahtumat.csv' ? kirjanpitoraportti.tapahtumatCsv(lahde) : kirjanpitoraportti.yhteenveto(lahde); } catch (e) { throw new Virhe(e.message); }
+        if (m[1] === 'raportti') return json(res, 200, { ...tulos, ehja: varasto.kirjanpitoEhja });
+        const sisalto = Buffer.from(m[1] === 'yhteenveto.csv' ? kirjanpitoraportti.yhteenvetoCsv(tulos) : tulos, 'utf8');
+        const nimi = `akveri-${m[1] === 'yhteenveto.csv' ? 'krediitit-yhteenveto' : 'krediitit-tapahtumat'}-${alku}_${loppu}.csv`;
+        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Length': sisalto.length, 'Content-Disposition': `attachment; filename="${nimi}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(sisalto);
+      }
       // Tietoturva: tapahtumat, osoitteiden esto ja ilmoitusasetukset
       if (valvonta && p === '/tietoturva' && req.method === 'GET') return json(res, 200, { ...valvonta.lista({ taso: String(kysely.get('taso') || ''), kasittelemattomat: kysely.get('avoimet') === '1' }), omaIp: ipOsoite(req, env) });
       if (valvonta && p === '/tietoturva/asetukset' && req.method === 'PUT') return json(res, 200, valvonta.asetaAsetukset(body));

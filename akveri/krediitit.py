@@ -253,7 +253,10 @@ class Krediitit:
             d = f_saldo.result()
             self._muista_esittely(d)
             d["tuotteet"] = f_tuotteet.result().get("tuotteet", [])
-            d["versiot"] = self._paivitys = f_versiot.result()
+            v = f_versiot.result()
+            if self.storage.settings().get("tili_myynti"):
+                v = {**v, "maksuton": False}
+            d["versiot"] = self._paivitys = v
         return d
 
     # ------------------------------------------------------------ esittelytila
@@ -264,9 +267,13 @@ class Krediitit:
     def _muista_esittely(self, d: dict):
         testi = bool(d.get("testitili"))
         sallittu = bool(d.get("esittely", testi))  # vanha palvelin ei kerro esittelyä erikseen
+        # Myynnin koekäyttö: testitilillä ostot näkyvät, vaikka myynti on muilta hyllyllä (Play-ostojen testaus)
+        myynti = testi and d.get("maksuton") is False
         nyt = self.storage.settings()
-        if bool(nyt.get("esittely")) != sallittu or bool(nyt.get("testitili")) != testi:
-            self.storage.save_settings({"esittely": sallittu, "testitili": testi})
+        if bool(nyt.get("esittely")) != sallittu or bool(nyt.get("testitili")) != testi or bool(nyt.get("tili_myynti")) != myynti:
+            self.storage.save_settings({"esittely": sallittu, "testitili": testi, "tili_myynti": myynti})
+        if self._paivitys is not None and myynti:
+            self._paivitys = {**self._paivitys, "maksuton": False}
 
     def testitili(self) -> bool:
         import os  # noqa: PLC0415
@@ -293,7 +300,7 @@ class Krediitit:
         return {"nykyinen": VERSIO, "vahimmaisversio": t.get("vahimmaisversio"), "uusin": t.get("uusinVersio") or "",
                 "paivitys_pakollinen": bool(t.get("vahimmaisversio")) and nyt < _versio(t["vahimmaisversio"]),
                 "paivitys_saatavilla": bool(t.get("uusinVersio")) and nyt < _versio(t["uusinVersio"]),
-                "maksuton": bool(t.get("maksuton"))}
+                "maksuton": bool(t.get("maksuton")) and not self.storage.settings().get("tili_myynti")}
 
     PAIVITYS_VALI_S = 1800.0
 

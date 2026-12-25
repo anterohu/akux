@@ -980,7 +980,7 @@ class Api:
         return kehitysdata.aseta_suostumus(self.app, ehdot=ehdot, kehitysdata=None if kd is None else kd is True)
 
     def tallenna_asetukset(self, q, body):  # noqa: C901
-        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili"):
+        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili", "tili_myynti"):
             body.pop(k, None)
         if "kaytto" in body and body["kaytto"] not in ("henkilo", "yritys"):
             body.pop("kaytto")

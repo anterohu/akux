@@ -177,6 +177,10 @@
       <label class="valinta-rivi"><input type="checkbox" id="as-myynti"> Myynti käytössä</label>
       <p class="paivays vain-hylly">Myynti ei ole käytössä. Mittaukset kirjautuvat palvelimelle kuten ennenkin, ja raportit ovat aitoja ja tarkistettavissa. Kun otat myynnin käyttöön, se näkyy sovelluksessa ja sivustolla heti, eikä sovellusta tarvitse päivittää. Lisää tuotteet Play Consoleen ennen käyttöönottoa.</p>
       <p class="paivays myynti">Kun poistat valinnan, sovellus, sivusto ja hallinta eivät näytä hintoja eivätkä ostoja. Mittaukset kirjautuvat palvelimelle kuten ennenkin.</p>
+      <div class="vain-hylly">
+      <label class="valinta-rivi"><input type="checkbox" id="as-myyntikoe"> Myynnin koekäyttö testitileillä</label>
+      <p class="paivays">Testaa oikeat Google Play -ostot ennen myynnin avaamista: testitilin sovelluksessa näkyvät Krediitit-näkymä ja ostot, muille myynti pysyy piilossa. Lisää ostajan Google-tili Play Consolessa lisenssitestaajaksi (Asetukset → Lisenssitestaus), jolloin ostot ovat maksuttomia testiostoja. Testitilin mittaukset ovat edelleen maksuttomia testimittauksia. Poista valinta, kun testaus on tehty.</p>
+      </div>
       <label class="valinta-rivi"><input type="checkbox" id="as-esittely"> Esittelytila kaikille sovelluksille</label>
       <p class="paivays">Kun valinta on päällä, jokainen sovellus voi kokeilla esittelytilaa ilman autoa: Yleiskuva → Yhdistä-kortti → Kokeile ilman autoa (esittelytila). Auto ja mittaus ovat simuloituja, raporttiin tulee ESIMERKKI-leima, eikä raporttia voi tarkistaa akveri.fi:ssä. Esittely ei käytä testilupia eikä krediittejä. Testitilin oikeudet (raakadata, maksuttomat oikeat mittaukset) eivät tule tämän mukana. Pidä valinta päällä: Google Playn tarkastajat käyttävät tätä reittiä jokaisen päivityksen tarkastuksessa.</p>
       <label for="as-play">Google Play -linkki</label><input id="as-play" placeholder="https://play.google.com/store/apps/details?id=fi.akveri.app">
@@ -271,6 +275,18 @@
   </div>
 
   <div data-nakyma="kirjanpito" class="piilossa">
+    <form class="kortti" id="kp-lomake">
+      <h2>Kirjanpidon raportti</h2>
+      <p class="paivays">Kuukausiyhteenveto ja tapahtumat kirjanpitoa varten (Suomen aika). Google Play myy krediitit asiakkaalle ja tilittää myynnin sinulle kuukausittain, joten kirjanpidon tosite on Play Consolen kuukausiraportti (Raportit → Talousraportit → Tuloraportti) ja tilitys pankkitilille. Tämän raportin tilausnumeroilla myynnit voi täsmäyttää Googlen raporttiin. Euromäärät ovat arvioita tuotteille asetetuista hinnoista. Testiostot (lisenssitestaajat) eivät ole myyntiä, ja ne on eroteltu. Käyttämättömät krediitit kauden lopussa ovat asiakkaiden ennakkomaksuja.</p>
+      <div class="rivi-lomake"><label for="kp-alku">Alku</label><input id="kp-alku" type="month" required>
+        <label for="kp-loppu">Loppu</label><input id="kp-loppu" type="month" required>
+        <button class="nappi" type="submit">Näytä</button>
+        <a class="nappi toissijainen" id="kp-yhteenveto" href="#" download>Lataa yhteenveto (CSV)</a>
+        <a class="nappi toissijainen" id="kp-tapahtumat" href="#" download>Lataa tapahtumat (CSV)</a></div>
+      <div class="taulukko"><table id="kp-taulu"></table></div>
+      <p class="paivays" id="kp-huom"></p>
+    </form>
+    <h2>Kaikki tapahtumat</h2>
     <p class="paivays" id="kirjanpitotila"></p>
     <div class="taulukko"><table id="kirjanpitotaulu"></table></div>
   </div>

@@ -335,7 +335,7 @@
       api('/asetukset').then(function (a) {
         var y = a.yhteystiedot || {};
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
-        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; asetaHylly(a.maksuton);
+        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; $('#as-myyntikoe').checked = !!a.myyntiTestitileille; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
         $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || '';
         asiakirjat = a.asiakirjat || {}; if (a.oletusasiakirjat) oletusasiakirjat = a.oletusasiakirjat; naytaAsiakirja();
@@ -351,6 +351,11 @@
       }).catch(virhe());
     },
     kirjanpito: function () {
+      if (!$('#kp-alku').value) {
+        var nyt = new Date(), v = nyt.getFullYear();
+        $('#kp-alku').value = v + '-01'; $('#kp-loppu').value = v + '-' + String(nyt.getMonth() + 1).padStart(2, '0');
+      }
+      kirjanpitoraportti();
       api('/kirjanpito').then(function (d) {
         $('#kirjanpitotila').textContent = d.ehja ? 'Tarkisteketju on eheä. Kirjanpitoa ei voi muokata, korjaukset tehdään uusina riveinä.' : 'VAROITUS: tarkisteketju ei täsmää.';
         taulu($('#kirjanpitotaulu'), ['Aika', 'Tili', '#Muutos', 'Syy', 'Viite', 'Selite', 'Tekijä'], d.rivit, kirjanpitorivi);
@@ -364,6 +369,24 @@
       }).catch(virhe());
     }
   };
+  function kirjanpitoraportti() {
+    var alku = $('#kp-alku').value, loppu = $('#kp-loppu').value;
+    var q = '?alku=' + encodeURIComponent(alku) + '&loppu=' + encodeURIComponent(loppu);
+    $('#kp-yhteenveto').href = '/api/hallinta/kirjanpito/yhteenveto.csv' + q;
+    $('#kp-tapahtumat').href = '/api/hallinta/kirjanpito/tapahtumat.csv' + q;
+    api('/kirjanpito/raportti' + q).then(function (d) {
+      var e = function (n) { return n.toFixed(2).replace('.', ',') + ' €'; };
+      taulu($('#kp-taulu'), ['Kuukausi', '#Ostoja', '#Ostetut krediitit', '#Myynti (arvio)', '#Google perui', '#Käytetyt', '#Palautetut', '#Hyvitetyt', '#Käyttämättä kauden lopussa', '#Testiostot'],
+        d.kuukaudet.concat([Object.assign({ kuukausi: 'Yhteensä', perututOstoKrediitit: '' }, d.yhteensa)]), function (x) {
+          var tr = el('tr'); if (x.kuukausi === 'Yhteensä') tr.style.fontWeight = '600';
+          solu(tr, x.kuukausi); solu(tr, String(x.ostoja), 'luku'); solu(tr, String(x.ostetutKrediitit), 'luku');
+          solu(tr, d.hinnatAsetettu ? e(x.arvioEur) : '–', 'luku'); solu(tr, String(x.perututOstot), 'luku'); solu(tr, String(x.kaytetyt), 'luku');
+          solu(tr, String(x.palautetut), 'luku'); solu(tr, String(x.hyvitykset), 'luku'); solu(tr, String(x.saldoKaudenLopussa), 'luku'); solu(tr, String(x.testiostoja), 'luku');
+          return tr;
+        });
+      $('#kp-huom').textContent = (d.hinnatAsetettu ? '' : 'Euroarvio puuttuu: aseta tuotteiden hinnat kohdassa Sivusto ja ehdot → Lataus ja hinnat → Tuotteet. ') + (d.ehja ? '' : 'VAROITUS: kirjanpidon tarkisteketju ei täsmää.');
+    }).catch(virhe());
+  }
   function kirjanpitorivi(r) {
     var tr = el('tr'); solu(tr, aika(r.aika)); solu(tr, r.tili, 'tunnus'); solu(tr, (r.muutos > 0 ? '+' : '') + r.muutos, 'luku'); solu(tr, r.syy); solu(tr, r.viite && /^AK/.test(r.viite) ? tunnus(r.viite) : r.viite, 'tunnus'); solu(tr, r.selite); solu(tr, r.tekija === 'omistaja' ? 'Ylläpito' : 'Järjestelmä'); return tr;
   }
@@ -464,11 +487,12 @@
 
   var tuotteet = [];
   function piirraTuotteet(lista) {
-    tuotteet = (lista || []).map(function (t) { return { tuote: t.tuote, krediitit: t.krediitit }; });
-    taulu($('#tuotetaulu'), ['Tuotetunnus (Play Console)', '#Krediittejä', ''], tuotteet, function (t) {
+    tuotteet = (lista || []).map(function (t) { return { tuote: t.tuote, krediitit: t.krediitit, hinta: t.hinta }; });
+    taulu($('#tuotetaulu'), ['Tuotetunnus (Play Console)', '#Krediittejä', '#Hinta € (kirjanpidon arvio)', ''], tuotteet, function (t) {
       var tr = el('tr');
       var i1 = el('input'); i1.value = t.tuote; i1.setAttribute('aria-label', 'Tuotetunnus'); i1.addEventListener('input', function () { t.tuote = i1.value.trim(); }); solu(tr, '').appendChild(i1);
       var i2 = el('input'); i2.type = 'number'; i2.min = 1; i2.value = t.krediitit; i2.setAttribute('aria-label', 'Krediittejä'); i2.addEventListener('input', function () { t.krediitit = Number(i2.value); }); solu(tr, '', 'luku').appendChild(i2);
+      var i3 = el('input'); i3.inputMode = 'decimal'; i3.placeholder = '19,90'; i3.value = t.hinta !== undefined && t.hinta !== null ? String(t.hinta).replace('.', ',') : ''; i3.setAttribute('aria-label', 'Hinta euroina'); i3.addEventListener('input', function () { t.hinta = i3.value.trim(); }); solu(tr, '', 'luku').appendChild(i3);
       solu(tr, '').appendChild(nappi('Poista', function () { tuotteet.splice(tuotteet.indexOf(t), 1); piirraTuotteet(tuotteet); }));
       return tr;
     });
@@ -551,6 +575,8 @@
         api('/tietoturva/asetukset', { method: 'PUT', body: { ilmoitukset: $('#tt-ilmoitukset').checked, autoesto: $('#tt-autoesto').checked } }).then(function () { ilmoita('Tietoturva-asetukset tallennettu.', true); }).catch(virhe());
       });
     });
+    $('#kp-lomake').addEventListener('submit', function (e) { e.preventDefault(); kirjanpitoraportti(); });
+    ['kp-alku', 'kp-loppu'].forEach(function (id) { $('#' + id).addEventListener('change', function () { if ($('#kp-alku').value && $('#kp-loppu').value) kirjanpitoraportti(); }); });
     $('#estolomake').addEventListener('submit', function (e) {
       e.preventDefault();
       api('/tietoturva/esto', { method: 'POST', body: { ip: $('#tt-ip').value.trim(), kesto: $('#tt-kesto').value, syy: $('#tt-syy').value } })
@@ -566,7 +592,7 @@
     $('#lisaa-tuote').addEventListener('click', function () { tuotteet.push({ tuote: '', krediitit: 1 }); piirraTuotteet(tuotteet); });
     $('#myyntilomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, tuotteet: tuotteet, hinnat: luetutHinnat() } })
+      api('/asetukset', { method: 'PUT', body: { playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, myyntiTestitileille: $('#as-myyntikoe').checked, tuotteet: tuotteet, hinnat: luetutHinnat() } })
         .then(function (a) { piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat); asetaHylly(a.maksuton); $('#as-myynti').checked = !a.maksuton; ilmoita('Tallennettu.', true); }).catch(virhe());
     });
     $('#versiolomake').addEventListener('submit', function (e) {

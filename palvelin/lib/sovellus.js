@@ -94,6 +94,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // Esittelytila kaikille (Googlen tarkastus ja kokeilu ilman autoa). Testitilin oikeudet (raakadata, maksuttomat
   // oikeat mittaukset, TESTIMITTAUS-leima) eivät tule tämän mukana.
   const esittelyKaikille = () => asetukset().esittelyKaikille === true;
+  // Myynnin koekäyttö: testitileille myynti näkyy, vaikka se on muilta hyllyllä (oikeiden Play-ostojen testaus
+  // lisenssitestaajilla ennen myynnin avaamista). Testitilin mittaukset ovat edelleen maksuttomia testimittauksia.
+  const myyntiTestitileille = () => asetukset().myyntiTestitileille === true;
   const uusinVersio = () => (VERSIO_RE.test(String(asetukset().uusinVersio)) ? asetukset().uusinVersio : '');
   // Sovellus kertoo versionsa otsakkeessa X-AKVERI-Versio. Liian vanha versio ei saa luoda tiliä, ostaa krediittejä
   // eikä aloittaa uutta mittausta (426). Ennen vähimmäisversion nostoa aloitetun mittauksen voi viedä loppuun
@@ -137,7 +140,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   }
 
   function saldo(tili) {
-    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, esittely: !!tili.testitili || esittelyKaikille(), hinnat: hinnat(), maksuton: maksutonJakso() };
+    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, esittely: !!tili.testitili || esittelyKaikille(), hinnat: hinnat(), maksuton: maksutonJakso() && !(tili.testitili && myyntiTestitileille()) };
   }
 
   async function osto(tili, body) {
@@ -647,7 +650,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     try {
       if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso() });
       if (polku === '/api/v1/avain' && req.method === 'GET') return json(res, 200, { algoritmi: 'Ed25519', julkinen: avain.julkinen });
-      if (polku === '/api/v1/tuotteet' && req.method === 'GET') return json(res, 200, { tuotteet: tuotteet(), hinnat: hinnat() });
+      if (polku === '/api/v1/tuotteet' && req.method === 'GET') return json(res, 200, { tuotteet: tuotteet().map(t => ({ tuote: t.tuote, krediitit: t.krediitit })), hinnat: hinnat() });
       const vm = /^\/api\/v1\/vahvistus\/([A-Za-z0-9-]{10,20})$/.exec(polku);
       if (vm && req.method === 'GET') return json(res, 200, vahvistus(req, vm[1], kysely.get('vin')));
       if (req.method !== 'POST' && polku !== '/api/v1/saldo') throw new Virhe('Tuntematon pyyntö.', 404);

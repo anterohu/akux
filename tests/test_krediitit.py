@@ -212,6 +212,18 @@ def test_krediitit():
                 assert api.krediitit({}, {})["testitili"] is True
                 assert api.tietoja({}, {})["esittely"] is True and api.tietoja({}, {})["testitili"] is True
                 assert api.esimerkit({}, {})["ok"] and api.esimerkit({}, {"poista": True})["poistettu"] > 0
+
+                # 3c. Myynnin koekäyttö testitileillä: myynnin ollessa hyllyllä testitili näkee ostot (Play-ostojen
+                # testaus), muut eivät. Valinnan poisto palauttaa hyllytilan.
+                palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"maksuton": True, "myyntiTestitileille": True}, True)
+                k = api.krediitit({}, {})
+                assert k["maksuton"] is False and k["versiot"]["maksuton"] is False, k
+                assert app.krediitit.hylly() is False
+                palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"myyntiTestitileille": False}, True)
+                k = api.krediitit({}, {})
+                assert k["maksuton"] is True and k["versiot"]["maksuton"] is True and app.krediitit.hylly() is True, k
+                palvelin.pyynto("PUT", "/api/hallinta/asetukset", {"maksuton": False}, True)
+                api.krediitit({}, {})
             finally:
                 if vanha_esittely is not None:
                     os.environ["AKVERI_ESITTELY"] = vanha_esittely

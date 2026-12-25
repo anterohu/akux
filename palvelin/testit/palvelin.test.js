@@ -1226,3 +1226,57 @@ test('esittelytila kaikille: hallinnan valinta avaa esittelyn kaikille tileille 
   // Vain kirjautunut omistaja voi muuttaa valintaa
   assert.ok([401, 403].includes((await pyynto('/api/hallinta/asetukset', { method: 'PUT', body: { esittelyKaikille: true } })).status));
 });
+
+test('kirjanpito: kuukausiyhteenveto, testiostojen erottelu ja CSV-viennit kirjanpitoon', async (t) => {
+  const { pyynto, aika, g } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const H = s.otsakkeet;
+  // Tuotteiden hinnat kirjanpidon arviota varten (pilkku desimaalina kelpaa)
+  const as = await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: H, body: { tuotteet: [
+    { tuote: 'akveri_krediitit_1', krediitit: 1, hinta: '4,90' }, { tuote: 'akveri_krediitit_10', krediitit: 10, hinta: 39.9 }, { tuote: 'akveri_krediitit_3', krediitit: 3, hinta: '' }] } });
+  assert.equal(as.status, 200);
+  assert.deepEqual(as.d.tuotteet.map(x => x.hinta), [4.9, 39.9, undefined]);
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: H, body: { tuotteet: [{ tuote: 'akveri_krediitit_1', krediitit: 1, hinta: 'ilmainen' }] } })).status, 400);
+  // Sovellus ei saa hintoja tuotelistassa (Play näyttää oikean hinnan)
+  assert.deepEqual(Object.keys((await pyynto('/api/v1/tuotteet')).d.tuotteet[0]).sort(), ['krediitit', 'tuote']);
+
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const kk = new Date(aika.t).toISOString().slice(0, 7);
+  osto(g, 'k1', 'akveri_krediitit_10', a.tili);
+  osto(g, 'k2', 'akveri_krediitit_1', a.tili);
+  osto(g, 'k3', 'akveri_krediitit_1', a.tili, { purchaseType: 0 });   // lisenssitestaajan testiosto
+  for (const [tok, tuote] of [['k1', 'akveri_krediitit_10'], ['k2', 'akveri_krediitit_1'], ['k3', 'akveri_krediitit_1']])
+    assert.equal((await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote, ostotunnus: tok } })).status, 200);
+  const lupa = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: {} })).d;
+  assert.ok(lupa.tunnus);
+
+  const r = (await pyynto(`/api/hallinta/kirjanpito/raportti?alku=${kk}&loppu=${kk}`, { evaste: s.evaste })).d;
+  const m = r.kuukaudet[0];
+  assert.equal(m.ostoja, 2, 'testiosto ei ole myyntiä');
+  assert.equal(m.ostetutKrediitit, 11);
+  assert.equal(m.testiostoja, 1);
+  assert.equal(m.arvioEur, 44.8);
+  assert.equal(m.kaytetyt, 1);
+  assert.equal(m.saldoKaudenLopussa, 11, 'käyttämättömät krediitit kauden lopussa (testiosto mukana saldossa)');
+  assert.equal(r.yhteensa.ostoja, 2);
+
+  const y = await pyynto(`/api/hallinta/kirjanpito/yhteenveto.csv?alku=${kk}&loppu=${kk}`, { evaste: s.evaste });
+  assert.equal(y.status, 200);
+  assert.match(y.h.get('content-type'), /text\/csv/);
+  assert.match(y.h.get('content-disposition'), /attachment; filename="akveri-krediitit-yhteenveto-/);
+  assert.match(y.d, /Kuukausi;Ostoja \(kpl\);Ostetut krediitit/);
+  assert.match(y.d, new RegExp(kk + ';2;11;44,80;'), 'desimaalipilkku ja puolipiste');
+  const tp = await pyynto(`/api/hallinta/kirjanpito/tapahtumat.csv?alku=${kk}&loppu=${kk}`, { evaste: s.evaste });
+  assert.equal(tp.status, 200);
+  assert.match(tp.d, /^Päivämäärä;Kellonaika;Tapahtuma/);
+  assert.match(tp.d, /GPA\.1234-k1/);
+  assert.match(tp.d, /testiosto, ei myyntiä/);
+  // BOM (Excel tunnistaa UTF-8:n) ja kaavojen suojaus
+  const kr = require('../lib/kirjanpitoraportti');
+  assert.ok(kr.tapahtumatCsv({ rivit: [], ostot: {}, alku: kk, loppu: kk }).startsWith('\ufeff'));
+  const vaarallinen = kr.tapahtumatCsv({ rivit: [{ aika: new Date(aika.t).toISOString(), tili: 'T1', muutos: 1, syy: 'ylläpito', viite: '', tekija: '=HYPERLINK("x")', selite: '+1' }], ostot: {}, alku: kk, loppu: kk });
+  assert.match(vaarallinen, /;'\+1;/); assert.match(vaarallinen, /"'=HYPERLINK\(""x""\)"/);
+  // Virheellinen kausi ja kirjautumaton pyyntö
+  assert.equal((await pyynto('/api/hallinta/kirjanpito/raportti?alku=2026-13&loppu=2026-01', { evaste: s.evaste })).status, 400);
+  assert.equal((await pyynto(`/api/hallinta/kirjanpito/tapahtumat.csv?alku=${kk}&loppu=${kk}`)).status, 401);
+});
