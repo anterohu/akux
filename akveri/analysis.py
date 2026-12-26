@@ -382,6 +382,9 @@ def uskottavuus(r: dict | None) -> list[str]:
         # mistä maksettiin: tulosta ei rekisteröidä, ja krediitit palautetaan.
         syyt.append("Akun kuntoa ei saatu tällä mittauksella. "
                     "Akun kunto saadaan ajotestillä tai kapasiteettimittauksella.")
+    if r.get("tyyppi") == "pika_ajo" and not (r.get("purku") or {}).get("valmis"):
+        # Pika-ajotesti vahvistaa akunhallinnan arvion ajossa: ilman laskettua ajoa vahvistusta ei saatu
+        syyt.append("Ajo jäi liian lyhyeksi, joten akunhallinnan arviota ei voitu vahvistaa. Tee mittaus uudelleen.")
     if r.get("tyyppi") in ("ajotesti", "kapasiteetti", "taysi") and not (r.get("paatulos") or {}).get("valmis"):
         # Kapasiteetin mittaavan testin tulos ei täyttänyt tarkkuusvaatimusta tai jäi saamatta: raportti ei vastaa sitä,
         # mistä maksettiin, joten tulosta ei rekisteröidä ja krediitit palautetaan.
@@ -595,6 +598,10 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
                                   f"%-yksikköä, mittaukseen tarvitaan vähintään {pu['min_soc_muutos']}.")
         elif not pu.get("valmis") and pu.get("syy"):
             res["huomiot"].append("Purkumittausta ei voitu laskea: " + pu["syy"])
+        if not pu.get("valmis"):
+            # Vanhojen versioiden merkinnät ("tulos on tavallista epävarmempi") eivät päde, kun tulosta ei laskettu
+            res["huomiot"] = [h.replace(" Purkumittauksen tulos on tavallista epävarmempi.", ".").replace("..", ".")
+                              if isinstance(h, str) else h for h in res["huomiot"]]
     if tyyppi == "taysi":
         res["yhdistetty"] = ext.combine(res.get("kapasiteetti") or {}, res.get("purku") or {}, ref_kwh)
     _tarkista_viite_mittauksella(res, model, nfp)
@@ -644,6 +651,7 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
                            "ero_bms_pct": ((primary[0]["taysi_kwh"] - nfp) / nfp * 100) if nfp else None}
 
     _summarize(res)
+    _kunto_puuttuu(res, tyyppi, rejected)
     ext.assessments(res)
     res["kapasiteetit"] = _gross_net(res, ref_kwh, buffer)
     res["tarkiste"] = test.get("tarkiste")
@@ -651,6 +659,30 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     if brand != "Tesla":
         res = _brand_texts(res, MERKKI_GEN.get(brand, f"{brand}in"))
     return res
+
+
+KUNTO_OHJE = "Akun kunto saadaan kapasiteettimittauksella tai ajotestillä täydestä akusta."
+
+
+def _kunto_puuttuu(res: dict, tyyppi: str, rejected: list) -> None:
+    """Raportin etusivulle: miksi akun kuntoa ei saatu ja miten se saadaan."""
+    y = res.get("yhteenveto")
+    if not isinstance(y, dict) or y.get("kunto_pct") is not None:
+        return
+    if tyyppi in ("kuormitus", "pikalataus", "itsepurkaus"):
+        y["kunto_puuttuu"] = "Tämä testi ei mittaa akun kuntoa. " + KUNTO_OHJE
+        return
+    syy = None
+    for k in ("yhdistetty", "kapasiteetti", "purku"):
+        x = res.get(k) or {}
+        if x and not x.get("valmis") and x.get("syy"):
+            syy = x["syy"]
+            break
+    if syy is None and rejected:
+        syy = rejected[0]
+    if syy is None:
+        syy = "Akunhallinta ei ilmoittanut akun kuntoa luotettavasti."
+    y["kunto_puuttuu"] = syy + " " + KUNTO_OHJE
 
 
 def _tarkista_viite_mittauksella(res, model, nfp) -> None:

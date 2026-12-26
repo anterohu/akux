@@ -83,6 +83,8 @@ TUORE_ODOTUS_S = 180.0     # katkon jälkeen varaustilaa ja energialaskureita od
 KATKO_HALYTYS_S = 15.0     # ajossa: tätä pidempi tauko tiedoissa → hälytys (johto irti tai sovitin pois)
 KATKEILU_KPL = 3           # näin monen katkon jälkeen kerrotaan, että yhteys katkeilee
 LATAUS_VALISSA_S = 60.0    # näin pitkä lataus ajossa = latauskaapeli kytketty
+AJOVIRTA_A = 15.0          # tätä suurempi virta akusta = ajo tai muu selvä kuorma (ei latauskaapelissa)
+EI_AJOA_S = 60.0           # latauskaapelin lataus tunnistetaan vasta, kun ajovirtaa ei ole ollut näin kauan
 JATKO_EI_LATAUSTA_S = 30.0 # latauksen jälkeen uusi ajojakso alkaa, kun lataus on ollut poissa näin kauan
 
 
@@ -294,6 +296,8 @@ class Recorder:
         self._viim_mark_t = -1e18
         self._lataus_mark = None     # ajotestit: tila juuri ennen latauksen alkua
         self._ei_latausta_t = None   # ajotestit: hetki, josta asti akkua ei ole ladattu (uuden jakson alku)
+        self._ajovirta_t = -1e18     # viimeisin hetki, jolloin akusta otettiin ajovirtaa
+        self._ajo_latauksessa = None
 
     @property
     def active(self) -> bool:
@@ -650,6 +654,8 @@ class Recorder:
                 self.marks["_ner_last"] = st.nominal_remaining_kwh
             if abs(i_raw) < 1.0:
                 self.last_rest = (t, v, i_raw)
+            if i_raw > AJOVIRTA_A:
+                self._ajovirta_t = t      # akusta otettiin selvästi virtaa (ajo): latausta ei tunnisteta heti tämän jälkeen
 
             self._phase_logic(t, v, i)
 
@@ -739,7 +745,9 @@ class Recorder:
             self._self_discharge_logic(t, i)
             return
 
-        charging = i < -LATAUS_VIRTA_A
+        # Lataus: virta akkuun, eikä akusta ole otettu ajovirtaa viimeiseen minuuttiin. Ajon jarrutus lataa akkua
+        # hetkellisesti, mutta ajossa akusta otetaan virtaa jatkuvasti välissä; latauskaapelissa auto seisoo.
+        charging = i < -LATAUS_VIRTA_A and self._ei_ajoa(t)
         resting = abs(i) < LEPO_VIRTA_A
 
         if charging:
@@ -769,6 +777,19 @@ class Recorder:
 
         elif self.vaihe == "lataus":
             ch_t = t - self.marks["lataus_alku_t"]
+            if ch_t < 600 and i > AJOVIRTA_A:
+                self._ajo_latauksessa = self._ajo_latauksessa or t
+                if t - self._ajo_latauksessa >= 30:
+                    # Akusta otetaan jatkuvasti virtaa heti latauksen tunnistamisen jälkeen: kyse oli jarrutuksesta
+                    # ajossa, ei latauksesta. Palataan odottamaan latauksen alkua.
+                    self._ajo_latauksessa = None
+                    self.charge_since = None
+                    self.r_window = []
+                    self._event(t, "Akusta otetaan virtaa, joten lataus ei ollut alkanut. Mittaus odottaa latauksen alkua.")
+                    self._set_phase("odota_lataus", t)
+                    return
+            else:
+                self._ajo_latauksessa = None
             if 5 <= ch_t <= 90 and charging:
                 self.r_window.append((v, i, self.ah_in - self.marks.get("ah_in_ennen", self.ah_in)))
             if i > -0.5:
@@ -904,6 +925,13 @@ class Recorder:
     # luotettavaan tilaan ja uusi jakso alkaa, kun lataus on päättynyt ja varaustila ja laskurit on luettu uudelleen.
     # Tulos lasketaan jaksojen yhteenlasketusta energiasta ja varaustilan muutoksesta, joten jaksojen väliin jäänyt
     # lataus tai mittaamaton ajo ei vaikuta tulokseen.
+    def _ei_ajoa(self, t) -> bool:
+        """Akusta ei ole otettu ajovirtaa viimeiseen minuuttiin (eikä auto liiku, jos nopeus tiedetään)."""
+        st = self.app.decoder.state
+        if st.speed_kmh is not None and st.speed_kmh > 2:
+            return False
+        return t - self._ajovirta_t >= EI_AJOA_S
+
     def _jakso_auki(self) -> bool:
         return "ajo_alku" in self.marks and "jakso_odottaa" not in self.marks
 
@@ -1171,11 +1199,14 @@ class Recorder:
                 if self.charge_since is None:
                     self.charge_since = t
                     self._lataus_mark = self._viim_mark if self._jakso_auki() else None
+                if not self._ei_ajoa(t):
+                    self._lataus_mark = self._viim_mark if self._jakso_auki() else None
                 self._ei_latausta_t = None
             else:
                 self.charge_since = None
                 self._ei_latausta_t = self._ei_latausta_t or t
-            if self.charge_since and t - self.charge_since >= LATAUS_VALISSA_S and self._jakso_auki():
+            if (self.charge_since and t - self.charge_since >= LATAUS_VALISSA_S and self._jakso_auki()
+                    and self._ei_ajoa(t)):
                 if self.tyyppi == TAYSI and self._drive_target_reached():
                     # Latauskaapeli kytkettiin heti ajon jälkeen: purkuosuus päättyy tähän
                     self._end_drive(t, skipped=True)

@@ -998,6 +998,10 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     else:
         E.append(SohHero(soh, CW, caption))
         E.append(Spacer(1, 3 * mm))
+    if soh is None and summ.get("kunto_puuttuu"):
+        # Miksi kuntoa ei saatu ja miten se saadaan: heti tuloksen alla, ei vasta huomioissa
+        E.append(P(summ["kunto_puuttuu"], "small"))
+        E.append(Spacer(1, 3 * mm))
     _kk = r.get("kapasiteetit") or {}
     kw = CW / 3
     kpis.append(kpi("KAPASITEETTI NYT (BRUTTO)", f"{fmt(kwh)} kWh" if kwh else "–",

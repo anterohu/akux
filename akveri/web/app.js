@@ -710,16 +710,16 @@ const TESTIRYHMAT = s => [
   ["Paikallaan", [
     ["pikatarkastus", "Akunhallinnan kapasiteettiarvio, kaikkien kennoryhmien jännitteet, lämpötilat ja elinkaaritiedot. Sopii esimerkiksi kauppatilanteeseen.", "1–3 minuuttia"],
     ["kapasiteetti", `Akun todellinen kapasiteetti mitattuna latauksen aikana. Aloita mahdollisimman tyhjästä akusta, enintään ${s.kapasiteetti_lahto_soc_max} %:n varauksesta.`, "Yleensä 8–14 tuntia"],
-    ["itsepurkaus", "Kennoryhmien jännitteet seisonnan alussa ja lopussa. Paljastaa kennoryhmän, joka purkautuu muita nopeammin. LFP-akussa aloitetaan täydestä akusta.", `Yön yli, vähintään ${s.itsepurkaus_tunnit} tuntia`],
+    ["itsepurkaus", "Kennoryhmien jännitteet seisonnan alussa ja lopussa. Paljastaa kennoryhmän, joka purkautuu muita nopeammin. LFP-akussa aloitetaan täydestä akusta. Ei anna kuntoprosenttia.", `Yön yli, vähintään ${s.itsepurkaus_tunnit} tuntia`],
   ]],
   ["Ajossa", [
     ["taysi", "Kapasiteetti mitataan kahdesti: purkamalla ajossa ja lataamalla täyteen. Kaksi riippumatonta mittausta antaa tarkimman tuloksen.", "Ajo täydestä akusta alle 15 %:iin ja lataus, yleensä 1–2 päivää"],
-    ["ajotesti", `Kapasiteetti mitattuna tavallisessa ajossa. Aloita täydestä akusta ja aja enintään ${s.ajo_loppu_soc} %:n varaukseen. Ajon voi jakaa useaan kertaan.`, "Yksi tai useampi ajokerta"],
+    ["ajotesti", `Kapasiteetti mitattuna tavallisessa ajossa. Aloita täydestä akusta ja aja enintään ${s.ajo_loppu_soc} %:n varaukseen. Ajon voi jakaa useaan kertaan, ja välissä voi ladata.`, "Yksi tai useampi ajokerta"],
     ["pika_ajo", `Tarkistaa, vastaako akunhallinnan kapasiteettiarvio ajossa mitattua. Varaus laskee ${s.pika_ajo_soc} %-yksikköä. Ei anna omaa kuntoprosenttia.`, "Noin 1–2 tunnin ajo"],
-    ["kuormitus", `Kennoryhmien sisäinen resistanssi ${s.kuormitus_tapahtumat} reippaalla kiihdytyksellä. Paljastaa heikon kennoryhmän tai liitoksen. Edellyttää: varaus 40–80 %, akku 10–30 °C ja lämpötilaero alle 2 °C.`, "Noin 10 minuuttia"],
+    ["kuormitus", `Kennoryhmien sisäinen resistanssi ${s.kuormitus_tapahtumat} reippaalla kiihdytyksellä. Paljastaa heikon kennoryhmän tai liitoksen. Edellyttää: varaus 40–80 %, akku 10–30 °C ja lämpötilaero alle 2 °C. Ei anna kuntoprosenttia.`, "Noin 10 minuuttia"],
   ]],
   ["Pikalaturilla", [
-    ["pikalataus", "Latausteho, latauskäyrä ja kennoryhmien tasaisuus suurella latausvirralla. Aloita alle 30 %:n varauksesta.", "30–45 minuuttia"],
+    ["pikalataus", "Latausteho, latauskäyrä ja kennoryhmien tasaisuus suurella latausvirralla. Aloita alle 30 %:n varauksesta. Ei anna kuntoprosenttia.", "30–45 minuuttia"],
   ]],
 ];
 const SKIP = {

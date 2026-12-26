@@ -256,10 +256,85 @@ def test_lataus_ajon_jalkeen_ennen_levon_loppua(tmp_path):
     app.disconnect()
 
 
+def test_jarrutus_ei_aloita_latausta(tmp_path):
+    """Oikea kapasiteettimittaus (Ioniq, versio 1.0.6): autolla ajettiin lepojakson aikana, ja jarrutuksen lataus
+    tunnistettiin latauksen aluksi. Nyt lataus tunnistetaan vasta, kun akusta ei ole otettu ajovirtaa minuuttiin, ja
+    jos ajo jatkuu heti tunnistuksen jälkeen, mittaus palaa odottamaan latauksen alkua. Kaikilla viestiarkkitehtuureilla."""
+    for car in MERKIT:
+        with _tf.TemporaryDirectory(dir=str(tmp_path), ignore_cleanup_errors=True) as tmp:
+            app = _app(tmp)
+            src = _sim(car, soc=0.5, accel=20, weak_cell=None)
+            tid = _start(app, src, "kapasiteetti")
+            src.set_mode("drive", 40.0)           # mittaus aloitettiin auton ollessa ajossa
+            time.sleep(2.5)
+            for _ in range(4):                    # ajo: pitkiä jarrutuksia ja kiihdytyksiä vuorotellen
+                src.set_mode("charge", 40.0)      # jarrutus (virta akkuun)
+                time.sleep(1.5)
+                src.set_mode("drive", 40.0)
+                time.sleep(2.5)
+            assert app.recorder.vaihe in ("lepo_alku", "odota_lataus"), (car, app.recorder.vaihe)
+            src.set_mode("park")
+            time.sleep(1.0)
+            src.set_mode("charge", 7.0)           # latauskaapeli
+            assert wait_until(lambda: app.recorder.vaihe == "lataus", 120), (car, app.recorder.vaihe)
+            print(f"   {ESITTELYAUTOT[car]['nimi']}: jarrutukset eivät aloittaneet latausta, latauskaapeli aloitti")
+            app.recorder.cancel()
+            app.disconnect()
+            assert app.storage.test(tid)["tila"] in ("keskeytetty", "peruttu"), app.storage.test(tid)["tila"]
+
+
+def test_ajo_heti_latauksen_tunnistuksen_jalkeen(tmp_path):
+    """Pitkä jarrutus (esim. alamäki) pysähdyksen jälkeen tunnistetaan lataukseksi, mutta ajo jatkuu heti: mittaus palaa
+    odottamaan latauksen alkua eikä siirry lepoon latauksen jälkeen."""
+    app = _app(str(tmp_path))
+    src = _sim("kona-64", soc=0.5, accel=20, weak_cell=None)
+    _start(app, src, "kapasiteetti")
+    app.recorder.skip_phase()                       # lepo ohitetaan: odotetaan latauksen alkua
+    src.set_mode("park")
+    time.sleep(4)                                   # yli minuutti ilman ajovirtaa
+    src.set_mode("charge", 30.0)
+    assert wait_until(lambda: app.recorder.vaihe == "lataus", 60), app.recorder.vaihe
+    src.set_mode("drive", 40.0)
+    assert wait_until(lambda: app.recorder.vaihe == "odota_lataus", 60), app.recorder.vaihe
+    tap = [e["teksti"] for e in app.storage.events(app.recorder.test_id)]
+    assert any(x.startswith("Akusta otetaan virtaa, joten lataus ei ollut alkanut") for x in tap), tap
+    src.set_mode("park")
+    time.sleep(4)
+    src.set_mode("charge", 7.0)
+    assert wait_until(lambda: app.recorder.vaihe == "lataus", 60), app.recorder.vaihe
+    app.recorder.cancel()
+    app.disconnect()
+
+
+def test_raportti_kertoo_miksi_kuntoa_ei_saatu():
+    """Kun kuntoa ei saada, syy ja ohje ovat raportin etusivulla; kuntoa mittaamattomista testeistä kerrotaan se.
+    Vanhan version merkintä "tulos on tavallista epävarmempi" ei jää ristiriitaan hylätyn tuloksen kanssa."""
+    from akveri.analysis import _kunto_puuttuu
+    r = {"yhteenveto": {"kunto_pct": None}, "purku": {"valmis": False, "syy": "Varaustila laski vain 4 %-yksikköä."}}
+    _kunto_puuttuu(r, "ajotesti", [])
+    assert r["yhteenveto"]["kunto_puuttuu"].startswith("Varaustila laski vain 4")
+    assert "kapasiteettimittauksella tai ajotestillä" in r["yhteenveto"]["kunto_puuttuu"]
+    r = {"yhteenveto": {"kunto_pct": None}}
+    _kunto_puuttuu(r, "kuormitus", [])
+    assert r["yhteenveto"]["kunto_puuttuu"].startswith("Tämä testi ei mittaa akun kuntoa.")
+    r = {"yhteenveto": {"kunto_pct": 91.0}}
+    _kunto_puuttuu(r, "pikatarkastus", [])
+    assert "kunto_puuttuu" not in r["yhteenveto"]
+    # Liian lyhyt pika-ajotesti ei vahvista akunhallinnan arviota: raporttia ei rekisteröidä
+    assert analysis.uskottavuus({"tyyppi": "pika_ajo", "yhteenveto": {"kunto_pct": 92.7}, "purku": {"valmis": False}})
+    assert not analysis.uskottavuus({"tyyppi": "pika_ajo", "yhteenveto": {"kunto_pct": 92.7},
+                                     "purku": {"valmis": True, "vahvistaa_bms": True}})
+
+
 if __name__ == "__main__":
     test_vanha_mittaus_ei_nayta_mahdotonta_tulosta()
     test_ennuste_vastaa_laskentaa()
     test_lahtovaraus_ei_riita()
+    test_raportti_kertoo_miksi_kuntoa_ei_saatu()
+    with _tf.TemporaryDirectory() as j0:
+        test_jarrutus_ei_aloita_latausta(Path(j0))
+    with _tf.TemporaryDirectory() as j0:
+        test_ajo_heti_latauksen_tunnistuksen_jalkeen(Path(j0))
     with _tf.TemporaryDirectory() as juuri:
         for c in sys.argv[1:] or MERKIT:
             with _tf.TemporaryDirectory(dir=juuri, ignore_cleanup_errors=True) as tmp:
