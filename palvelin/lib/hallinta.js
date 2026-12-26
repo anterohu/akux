@@ -364,7 +364,9 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     return j !== 1 && Number(t[8]) === (j === 0 ? 0 : 11 - j);
   }
   function tallennaAsetukset(body) {
-    const a = asetukset();
+    // Muutokset tehdään kopioon ja otetaan käyttöön vasta, kun kaikki kentät on tarkistettu. Muuten hylätty tallennus
+    // jättäisi osan arvoista muuttuneiksi muistiin (esim. esittelytila pois), ja ne tallentuisivat seuraavan tallennuksen mukana.
+    const a = structuredClone(asetukset());
     if (body.yhteystiedot) {
       const y = body.yhteystiedot;
       const uusi = {};
@@ -468,6 +470,9 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       kielittain[kieli] = teksti ? { teksti, versio: new Date(nyt()).toISOString() } : null;
       a.asiakirjat[tyyppi] = kielittain;
     }
+    const nykyiset = asetukset();
+    for (const k of Object.keys(nykyiset)) if (!(k in a)) delete nykyiset[k];
+    Object.assign(nykyiset, a);
     varasto.tallenna('asetukset');
     return julkisetAsetukset();
   }

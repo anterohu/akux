@@ -1232,6 +1232,13 @@ test('esittelytila kaikille: hallinnan valinta avaa esittelyn kaikille tileille 
   assert.equal(saldo.esittely, true, 'esittely avautuu kaikille');
   assert.equal(saldo.testitili, false, 'testitilin oikeudet eivät tule mukana');
   assert.equal((await pyynto('/api/hallinta/yhteenveto', { evaste: s.evaste })).d.esittelyKaikille, true);
+  // Hylätty tallennus ei saa muuttaa mitään: esittelytila ja muut kentät pysyvät ennallaan, vaikka pyynnössä oli muitakin arvoja
+  const ennen = (await pyynto('/api/hallinta/asetukset', { evaste: s.evaste })).d;
+  const hylatty = await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { playLinkki: '', hinnasto: '', esittelyKaikille: false, myyntiTestitileille: true, hyvitysaikaMin: 0 } });
+  assert.equal(hylatty.status, 400);
+  const jalkeen = (await pyynto('/api/hallinta/asetukset', { evaste: s.evaste })).d;
+  assert.deepEqual(jalkeen, ennen, 'hylätty tallennus muutti asetuksia');
+  assert.equal((await pyynto('/api/v1/saldo', { auth: a })).d.esittely, true);
   // Testitilin luvat ja maksuttomuus eivät muutu: mittauslupa on tavallinen (ei testi)
   const lupa = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: {} }));
   assert.notEqual(lupa.d && lupa.d.testi, true);
