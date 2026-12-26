@@ -382,6 +382,8 @@ def uskottavuus(r: dict | None) -> list[str]:
         # mistä maksettiin: tulosta ei rekisteröidä, ja krediitit palautetaan.
         syyt.append("Akun kuntoa ei saatu tällä mittauksella. "
                     "Akun kunto saadaan ajotestillä tai kapasiteettimittauksella.")
+    if r.get("tyyppi") == "itsepurkaus" and (r.get("itsepurkaus") or {}).get("ladattu"):
+        syyt.append("Autoa ladattiin seisonnan aikana, joten itsepurkautumista ei voitu arvioida. Tee testi uudelleen.")
     if r.get("tyyppi") == "pika_ajo" and not (r.get("purku") or {}).get("valmis"):
         # Pika-ajotesti vahvistaa akunhallinnan arvion ajossa: ilman laskettua ajoa vahvistusta ei saatu
         syyt.append("Ajo jäi liian lyhyeksi, joten akunhallinnan arviota ei voitu vahvistaa. Tee mittaus uudelleen.")
@@ -970,8 +972,11 @@ def _analyze_capacity(res, snaps, samples, meta, chem_key, ref_kwh, nfp, buffer)
             # Tauko: elinkaarilaskurien nettomuutos (lataus − purku), josta vähennetään jatkon jälkeen jo
             # mitattu energia. Tauon aikainen kulutus (lämmitys, valvontatila) vähentää tulosta oikein.
             net_cnt = (c1g[1] - c0g[1]) - (c1g[0] - c0g[0])
-            gap_kwh += net_cnt - g.get("e_jatkon_jalkeen", 0.0)
-            g["laskuri_kwh"] = net_cnt - g.get("e_jatkon_jalkeen", 0.0)
+            # Laskurin muutoksesta vähennetään energia, joka on jo mitattu ennen katkoa (laskurilukeman jälkeen)
+            # ja jatkon jälkeen (ennen ensimmäistä uutta lukemaa)
+            g_kwh = net_cnt - g.get("e_jatkon_jalkeen", 0.0) - g.get("e_ennen_katkoa", 0.0)
+            gap_kwh += g_kwh
+            g["laskuri_kwh"] = g_kwh
         elif g.get("ner_alku") is not None and g.get("ner_loppu") is not None:
             d_ner = g["ner_loppu"] - g["ner_alku"]
             gap_kwh += d_ner if g.get("tauko") else max(0.0, d_ner)
@@ -981,6 +986,13 @@ def _analyze_capacity(res, snaps, samples, meta, chem_key, ref_kwh, nfp, buffer)
         res["huomiot"].append(f"Mittausdatan katkojen ja taukojen aikana akkuun mennyt nettoenergia "
                               f"({fmt(gap_kwh, 2)} kWh) on täydennetty {lahde}.")
     e_chem += gap_kwh
+    if gap_kwh and ah_net > 0 and e_term > 0:
+        # Katkojen energia myös varaukseksi (Ah) latauksen keskijännitteellä; muuten täyden akun varaus ja
+        # mittausvälin ulkopuolinen energia jäisivät liian pieniksi.
+        ah_net += gap_kwh * ah_net / e_term
+        if cnt_kwh and not cnt_used:
+            # Laskurivertailu koko lataukselle: mitattu ja katkoista täydennetty energia
+            cnt_diff = (e_term + gap_kwh - cnt_kwh) / cnt_kwh * 100
 
     dsoc = (soc1 - soc0) if (soc0 is not None and soc1 is not None) else None
     cap.update({
@@ -1053,8 +1065,11 @@ def _analyze_capacity(res, snaps, samples, meta, chem_key, ref_kwh, nfp, buffer)
     if cnt_diff is not None:
         q_points.append(("Vastaa akunhallinnan latauslaskuria", abs(cnt_diff) <= 5 or cnt_used,
                          f"ero {fmt(cnt_diff)} %" + (", laskuri käytössä" if cnt_used else "")))
-    q_points.append(("Katkoton mittausdata", not meta.get("aukot"), "kyllä" if not meta.get("aukot") else
-                     f"{len(meta['aukot'])} katkoa"))
+    _aukot = meta.get("aukot") or []
+    _siltaus = bool(_aukot) and all(g.get("laskurit_loppu") for g in _aukot)
+    # Katko, jonka energia saatiin auton elinkaaren energialaskureista, ei heikennä mittausta
+    q_points.append(("Katkoton mittausdata", not _aukot or _siltaus, "kyllä" if not _aukot else
+                     (f"{len(_aukot)} katkoa, täydennetty laskureista" if _siltaus else f"{len(_aukot)} katkoa")))
     tl = [x for x in (A.get("t_min"), A.get("t_max"), L.get("t_min"), L.get("t_max")) if x is not None]
     if tl:
         q_points.append(("Akun lämpötila", 15 <= min(tl) and max(tl) <= 35, f"{fmt(min(tl))}–{fmt(max(tl))} °C"))

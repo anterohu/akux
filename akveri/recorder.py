@@ -297,6 +297,8 @@ class Recorder:
         self._lataus_mark = None     # ajotestit: tila juuri ennen latauksen alkua
         self._ei_latausta_t = None   # ajotestit: hetki, josta asti akkua ei ole ladattu (uuden jakson alku)
         self._ajovirta_t = -1e18     # viimeisin hetki, jolloin akusta otettiin ajovirtaa
+        self._cnt_prev = None        # viimeisin elinkaarilaskurien lukema ja integroitu energia sen hetkellä
+        self._cnt_e = 0.0
         self._ajo_latauksessa = None
 
     @property
@@ -367,7 +369,10 @@ class Recorder:
             self._flush_reg()
             self.marks["jatkotauko"] = {"t": t, "lataus_kwh": st.total_charge_kwh, "soc_avg": st.soc_avg,
                                    "vaihe": self.vaihe,
-                                   "laskurit": _cnt(st)}
+                                   "laskurit": self._cnt_prev or _cnt(st),
+                                   # laskurilukeman jälkeen ennen taukoa jo mitattu energia (ks. _cnt_prev)
+                                   "e_laskurin_jalkeen": ((self.e_in - self.e_out) - self._cnt_e)
+                                   if self._cnt_prev else 0.0}
             if self.vaihe in AJO_VAIHEET:
                 # Ajojakson päätepiste ennen taukoa: viimeisin tila, jossa varaustila ja laskurit olivat tuoreita.
                 # Jos katkon käsittely on vielä kesken, käytetään katkoa edeltänyttä tilaa.
@@ -413,6 +418,7 @@ class Recorder:
                 self.gaps.append({"alku": t0, "loppu": now, "kesto_s": max(0.0, now - t0),
                                   "ner_alku": self.marks.get("_ner_last"), "ner_loppu": None,
                                   "laskurit_alku": tk.get("laskurit"), "laskurit_loppu": None,
+                                  "e_ennen_katkoa": tk.get("e_laskurin_jalkeen") or 0.0,
                                   "_e_mark": self.e_in - self.e_out, "tauko": True})
                 self.marks.pop("jatkotauko", None)
             elif self.vaihe in AJO_VAIHEET and self.tyyppi in (AJO, PIKA_AJO, TAYSI):
@@ -607,9 +613,15 @@ class Recorder:
                 elif dt > max_gap and self.vaihe == "lataus":
                     # Katkon jälkeinen energialukema otetaan vasta, kun akunhallinnan
                     # energiaviesti on ehditty vastaanottaa uudelleen.
-                    self.gaps.append({"alku": lt, "loppu": t, "kesto_s": dt,
-                                      "ner_alku": self.marks.get("_ner_last"), "ner_loppu": None,
-                                      "_e_mark": self.e_in - self.e_out})
+                    g = {"alku": lt, "loppu": t, "kesto_s": dt,
+                         "ner_alku": self.marks.get("_ner_last"), "ner_loppu": None,
+                         "_e_mark": self.e_in - self.e_out}
+                    if self.app.decoder.state.platform not in (None, "m3", "sx"):
+                        # Kyselyihin vastaavat autot: katkon jälkeen arvot luetaan uudelleen, laskurit siltaavat katkon
+                        g["laskurit_alku"] = self._cnt_prev
+                        g["e_ennen_katkoa"] = (self.e_in - self.e_out) - self._cnt_e if self._cnt_prev else 0.0
+                        self.app.decoder.vanhenna()
+                    self.gaps.append(g)
                     self._event(t, f"Mittausdatassa {dt:.0f} s:n katko latauksen aikana")
                     self.app.notify("ongelmat", "Katko mittausdatassa",
                                     f"Autosta ei saatu tietoja {dt / 60:.0f} minuuttiin. Mittaus jatkuu.")
@@ -640,7 +652,21 @@ class Recorder:
             elif abs(i) < KUORMA_A * 0.5:
                 self._in_load = False
             st = self.app.decoder.state
+            kysely = st.platform not in (None, "m3", "sx")
             for g in self.gaps:
+                if kysely:
+                    # Kyselyihin vastaavat autot: katkon jälkeen arvot on hylätty (vanhenna) tai luettu uudelleen
+                    # yhdistettäessä, joten luettu arvo on katkon jälkeinen. Laskurit ensisijaisesti, muuten akunhallinnan
+                    # jäljellä oleva energia.
+                    if "_e_mark" in g and (_cnt(st) is not None if g.get("laskurit_alku")
+                                           else st.nominal_remaining_kwh is not None):
+                        since = (self.e_in - self.e_out) - g.pop("_e_mark")
+                        if st.nominal_remaining_kwh is not None and g.get("ner_alku") is not None:
+                            g["ner_loppu"] = st.nominal_remaining_kwh - since
+                        if g.get("laskurit_alku") and _cnt(st):
+                            g["laskurit_loppu"] = _cnt(st)
+                            g["e_jatkon_jalkeen"] = since
+                    continue
                 seen = self.app.decoder.seen.get(self.app.decoder.energy_id()) or {}
                 if g.get("ner_loppu") is None and "_e_mark" in g and seen.get("last", 0) > g["loppu"] \
                         and st.nominal_remaining_kwh is not None:
@@ -652,6 +678,11 @@ class Recorder:
                         g["e_jatkon_jalkeen"] = since
             if self.vaihe == "lataus":
                 self.marks["_ner_last"] = st.nominal_remaining_kwh
+            # Elinkaarilaskurit päivittyvät harvoin (kyselyautoilla noin minuutin välein): muistetaan, mihin
+            # integroituun energiaan viimeisin laskurilukema kuuluu, jotta katkon siltaus ei laske samaa energiaa kahdesti.
+            _c = _cnt(st)
+            if _c is not None and _c != self._cnt_prev:
+                self._cnt_prev, self._cnt_e = _c, self.e_in - self.e_out
             if abs(i_raw) < 1.0:
                 self.last_rest = (t, v, i_raw)
             if i_raw > AJOVIRTA_A:
@@ -1387,6 +1418,16 @@ class Recorder:
             return
         if self.vaihe == "odotus":
             self.collect_bricks = False
+            # Lataus seisonnan aikana tekee itsepurkautumisen arvioinnista epäluotettavan: merkitään ja kerrotaan
+            if i < -LATAUS_VIRTA_A:
+                self.charge_since = self.charge_since or t
+                if t - self.charge_since >= 30 and "itse_ladattu" not in self.marks:
+                    self.marks["itse_ladattu"] = t
+                    self._event(t, "Akkua ladattiin seisonnan aikana. Itsepurkautumista ei voida arvioida luotettavasti.")
+                    self.app.notify("ongelmat", "Akkua ladataan", "Itsepurkaustestin aikana autoa ei saa ladata. "
+                                                                  "Irrota latauskaapeli ja tee testi uudelleen.")
+            else:
+                self.charge_since = None
             a = self.marks.get("itse_alku") or {}
             if t - a.get("t", t) >= s["itsepurkaus_tunnit"] * 3600 and resting:
                 self.brick_acc = {}

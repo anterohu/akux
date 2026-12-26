@@ -426,7 +426,11 @@ def analyze_self_discharge(meta: dict, chem: str) -> dict | None:
         luokka = "Tyydyttävä" if min(rel24[i] for i in sig) > -2 * max(lim, det) else "Poikkeava"
     riittava = det <= 1.5 * lim
     cd = _counter_delta(A.get("laskurit"), L.get("laskurit"))
-    charged = bool(cd and cd[1] > 0.05)
+    # Lataus seisonnan aikana: latauslaskuri (Tesla, Hyundai ja Kia, Volkswagen-ryhmä), latausvirta seisonnan aikana
+    # (kaikki merkit, myös ilman energialaskureita) tai varaustilan nousu (lataus, kun yhteys oli poikki)
+    soc_nousu = ((L.get("soc_avg") or 0) - (A.get("soc_avg") or 0)) if (A.get("soc_avg") is not None
+                                                                         and L.get("soc_avg") is not None) else 0
+    charged = bool((cd and cd[1] > 0.05) or soc_nousu >= 1.0 or m.get("itse_ladattu"))
     used = (cd[0] - cd[1]) if cd else None
     return {
         "tunnit": h, "muutos_mediaani_mv": med, "suhteellinen_mv_vrk": rel24,
