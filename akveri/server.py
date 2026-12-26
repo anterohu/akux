@@ -277,6 +277,8 @@ class Api:
             "vaylatesti": self._bus_verdict(),
             # Sekuntia viimeisimmästä autosta saadusta tiedosta (None, jos tietoa ei ole saatu)
             "tiedot_ika_s": a.decoder.tiedon_ika(src.now()) if src else None,
+            # Voimassa oleva hälytys (esim. yhteys autoon katkesi ajotestin aikana)
+            "halytys": a.voimassa_oleva_halytys(),
         }
 
     def _live_reference(self, snap, vehicle):
@@ -1463,8 +1465,16 @@ def serve(host=None, port=8765, data_dir=None, open_browser=True, open_window=No
 
 
     def ticker():
+        kierros = 0
         while True:
-            time.sleep(15)
+            time.sleep(3)
+            kierros += 1
+            try:
+                app.yhteysvahti()
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+            if kierros % 5:
+                continue
             try:
                 app.tick()
                 # Ilman avointa ikkunaa ja käynnissä olevaa mittausta ohjelma sulkeutuu itsestään

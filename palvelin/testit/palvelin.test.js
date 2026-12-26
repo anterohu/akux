@@ -70,9 +70,10 @@ async function kaynnista(t, { lisaEnv = {}, kello, oletukset = false, asetuksia 
     delete h.ilmanVersiota;
     if (evaste) h.Cookie = evaste;
     const r = await fetch(osoite + polku, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
-    const teksti = await r.text();
+    const raaka = Buffer.from(await r.arrayBuffer());
+    const teksti = new TextDecoder().decode(raaka);   // kuten fetch: tavujärjestysmerkki poistetaan
     let d = null; try { d = JSON.parse(teksti); } catch (e) { d = teksti; }
-    return { status: r.status, d, h: r.headers };
+    return { status: r.status, d, h: r.headers, raaka };
   }
   return { palvelin, pyynto, g, aika, kansio };
 }
@@ -1007,6 +1008,68 @@ test('yhteydenotot: käsitelty viesti poistuu automaattisesti puolen vuoden kulu
   assert.deepEqual(Object.values(palvelin.varasto.get('viestit')).map(x => x.nimi), ['Toka']);
   aika.t += 2 * 365 * 86400000;
   assert.equal(palvelin.hallinta.sailytysajat().viestit, 1);
+});
+
+test('kehitysnippu: kaikki kehitystiedostot, käyrät ja kokemukset yhtenä zipinä, hakemistossa kehityksen liput', async (t) => {
+  const { pyynto, g, aika } = await kaynnista(t);
+  const zipLib = require('../lib/zip');
+  const { PassThrough } = require('stream');
+  const V = { 'X-AKVERI-Versio': '1.0.8' };
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  osto(g, 'tok-n', 'akveri_testi_5', a.tili);
+  await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_5', ostotunnus: 'tok-n' } });
+  const teeZip = async (tiedostot) => {
+    const v = new PassThrough(); const osat = []; v.on('data', c => osat.push(c));
+    const z = new zipLib.ZipVirta(v);
+    for (const [nimi, obj] of Object.entries(tiedostot)) await z.lisaa(nimi, Buffer.from(JSON.stringify(obj)));
+    await z.lopeta();
+    return Buffer.concat(osat);
+  };
+  // Vanhan version ajotesti: lataus tauon aikana, mahdoton kapasiteetti, yhteyskatkoja
+  const vanha = await teeZip({
+    'mittaus.json': { muoto: 'akveri-kehitysdata', ohjelman_versio: '2.0.30', ajoneuvo: { malli_id: 'hy-ioniq-38' },
+      mittaus: { tyyppi: 'ajotesti', tila: 'valmis', kesto_s: 314130, tulos: { versio: '2.0.30', purku: { soh_pct: 133.3, valmis: true },
+        huomiot: ['Ajotesti ei täyttänyt raportin tarkkuusvaatimusta (epävarmuus ±6,5 %-yksikköä, vaatimus enintään ±3).'],
+        meta: { osat: 5, merkinnat: { ladattu_ajossa: 299242 } } } } },
+    'tapahtumat.json': [{ t: 0, teksti: 'Mittaus aloitettu (ajotesti)' }, { t: 32628, teksti: 'Akkua ladattiin mittauksen tauon aikana (61,9 kWh)' }],
+    'naytteet.json': [{ t: 0 }, { t: 5 }, { t: 1039 }, { t: 1044 }],
+  });
+  // Uuden version ajotesti: lataus rajattu ajojaksojen väliin, katkot, päätetty tarkkuuden vuoksi
+  const uusi = await teeZip({
+    'mittaus.json': { muoto: 'akveri-kehitysdata', ohjelman_versio: '1.0.8', ajoneuvo: { malli_id: 'kia-ev6-77' },
+      mittaus: { tyyppi: 'ajotesti', tila: 'valmis', kesto_s: 7200, tulos: { purku: { valmis: true, soh_pct: 92.1, jaksot: 3 }, yhteenveto: { kunto_pct: 92.14 },
+        meta: { merkinnat: { ajojaksot: [{ syy: 'lataus' }, { syy: 'katko' }], katkot_ajossa: 4, keskeytetty_tarkkuus: 'syy' } } } } },
+    'tapahtumat.json': [{ t: 10, teksti: 'Yhteys autoon oli poikki 40 s' }],
+    'naytteet.json': [{ t: 0 }, { t: 5 }],
+  });
+  const tunnukset = [];
+  for (const sisalto of [vanha, uusi]) {
+    const l = (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: V, body: { versio: '1.0.8', tyyppi: 'ajotesti' } })).d;
+    const yv = { tyyppi: 'Ajotesti', mittaustyyppi: 'ajotesti', merkki: 'Hyundai', malli: 'Ioniq', vin: VIN, mittarilukema: 1000, mitattu: 1763020000, raporttinumero: '2026-00030' };
+    assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l.tunnus, tarkiste: TARKISTE, yhteenveto: yv, versio: '1.0.8' } })).status, 200);
+    assert.equal((await pyynto('/api/v1/kehitystiedosto', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l.tunnus, versio: '1.0.8', mittaustyyppi: 'ajotesti', merkki: 'Hyundai', malli: 'Ioniq', sisalto: sisalto.toString('base64') } })).status, 200);
+    tunnukset.push(l.tunnus);
+  }
+  assert.equal((await pyynto('/api/hallinta/kehitysnippu')).status === 200, false, 'ilman kirjautumista ei saa ladata');
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const r = await pyynto('/api/hallinta/kehitysnippu', { evaste: s.evaste, otsakkeet: s.otsakkeet });
+  assert.equal(r.status, 200);
+  assert.match(r.h.get('content-disposition'), /akveri-kehitysnippu-\d{4}-\d{2}-\d{2}\.zip/);
+  const sis = zipLib.lue(r.raaka);
+  const nimet = Object.keys(sis);
+  for (const n of ['hakemisto.csv', 'hakemisto.json', 'mittauskayrat.json', 'kokemukset.json', 'LUEMINUT.txt']) assert.ok(nimet.includes(n), n);
+  const akverit = nimet.filter(n => n.startsWith('kehitystiedostot/'));
+  assert.equal(akverit.length, 2);
+  for (const n of akverit) assert.equal(sis[n].readUInt32LE(0), 0x04034b50, 'mittaustiedosto sellaisenaan');
+  const h = JSON.parse(sis['hakemisto.json'].toString('utf8'));
+  const hv = h.find(x => x.ohjelman_versio === '2.0.30'), hu = h.find(x => x.ohjelman_versio === '1.0.8');
+  assert.ok(hv.lataus_ajossa && hv.mahdoton_kapasiteetti && hv.tarkkuus_ei_tayttynyt && !hv.keskeytetty_tarkkuus, JSON.stringify(hv));
+  assert.equal(hv.datan_aukkoja, 1); assert.equal(hv.osat, 5);
+  assert.ok(hu.lataus_ajossa && !hu.mahdoton_kapasiteetti && hu.keskeytetty_tarkkuus && hu.yhteysongelmat, JSON.stringify(hu));
+  assert.equal(hu.katkoja, 4); assert.equal(hu.ajojaksot, 3); assert.equal(hu.kunto_pct, 92.1);
+  const kaikki = r.raaka.toString('latin1') + sis['hakemisto.csv'].toString('utf8');
+  for (const kielletty of [a.tili, ...tunnukset, VIN]) assert.ok(!kaikki.includes(kielletty), 'tunniste nipussa: ' + kielletty);
+  assert.ok(sis['hakemisto.csv'].toString('utf8').split('\r\n')[0].includes('lataus_ajossa;mahdoton_kapasiteetti'));
 });
 
 test('kehitystiedostot: vain rekisteröidystä mittauksesta, hallinnassa ilman tilitunnusta, poisto suostumuksen perumisella, raportin ja tilin poistolla', async (t) => {

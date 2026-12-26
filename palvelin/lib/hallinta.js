@@ -609,6 +609,13 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       }
       // Kehitystiedostot (suostumuksella lähetetyt mittaustiedostot ilman tunnisteita)
       if (p === '/kehitystiedostot' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kehitystiedostot() });
+      if (p === '/kehitysnippu' && req.method === 'GET') {
+        const nimi = 'akveri-kehitysnippu-' + new Date().toISOString().slice(0, 10) + '.zip';
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${nimi}"`,
+          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        try { await sovellus.kehitysnippu(res); } catch (e) { console.error('Kehitysnippu epäonnistui:', e); res.destroy(e); }
+        return;
+      }
       m = /^\/kehitystiedostot\/([A-Za-z0-9]{8,24})$/.exec(p);
       if (m && req.method === 'DELETE') return json(res, 200, sovellus.poistaKehitystiedosto(m[1]));
       if (m && req.method === 'GET') {

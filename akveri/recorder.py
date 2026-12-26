@@ -73,6 +73,17 @@ PIKA_TAYDENNYS_S = 60.0    # pikatarkastus: tasaantumisen jälkeen odotetaan har
 PIKA_TAYDENNYS_MAX_S = 180.0  # ... ja kokonaan lukematta jääneitä ryhmiä enintään näin kauan
 TAYDENNYS_S = 60.0         # tasaantumisen jälkeen odotetaan enintään näin kauan levossa lukematta jääneitä kennoryhmiä
 LEPO_VAHIMMAIS_MIN = 5.0   # vanhojen mittausten (ilman tasaantumistietoa) tulkinta
+# Ajotestin levoissa vähimmäisaika riippuu kennojännitteiden lukutarkkuudesta: karkealla tarkkuudella (Hyundai ja Kia
+# 20 mV) tasaantumisraja on niin väljä, ettei sen täyttyminen kerro levon riittävän. Lepo kestää silloin vähintään
+# 15 s jokaista lukutarkkuuden millivolttia kohden (20 mV → 5 min), muuten vähintään LEPO_MIN_S.
+LEPO_S_PER_MV = 15.0
+AJO_VAIHEET = ("lepo_ajo_alku", "ajo", "lepo_ajo_loppu")
+KATKO_SILTA_S = 60.0       # ilman energialaskureita tätä lyhyempi katko ajossa siltautetaan (epävarmuus kasvaa)
+TUORE_ODOTUS_S = 180.0     # katkon jälkeen varaustilaa ja energialaskureita odotetaan enintään näin kauan
+KATKO_HALYTYS_S = 15.0     # ajossa: tätä pidempi tauko tiedoissa → hälytys (johto irti tai sovitin pois)
+KATKEILU_KPL = 3           # näin monen katkon jälkeen kerrotaan, että yhteys katkeilee
+LATAUS_VALISSA_S = 60.0    # näin pitkä lataus ajossa = latauskaapeli kytketty
+JATKO_EI_LATAUSTA_S = 30.0 # latauksen jälkeen uusi ajojakso alkaa, kun lataus on ollut poissa näin kauan
 
 
 class Tasaantuminen:
@@ -85,8 +96,9 @@ class Tasaantuminen:
     enintään TAYDENNYS_S (sovitin voi pudottaa yksittäisen viestin tai kyselyvastauksen useiksi kierroksiksi).
     Ilman kennotietoja riittää vähimmäisaika; LEPO_MAX_S:n jälkeen lepo riittää aina."""
 
-    def __init__(self, resoluutio_mv: float | None = None):
+    def __init__(self, resoluutio_mv: float | None = None, min_s: float = LEPO_MIN_S):
         self.raja_mv = max(4.0, 3.0 * (resoluutio_mv or 0.0))
+        self.min_s = min(LEPO_MAX_S, max(LEPO_MIN_S, min_s))
         self.alku = None
         self.historia: list[tuple[float, dict[int, float]]] = []
         self.muutos_mv: float | None = None
@@ -121,7 +133,7 @@ class Tasaantuminen:
         self._viim = t
         st = decoder.state
         if not st.bricks:
-            if kesto >= LEPO_MIN_S:
+            if kesto >= self.min_s:
                 self.valmis, self.syy = True, "ei_kennotietoja"
             return self.valmis
         # Kennoryhmien määrä on tiedossa vasta, kun auto on sen ilmoittanut (Model 3 kertoo sen harvoin lähetetyssä
@@ -163,7 +175,7 @@ class Tasaantuminen:
         ka_nyt = sum(arvot[k] for k in yht) / len(yht)
         ka_vert = sum(va[k] for k in yht) / len(yht)
         self.muutos_mv = max(abs((arvot[k] - ka_nyt) - (va[k] - ka_vert)) for k in yht) * 1000
-        if self.muutos_mv < self.raja_mv and kesto >= LEPO_MIN_S:
+        if self.muutos_mv < self.raja_mv and kesto >= self.min_s:
             if self.puuttuvat:
                 self.tasaantunut_t = t
             else:
@@ -171,7 +183,7 @@ class Tasaantuminen:
         return self.valmis
 
     def tila(self, t) -> dict:
-        return {"lepo_s": (t - self.alku) if self.alku is not None else 0, "valmis": self.valmis,
+        return {"lepo_s": (t - self.alku) if self.alku is not None else 0, "valmis": self.valmis, "min_s": self.min_s,
                 "muutos_mv": self.muutos_mv, "raja_mv": self.raja_mv, "syy": self.syy,
                 "tasaantunut": self.tasaantunut_t is not None or self.syy.startswith("tasaantunut"),
                 "puuttuu": len(self.puuttuvat) if not self.valmis or self.syy == "tasaantunut_osittain" else 0,
@@ -278,6 +290,10 @@ class Recorder:
         self.curve: list = []        # pikalatauksen käyrä
         self.last_curve_t = 0.0
         self.osat = 1                # mittauksen osat (jatketut istunnot)
+        self._viim_mark = None       # ajotestit: viimeisin tila ennen mahdollista katkoa (jakson päätepiste)
+        self._viim_mark_t = -1e18
+        self._lataus_mark = None     # ajotestit: tila juuri ennen latauksen alkua
+        self._ei_latausta_t = None   # ajotestit: hetki, josta asti akkua ei ole ladattu (uuden jakson alku)
 
     @property
     def active(self) -> bool:
@@ -303,6 +319,8 @@ class Recorder:
                     # Jokainen syy omana virkkeenään, jotta ilmoitus kääntyy myös useamman syyn kanssa.
                     raise RuntimeError("Kuormitustestiä ei voi aloittaa. " + " ".join(v[0].upper() + v[1:] + "." for v in virheet))
             self._reset_counters()
+            if tyyppi == AJO:
+                self._tarkista_lahtovaraus(vehicle_id)
             tid = st.add_test(vehicle_id, tyyppi, mittarilukema, mittaaja, lisatiedot, riippumaton)
             self.test_id = tid
             self.tyyppi = tyyppi
@@ -346,6 +364,11 @@ class Recorder:
             self.marks["jatkotauko"] = {"t": t, "lataus_kwh": st.total_charge_kwh, "soc_avg": st.soc_avg,
                                    "vaihe": self.vaihe,
                                    "laskurit": _cnt(st)}
+            if self.vaihe in AJO_VAIHEET:
+                # Ajojakson päätepiste ennen taukoa: viimeisin tila, jossa varaustila ja laskurit olivat tuoreita.
+                # Jos katkon käsittely on vielä kesken, käytetään katkoa edeltänyttä tilaa.
+                tk = self.marks.get("jakso_tauko")
+                self.marks["jatkotauko"]["mark"] = (tk or {}).get("mark") or self._viim_mark or self._state_mark(t)
             self.flush()
             self._close_raw()
             self._persist_state(tila="kesken")
@@ -388,6 +411,17 @@ class Recorder:
                                   "laskurit_alku": tk.get("laskurit"), "laskurit_loppu": None,
                                   "_e_mark": self.e_in - self.e_out, "tauko": True})
                 self.marks.pop("jatkotauko", None)
+            elif self.vaihe in AJO_VAIHEET and self.tyyppi in (AJO, PIKA_AJO, TAYSI):
+                # Tauon aikana autoa on voitu ajaa tai ladata. Ratkaistaan, kun varaustila ja energialaskurit on luettu
+                # uudelleen (_arvioi_tauko): ajo siltautetaan laskureilla, lataus jätetään ajojaksojen väliin.
+                if self.vaihe == "lepo_ajo_alku":
+                    self._check_pause_charging(now)
+                else:
+                    tk = self.marks.pop("jatkotauko", None) or {}
+                    self.marks.pop("jakso_tauko", None)
+                    if self._jakso_auki() and tk.get("mark"):
+                        self.marks["jakso_tauko"] = {"t": tk.get("t") or now, "paluu_t": now, "syy": "tauko",
+                                                     "kesto_s": max(0.0, now - (tk.get("t") or now)), "mark": tk["mark"]}
             else:
                 self._check_pause_charging(now)
             if self.vaihe in ("lepo_ajo_alku", "lepo_ajo_loppu", "lepo_alku", "lepo_itse_alku", "lepo_loppu"):
@@ -400,13 +434,17 @@ class Recorder:
             return tid
 
     def _check_pause_charging(self, now):
-        """Ladattiinko akkua mittauksen tauon aikana? Teslan latauslaskuri kertoo sen luotettavasti."""
+        """Ladattiinko akkua mittauksen tauon aikana? Auton latauslaskuri kertoo sen luotettavasti."""
         st = self.app.decoder.state
         if st.total_charge_kwh is None and self.marks.get("jatkotauko", {}).get("lataus_kwh") is not None:
             return                       # laskuri ei vielä luettu: tarkistetaan seuraavasta viestistä
         tk = self.marks.pop("jatkotauko", None) or {}
         c0, c1 = tk.get("lataus_kwh"), st.total_charge_kwh
         if c0 is None or c1 is None or c1 - c0 < 0.3:
+            return
+        if tk.get("vaihe") == "lepo_ajo_alku":
+            # Ajotesti ennen ajon alkua: tauon aikainen lataus ei vaikuta tulokseen (lepo alkaa alusta)
+            self._event(now, f"Akkua ladattiin ennen ajon alkua ({c1 - c0:.1f} kWh)".replace(".", ","))
             return
         txt = f"Akkua ladattiin mittauksen tauon aikana ({c1 - c0:.1f} kWh)".replace(".", ",")
         self._event(now, txt)
@@ -560,6 +598,8 @@ class Recorder:
                         self.ch_seconds += dt
                 elif dt > max_gap and self.vaihe != "lataus":
                     self.aukot_s += dt
+                    if self.vaihe in AJO_VAIHEET:
+                        self._katko_ajossa(lt, t, dt)
                 elif dt > max_gap and self.vaihe == "lataus":
                     # Katkon jälkeinen energialukema otetaan vasta, kun akunhallinnan
                     # energiaviesti on ehditty vastaanottaa uudelleen.
@@ -824,7 +864,9 @@ class Recorder:
     def _tasaantuminen(self) -> Tasaantuminen:
         if self.tas is None:
             from .analysis import _resolution  # noqa: PLC0415
-            self.tas = Tasaantuminen(_resolution(self.app.decoder.state.platform))
+            res = _resolution(self.app.decoder.state.platform)
+            min_s = max(LEPO_MIN_S, LEPO_S_PER_MV * (res or 0.0)) if self.tyyppi in (AJO, PIKA_AJO, TAYSI) else LEPO_MIN_S
+            self.tas = Tasaantuminen(res, min_s)
         return self.tas
 
     def _lepo_paivita(self, t, resting: bool) -> bool:
@@ -852,29 +894,259 @@ class Recorder:
              "ner": st.nominal_remaining_kwh, "nfp": st.nfp_kwh, "laskurit": st.counters_raw,
              "km": st.odometer_km, "v": st.pack_v, "t_min": st.temp_min, "t_max": st.temp_max,
              "e_in": self.e_in, "e_out": self.e_out, "i2_out": self.i2_out, "i2_in": self.i2_in,
-             "ah_in": self.ah_in, "ah_out": self.ah_out, "aukot_s": self.aukot_s}
+             "ah_in": self.ah_in, "ah_out": self.ah_out, "aukot_s": self.aukot_s, "lp": _cnt(st)}
         if extra:
             m.update(extra)
         return m
 
+    # Ajotesti koostuu ajojaksoista. Jakso alkaa ajon alussa ja päättyy ajon jälkeiseen lepoon. Jos ajon aikana akkua
+    # ladataan tai yhteys katkeaa niin, ettei katkon aikaista energiaa voida mitata, jakso päätetään viimeiseen
+    # luotettavaan tilaan ja uusi jakso alkaa, kun lataus on päättynyt ja varaustila ja laskurit on luettu uudelleen.
+    # Tulos lasketaan jaksojen yhteenlasketusta energiasta ja varaustilan muutoksesta, joten jaksojen väliin jäänyt
+    # lataus tai mittaamaton ajo ei vaikuta tulokseen.
+    def _jakso_auki(self) -> bool:
+        return "ajo_alku" in self.marks and "jakso_odottaa" not in self.marks
+
+    def _nyk_alku(self) -> dict:
+        return self.marks.get("jakso_alku") or self.marks.get("ajo_alku") or {}
+
+    @staticmethod
+    def _soc_n(m) -> float | None:
+        """Näytön varaustila merkinnästä (tavoitteet ilmaistaan näytön varauksena)."""
+        if not m:
+            return None
+        return m.get("soc_ui") if m.get("soc_ui") is not None else m.get("soc_avg")
+
+    def _suljetut_dsoc(self, kentta=None) -> float:
+        """Suljettujen ajojaksojen yhteenlaskettu varaustilan muutos (näytön varaus tai annettu kenttä)."""
+        yht = 0.0
+        for j in self.marks.get("ajojaksot") or []:
+            if kentta:
+                a, b = (j.get("alku") or {}).get(kentta), (j.get("loppu") or {}).get(kentta)
+            else:
+                a, b = self._soc_n(j.get("alku")), self._soc_n(j.get("loppu"))
+            if a is not None and b is not None and a > b:
+                yht += a - b
+        return yht
+
+    def _tuore(self, st, tarvitsee_laskurit: bool) -> bool:
+        return st.soc_avg is not None and (not tarvitsee_laskurit or _cnt(st) is not None)
+
+    def _laskurialusta(self) -> bool:
+        a = self.marks.get("ajo_alku") or {}
+        return a.get("lp") is not None or a.get("laskurit") is not None
+
+    def _paivita_viim_mark(self, t):
+        """Ajojakson mahdollinen päätepiste: päivitetään sekunnin välein, kun tiedot ovat tuoreita."""
+        if "jakso_tauko" in self.marks or t - self._viim_mark_t < 1.0:
+            return
+        st = self.app.decoder.state
+        if not self._tuore(st, self._laskurialusta()):
+            return
+        self._viim_mark, self._viim_mark_t = self._state_mark(t), t
+
+    def _katko_ajossa(self, t0, t1, dt):
+        """Yhteys autoon katkesi ajotestin aikana (johto irti, sovitin uudelleenyhdistyi tai auto ei vastannut)."""
+        self.app.decoder.vanhenna()
+        # Yksittäinen muutaman sekunnin viive vastauksessa ei ole katko; vähintään 10 s:n katkot lasketaan
+        n = self.marks.get("katkot_ajossa", 0)
+        if dt >= 10:
+            n += 1
+            self.marks["katkot_ajossa"] = n
+            self._event(t1, f"Yhteys autoon oli poikki {dt:.0f} s")
+        if self.vaihe in ("ajo", "lepo_ajo_loppu") and self._jakso_auki() and "jakso_tauko" not in self.marks \
+                and self._viim_mark is not None:
+            self.marks["jakso_tauko"] = {"t": t0, "paluu_t": t1, "kesto_s": dt, "syy": "katko", "mark": self._viim_mark}
+        if dt >= 10 and n == KATKEILU_KPL and self.vaihe == "ajo":
+            self.notes.append("Yhteys autoon katkeili ajon aikana. Tarkista sovittimen ja johdon kiinnitys.")
+            self.app.notify("ongelmat", "Yhteys autoon katkeilee",
+                            "Yhteys autoon on katkennut ajon aikana jo useita kertoja. Tarkista sovittimen ja johdon "
+                            "kiinnitys.")
+            halyta = getattr(self.app, "halyta", None)
+            if halyta:
+                halyta("Yhteys autoon katkeilee", "Tarkista sovittimen ja johdon kiinnitys.")
+
+    def _arvioi_tauko(self, t) -> bool:
+        """Katkon tai tauon jälkeen: siltautetaanko katko vai päätetäänkö ajojakso? Palauttaa True, jos ratkaisu odottaa
+        vielä tuoreita tietoja (varaustila ja energialaskurit luetaan katkon jälkeen uudelleen)."""
+        tk = self.marks.get("jakso_tauko")
+        if not tk:
+            return False
+        st = self.app.decoder.state
+        pre = tk.get("mark") or {}
+        tarvitsee = pre.get("lp") is not None
+        if not self._tuore(st, tarvitsee):
+            if t - (tk.get("paluu_t") or t) < TUORE_ODOTUS_S * self._ika_kerroin():
+                return True
+            if st.soc_avg is None:
+                return True               # ilman varaustilaa ei voi jatkaa: odotetaan edelleen
+        self.marks.pop("jakso_tauko", None)
+        lp0, lp1 = pre.get("lp"), _cnt(st)
+        syy, ladattu = None, None
+        s0, s1 = self._soc_n(pre), (st.soc_ui if st.soc_ui is not None else st.soc_avg)
+        if lp0 and lp1 and (lp1[1] - lp0[1]) - 0.35 * max(lp1[0] - lp0[0], 0.0) > 0.5:
+            ladattu = lp1[1] - lp0[1]
+        if s0 is not None and s1 is not None and s1 - s0 >= 2.0:
+            syy = "lataus"               # varaus nousi: akkua ladattiin
+        elif lp0 and lp1:
+            dd, dc = lp1[0] - lp0[0], lp1[1] - lp0[1]
+            if dd < -0.05 or dc < -0.05:
+                syy = "laskurit"
+            elif ladattu is not None:
+                # Latauslaskuri kasvoi selvästi enemmän kuin jarrutuksissa on mahdollista: akkua ladattiin
+                syy = "lataus"
+        elif (tk.get("syy") == "tauko" or (tk.get("kesto_s") or 0) > KATKO_SILTA_S
+              or (lp0 is not None and lp1 is None)):
+            # Ilman energialaskureita katkon aikaista energiaa ei tiedetä
+            syy = "katko"
+        if syy is None:
+            return False
+        if not self._jakso_auki():
+            return False
+        self._sulje_jakso(pre, syy, t)
+        tauko = tk.get("syy") == "tauko"
+        if syy == "lataus":
+            txt = (("Akkua ladattiin mittauksen tauon aikana" if tauko else "Akkua ladattiin ajon aikana") +
+                   (f" ({ladattu:.1f} kWh)".replace(".", ",") if ladattu else "") +
+                   ". Lataus jätetään laskennan ulkopuolelle.")
+        elif tauko:
+            txt = "Tauon ajalta ei saatu energiatietoja. Tauko jätetään laskennan ulkopuolelle."
+        else:
+            txt = "Katkon ajalta ei saatu energiatietoja. Katko jätetään laskennan ulkopuolelle."
+        self._event(t, txt)
+        if not (self._i_pat is not None and self._i_pat < -LATAUS_VIRTA_A):
+            self._avaa_jakso(t)
+        self._tarkista_tarkkuus(t)
+        return False
+
+    def _sulje_jakso(self, loppu: dict, syy: str, t):
+        self.marks.setdefault("ajojaksot", []).append({"alku": self._nyk_alku(), "loppu": loppu, "syy": syy})
+        self.marks.pop("jakso_alku", None)
+        self.marks["jakso_odottaa"] = {"t": t, "syy": syy}
+        self.rest_since = None
+
+    def _avaa_jakso(self, t):
+        self.marks["jakso_alku"] = self._state_mark(t, {"jatko": True})
+        self.marks.pop("jakso_odottaa", None)
+        self._viim_mark, self._viim_mark_t = self.marks["jakso_alku"], t
+        nro = len(self.marks.get("ajojaksot") or []) + 1
+        self._event(t, f"Mittaus jatkuu ajojaksolla {nro}")
+
+    # -- tarkkuuden ennuste ------------------------------------------------
+    def _malli(self, vehicle_id=None) -> dict:
+        """Auton malli kuten raportissa: valittu malli tai valmistenumeron ja akun tietojen perusteella tunnistettu."""
+        vid = vehicle_id if vehicle_id is not None else getattr(self, "vehicle_id", None)
+        v = self.app.storage.vehicle(vid) or {}
+        m = profiles.get(v.get("malli_id"))
+        if m:
+            return m
+        st = self.app.decoder.state
+        vin = v.get("vin") or st.vin
+        if vin:
+            try:
+                from . import vin as vinmod  # noqa: PLC0415
+                info = vinmod.decode(vin)
+                if info.get("kelvollinen"):
+                    m, _ = profiles.identify(info, brick_count=st.brick_count, platform=st.platform, nfp_kwh=st.nfp_kwh)
+            except Exception:  # noqa: BLE001
+                m = None
+        return m or {}
+
+    def _kemia(self, vehicle_id=None) -> tuple[str, float | None]:
+        m = self._malli(vehicle_id)
+        return m.get("kemia") or "NMC", m.get("viite_kwh")
+
+    def _ennuste_pct(self, alku_soc: float | None, loppu_soc: float | None) -> float | None:
+        """Ennuste ajotestin päätuloksen epävarmuudesta (kunto, %-yksikköä), jos ajo jatkuu tavoitteeseen asti."""
+        from .analysis_ext import ennusta_epavarmuus_pct  # noqa: PLC0415
+        if alku_soc is None or loppu_soc is None:
+            return None
+        jaksot = [(self._soc_n(j.get("alku")), self._soc_n(j.get("loppu"))) for j in self.marks.get("ajojaksot") or []]
+        jaksot = [(a, b) for a, b in jaksot if a is not None and b is not None and a - b >= 0.5]
+        jaksot.append((alku_soc, loppu_soc))
+        chem, ref = self._kemia()
+        nfp = self.app.decoder.state.nfp_kwh
+        soh = min(1.0, nfp / ref) if (nfp and ref) else 1.0
+        return ennusta_epavarmuus_pct(jaksot, chem, soh)
+
+    def _tarkista_tarkkuus(self, t):
+        """Ajotesti: jos raportin tarkkuusvaatimusta ei voi enää saavuttaa, mittaus päätetään heti."""
+        if self.tyyppi != AJO or self.finishing:
+            return
+        from .analysis import TARKKUUSRAJA_PCT  # noqa: PLC0415
+        st = self.app.decoder.state
+        nyt = st.soc_ui if st.soc_ui is not None else st.soc_avg
+        alku = self._soc_n(self._nyk_alku()) if self._jakso_auki() else nyt
+        u = self._ennuste_pct(alku, self.app.settings["ajo_loppu_soc"])
+        if u is None or u <= TARKKUUSRAJA_PCT:
+            return
+        n = len(self.marks.get("ajojaksot") or [])
+        syy = (f"Ajo jakautui latauksen tai yhteyskatkojen vuoksi niin moneen osaan, ettei raportin tarkkuusvaatimusta "
+               f"(±{TARKKUUSRAJA_PCT:.0f} %-yksikköä) voi enää saavuttaa." if n else
+               f"Varaustila ei laske tavoitteeseen mennessä riittävästi raportin tarkkuusvaatimukseen "
+               f"(±{TARKKUUSRAJA_PCT:.0f} %-yksikköä).")
+        self.marks["keskeytetty_tarkkuus"] = syy
+        self._event(t, "Ajotesti päätettiin. " + syy)
+        hylly = True
+        try:
+            hylly = self.app.krediitit.hylly(self.app.storage.test(self.test_id))
+        except Exception:  # noqa: BLE001
+            pass
+        ohje = " Tee uusi ajotesti täydestä akusta. Voit ladata ajojen välissä."
+        self.app.notify("ongelmat", "Ajotesti päätettiin", syy + ohje + ("" if hylly else " Krediitit palautetaan."))
+        halyta = getattr(self.app, "halyta", None)
+        if halyta:
+            halyta("Ajotesti päätettiin", syy)
+        self._finish(t)
+
+    def lahtovaraus_min(self, vehicle_id=None) -> float | None:
+        """Pienin lähtövaraus (näytön %), jolla ajotesti voi täyttää raportin tarkkuusvaatimuksen."""
+        from .analysis import TARKKUUSRAJA_PCT  # noqa: PLC0415
+        from .analysis_ext import ennusta_epavarmuus_pct  # noqa: PLC0415
+        chem, ref = self._kemia(vehicle_id)
+        nfp = self.app.decoder.state.nfp_kwh
+        soh = min(1.0, nfp / ref) if (nfp and ref) else 1.0
+        loppu = self.app.settings["ajo_loppu_soc"]
+        for alku in range(int(loppu) + 10, 101):
+            if ennusta_epavarmuus_pct([(float(alku), float(loppu))], chem, soh) <= TARKKUUSRAJA_PCT:
+                return float(alku)
+        return None
+
+    def _tarkista_lahtovaraus(self, vehicle_id):
+        """Ajotestiä ei aloiteta, jos varaus on niin pieni, ettei tulos voi täyttää tarkkuusvaatimusta."""
+        st = self.app.decoder.state
+        nyt = st.soc_ui if st.soc_ui is not None else st.soc_avg
+        if nyt is None:
+            return
+        tarve = self.lahtovaraus_min(vehicle_id)
+        if tarve is None or nyt + 0.5 >= tarve:
+            return
+        raise RuntimeError(f"Akun varaus on nyt {nyt:.0f} %. Ajotestiin tarvitaan vähintään {tarve:.0f} %:n lähtövaraus, "
+                           "jotta varaus ehtii laskea ajossa riittävästi tarkkaan tulokseen. Lataa akku ja aloita "
+                           "ajotesti sitten.")
+
     def _drive_target_reached(self) -> bool:
         st = self.app.decoder.state
         s = self.app.settings
-        a = self.marks.get("ajo_alku") or {}
         # Tavoitteet ilmaistaan auton näytön varauksena, jotta ne vastaavat sitä, mitä kuljettaja näkee
         soc = st.soc_ui if st.soc_ui is not None else st.soc_avg
-        soc0 = a.get("soc_ui") if a.get("soc_ui") is not None else a.get("soc_avg")
+        soc0 = self._soc_n(self._nyk_alku())
         if soc is None or soc0 is None:
             return False
         if self.tyyppi == PIKA_AJO:
-            return soc0 - soc >= s["pika_ajo_soc"]
+            kertynyt = self._suljetut_dsoc() + (soc0 - soc if self._jakso_auki() else 0.0)
+            return kertynyt >= s["pika_ajo_soc"]
         if self.tyyppi == TAYSI:
             return soc <= s["kapasiteetti_lahto_soc_max"]
         return soc <= s["ajo_loppu_soc"]
 
     def _drive_logic(self, t, v, i):
         resting = abs(i) < LEPO_VIRTA_A
+        st = self.app.decoder.state
         if self.vaihe == "lepo_ajo_alku":
+            if st.soc_avg is None:
+                self._lepo_paivita(t, resting)    # varaustila ei vielä luettu: ajo alkaa, kun se on saatu
+                return
             if resting:
                 if self._lepo_paivita(t, True):
                     self._begin_drive(t, skipped=False)
@@ -885,20 +1157,47 @@ class Recorder:
             else:
                 self._lepo_paivita(t, False)      # pieni kulutus (esim. ilmastointi): lepo alkaa alusta
             return
+        if self._arvioi_tauko(t):
+            if self.vaihe == "lepo_ajo_loppu":
+                self._lepo_paivita(t, resting)
+            return                             # katkon jälkeisiä tietoja odotetaan
+        if self.finishing or not self.active:
+            return
+        if i >= -LATAUS_VIRTA_A:
+            self._paivita_viim_mark(t)
         if self.vaihe == "ajo":
-            charging = i < -LATAUS_VIRTA_A
+            charging = i < -LATAUS_VIRTA_A and not (st.speed_kmh is not None and st.speed_kmh > 2)
             if charging:
-                self.charge_since = self.charge_since or t
+                if self.charge_since is None:
+                    self.charge_since = t
+                    self._lataus_mark = self._viim_mark if self._jakso_auki() else None
+                self._ei_latausta_t = None
             else:
                 self.charge_since = None
-            if self.charge_since and t - self.charge_since >= 60 and "ladattu_ajossa" not in self.marks:
+                self._ei_latausta_t = self._ei_latausta_t or t
+            if self.charge_since and t - self.charge_since >= LATAUS_VALISSA_S and self._jakso_auki():
                 if self.tyyppi == TAYSI and self._drive_target_reached():
                     # Latauskaapeli kytkettiin heti ajon jälkeen: purkuosuus päättyy tähän
                     self._end_drive(t, skipped=True)
                     return
-                self.marks["ladattu_ajossa"] = t
-                self.notes.append("Akkua ladattiin ajotestin aikana. Tulos on tavallista epävarmempi.")
-                self._event(t, "Akkua ladattiin ajotestin aikana")
+                loppu = self._lataus_mark or self._viim_mark
+                if loppu is not None:
+                    self._sulje_jakso(loppu, "lataus", t)
+                    self.marks["ladattu_valissa"] = self.marks.get("ladattu_valissa", 0) + 1
+                    self._event(t, "Akkua ladataan. Lataus jätetään laskennan ulkopuolelle, ja mittaus jatkuu, "
+                                   "kun lataus päättyy.")
+                else:
+                    self.marks["ladattu_ajossa"] = t
+                    self.notes.append("Akkua ladattiin ajotestin aikana. Tulos on tavallista epävarmempi.")
+                    self._event(t, "Akkua ladattiin ajotestin aikana")
+            if "jakso_odottaa" in self.marks:
+                # Uusi ajojakso alkaa, kun lataus on päättynyt ja varaustila ja laskurit on luettu
+                if (not charging and self._ei_latausta_t is not None
+                        and t - self._ei_latausta_t >= JATKO_EI_LATAUSTA_S
+                        and self._tuore(st, self._laskurialusta())):
+                    self._avaa_jakso(t)
+                    self._tarkista_tarkkuus(t)
+                return
             if self._drive_target_reached():
                 if "tavoite" not in self.marks:
                     self.marks["tavoite"] = t
@@ -912,6 +1211,18 @@ class Recorder:
                     self.rest_since = None
             return
         if self.vaihe == "lepo_ajo_loppu":
+            # Latauskaapeli kytkettiin ajon jälkeen ennen levon loppua: ajojakso päättyy latauksen alkuun
+            if i < -LATAUS_VIRTA_A and not (st.speed_kmh is not None and st.speed_kmh > 2):
+                if self.charge_since is None:
+                    self.charge_since = t
+                    self._lataus_mark = self._viim_mark if self._jakso_auki() else None
+                if t - self.charge_since >= LATAUS_VALISSA_S and self._jakso_auki():
+                    loppu = self._lataus_mark or self._viim_mark
+                    if loppu is not None:
+                        self._sulje_jakso(loppu, "lataus", t)
+                        self._event(t, "Akkua ladataan ajon jälkeen. Lataus jätetään laskennan ulkopuolelle.")
+            else:
+                self.charge_since = None
             if self._lepo_paivita(t, resting):
                 self._finish(t)
 
@@ -927,9 +1238,11 @@ class Recorder:
         self.marks["ajo_alku"] = self._state_mark(t, {"lepo_min": rest_min, "ohitettu": skipped, "kasin": kasin,
                                                       "tasaantunut": bool(tas.valmis and not skipped),
                                                       "tasaantuminen": tas.tila(t)})
+        self._viim_mark, self._viim_mark_t = self.marks["ajo_alku"], t
         self.rest_since = None
         tas.keskeyta()
         self._set_phase("ajo", t)
+        self._tarkista_tarkkuus(t)
 
     def _end_drive(self, t, skipped: bool):
         """Ajo-osuus päättyy. Ajotesteissä seuraa lepo, täydessä testissä lepo ennen latausta."""
@@ -1347,14 +1660,23 @@ class Recorder:
                 out["lepo_tavoite_s"] = s["itsepurkaus_lepo_min"] * 60
             if self.vaihe in ("lepo_ajo_alku", "lepo_ajo_loppu") or (self.tyyppi == PIKA and self.vaihe == "keruu"):
                 out["tasaantuminen"] = self._tasaantuminen().tila(t)
+            if self.vaihe in AJO_VAIHEET and "jakso_tauko" in self.marks:
+                out["odottaa_tietoja"] = True     # katkon jälkeen varaustila ja laskurit luetaan uudelleen
             if self.vaihe == "ajo":
                 a = self.marks.get("ajo_alku") or {}
-                a_soc = a.get("soc_ui") if a.get("soc_ui") is not None else a.get("soc_avg")
+                a_soc = self._soc_n(a)
                 out["ajo_alku_soc"] = a_soc
                 out["soc_nyt"] = st.soc_ui if st.soc_ui is not None else st.soc_avg
+                out["ajojaksot"] = len(self.marks.get("ajojaksot") or []) + (1 if self._jakso_auki() else 0)
+                if "jakso_odottaa" in self.marks:
+                    out["jakso_odottaa"] = self.marks["jakso_odottaa"].get("syy")
                 if self.tyyppi == PIKA_AJO:
                     out["ajo_tavoite"] = f"varaus laskee {s['pika_ajo_soc']} %-yksikköä"
-                    out["ajo_tavoite_soc"] = (a_soc - s["pika_ajo_soc"]) if a_soc is not None else None
+                    j_soc = self._soc_n(self._nyk_alku()) if self._jakso_auki() else out["soc_nyt"]
+                    jaljella = s["pika_ajo_soc"] - self._suljetut_dsoc()
+                    out["ajo_tavoite_soc"] = (j_soc - jaljella) if j_soc is not None else None
+                    if self._suljetut_dsoc() > 0 and out["ajo_tavoite_soc"] is not None:
+                        out["ajo_alku_soc"] = out["ajo_tavoite_soc"] + s["pika_ajo_soc"]
                 else:
                     lim = s["kapasiteetti_lahto_soc_max"] if self.tyyppi == TAYSI else s["ajo_loppu_soc"]
                     out["ajo_tavoite"] = f"varaus enintään {lim} %"
@@ -1362,6 +1684,14 @@ class Recorder:
                 if a.get("km") and st.odometer_km:
                     out["ajo_km"] = st.odometer_km - a["km"]
                 out["ajo_kwh"] = self.e_out - a.get("e_out", self.e_out)
+                # Arvio tavoitteeseen jäljellä olevasta matkasta: ajon keskikulutus, tai ennen ensimmäisiä
+                # kilometrejä akun koko ja tavallinen kulutus 0,18 kWh/km
+                if out.get("ajo_tavoite_soc") is not None and out["soc_nyt"] is not None and "tavoite" not in self.marks:
+                    jaljella_pct = max(0.0, out["soc_nyt"] - out["ajo_tavoite_soc"])
+                    kwh_pct = (st.nfp_kwh or self._kemia()[1] or 60.0) / 100
+                    km_ = out.get("ajo_km")
+                    kulutus = (out["ajo_kwh"] / km_) if (km_ and km_ > 10 and out["ajo_kwh"] > 1) else 0.18
+                    out["ajo_jaljella_km"] = jaljella_pct * kwh_pct / max(0.08, min(0.5, kulutus))
                 out["lepo_tila"] = ("ohitettu" if a.get("kasin") else "auto_liikkui" if a.get("ohitettu") else "valmis")
                 out["tavoite_saavutettu"] = "tavoite" in self.marks
             if self.tyyppi == KUORMITUS:

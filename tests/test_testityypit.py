@@ -274,9 +274,14 @@ def test_lataus_tauon_aikana(tmp):
     app2.connect("demo", sim=src)
     assert wait_until(lambda: app2.decoder.state.vin and app2.decoder.state.total_charge_kwh, 20)
     app2.resume_test(tid)
-    assert wait_until(lambda: "jatkotauko" not in app2.recorder.marks, 20)
-    assert "ladattu_ajossa" in app2.recorder.marks
-    assert any("tauon aikana" in n for n in app2.recorder.notes)
+    # Versio 1.0.8: tauon aikainen lataus jätetään ajojaksojen väliin (ei enää koko tulosta heikentävä merkintä)
+    assert wait_until(lambda: "jatkotauko" not in app2.recorder.marks and "jakso_tauko" not in app2.recorder.marks, 20)
+    jaksot = app2.recorder.marks.get("ajojaksot") or []
+    assert len(jaksot) == 1 and jaksot[0]["syy"] == "lataus", jaksot
+    assert "ladattu_ajossa" not in app2.recorder.marks
+    tap = [e["teksti"] for e in app2.storage.events(tid)]
+    assert any(x.startswith("Akkua ladattiin mittauksen tauon aikana (") and "Lataus jätetään laskennan ulkopuolelle" in x
+               for x in tap), tap
     app2.recorder.cancel()
     app2.disconnect()
 

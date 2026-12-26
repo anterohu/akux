@@ -382,6 +382,11 @@ def uskottavuus(r: dict | None) -> list[str]:
         # mistä maksettiin: tulosta ei rekisteröidä, ja krediitit palautetaan.
         syyt.append("Akun kuntoa ei saatu tällä mittauksella. "
                     "Akun kunto saadaan ajotestillä tai kapasiteettimittauksella.")
+    if r.get("tyyppi") in ("ajotesti", "kapasiteetti", "taysi") and not (r.get("paatulos") or {}).get("valmis"):
+        # Kapasiteetin mittaavan testin tulos ei täyttänyt tarkkuusvaatimusta tai jäi saamatta: raportti ei vastaa sitä,
+        # mistä maksettiin, joten tulosta ei rekisteröidä ja krediitit palautetaan.
+        syyt.append("Mittaus ei täyttänyt raportin tarkkuusvaatimusta, joten akun mitattua kuntoa ei saatu. "
+                    "Tee mittaus uudelleen.")
     k = r.get("kennot") or {}
     if k.get("lkm"):
         lo, hi = k.get("min_v"), k.get("max_v")

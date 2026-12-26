@@ -122,6 +122,13 @@ def start(data_dir: str, bridge, port: int = 8765):
         # Etualapalvelu ja herätyslukko vain mittauksen ajaksi (AkveriService)
         return bool(_bridge.setMeasuring(bool(on)))
     app_module.KEEP_AWAKE_HOOK = etuala
+
+    def halyta(otsikko, teksti):
+        # Ääni ja ilmoitus puhelimeen (AkveriService). Vanha sovellusversio ilman hälytystä ohitetaan.
+        f = getattr(_bridge, "halyta", None)
+        if f is not None:
+            f(str(otsikko), str(teksti))
+    app_module.ALERT_HOOK = halyta
     from . import server as server_module
 
     def istunto(avain):

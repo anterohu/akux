@@ -20,6 +20,8 @@ from . import krediitit as krediittimoduuli
 # etualalle siirtyminen ei onnistunut (esim. sovellus oli taustalla): silloin yritetään uudelleen seuraavalla kierroksella.
 KEEP_AWAKE_HOOK = None
 _hereilla = None
+# Android: hälytys äänellä puhelimen ilmoituksena (android.py asettaa), esim. kun yhteys autoon katkeaa ajon aikana.
+ALERT_HOOK = None
 
 
 def _keep_awake(on: bool):
@@ -64,6 +66,8 @@ class App:
         kielet.aseta(self.storage.settings().get("kieli"))
         self.last_frame_wall = 0.0
         self._outage_notified = False
+        self._katko_halytetty = False
+        self.halytys: dict | None = None     # käyttöliittymälle: voimassa oleva hälytys (otsikko, teksti, aika)
         self._mark_interrupted()
 
     @property
@@ -96,6 +100,48 @@ class App:
         from . import kielet  # noqa: PLC0415  otsikko käännetään ennen auton nimeä (muuten sanasto ei tunnista sitä)
         title = kielet.t(title)
         self.notifier.send(laji, f"{title} – {name}" if name else title, message)
+
+    def halyta(self, title: str, message: str, kesto_s: float | None = 120.0):
+        """Hälytys, joka huomataan ajon aikana: ääni ja ilmoitus puhelimessa sekä näkyvä ilmoitus ohjelmassa.
+        Ilmoitus näkyy ohjelmassa kesto_s sekuntia (None = kunnes tilanne korjaantuu)."""
+        from . import kielet  # noqa: PLC0415
+        nyt = time.time()
+        self.halytys = {"otsikko": title, "teksti": message, "aika": nyt,
+                        "vanhenee": (nyt + kesto_s) if kesto_s else None}
+        if ALERT_HOOK is not None:
+            try:
+                ALERT_HOOK(kielet.t(title), kielet.t(message))
+            except Exception:  # noqa: BLE001
+                pass
+
+    def yhteysvahti(self):
+        """Kutsutaan muutaman sekunnin välein. Ajotestin aikana katkos autoon hälytetään heti, jotta kuljettaja voi
+        korjata johdon kiinnityksen ennen kuin mittaus kärsii."""
+        from .recorder import AJO_VAIHEET, KATKO_HALYTYS_S  # noqa: PLC0415
+        r = self.recorder
+        if not (r.active and r.vaihe in AJO_VAIHEET and self.source and not self.source.simulated):
+            self._katko_halytetty = False
+            return
+        if self.last_frame_wall and time.time() - self.last_frame_wall > KATKO_HALYTYS_S:
+            if not self._katko_halytetty:
+                self._katko_halytetty = True
+                self.storage.add_event(r.test_id, time.time(), "Yhteys autoon katkesi ajotestin aikana")
+                self.notify("ongelmat", "Yhteys autoon katkesi",
+                            "Tarkista sovittimen ja johdon kiinnitys. Mittaus jatkuu, kun yhteys palaa.")
+                self.halyta("Yhteys autoon katkesi", "Tarkista sovittimen ja johdon kiinnitys. Mittaus jatkuu, kun yhteys palaa.",
+                            kesto_s=None)
+        elif self._katko_halytetty:
+            self._katko_halytetty = False
+            if self.halytys and self.halytys.get("vanhenee") is None:
+                self.halytys = None
+
+    def voimassa_oleva_halytys(self) -> dict | None:
+        h = self.halytys
+        if not h or not self.recorder.active:
+            return None
+        if h.get("vanhenee") is not None and time.time() > h["vanhenee"]:
+            return None
+        return {"otsikko": h["otsikko"], "teksti": h["teksti"], "aika": h["aika"]}
 
     def _on_frame(self, t, cid, data):
         self.last_frame_wall = time.time()

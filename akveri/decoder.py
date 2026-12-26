@@ -839,6 +839,18 @@ class TeslaDecoder:
         return max((self.seen[c]["last"] for c in req if c in self.seen),
                    default=max((v["last"] for v in self.seen.values()), default=0.0))
 
+    # Hitaasti päivittyvät akunhallinnan tiedot, jotka mitataan ajon alussa ja lopussa. Yhteyskatkon jälkeen sovitin voi
+    # vielä toimittaa ennen katkoa luettuja arvoja tai keskeneräisen vastauksen, joten nämä luetaan katkon jälkeen uudelleen.
+    _VANHENEVAT = ("soc_ui", "soc_ui_bms", "soc_min", "soc_max", "soc_avg", "nominal_remaining_kwh",
+                   "expected_remaining_kwh", "ideal_remaining_kwh", "to_charge_complete_kwh",
+                   "total_charge_kwh", "total_discharge_kwh", "counters_raw")
+
+    def vanhenna(self):
+        """Yhteys autoon katkesi: varaustila ja energialaskurit hylätään, kunnes auto lähettää ne uudelleen."""
+        with self.lock:
+            for k in self._VANHENEVAT:
+                setattr(self.state, k, None)
+
     def tiedon_ika(self, now: float) -> float | None:
         """Sekuntia siitä, kun akunhallinnan pakollisia tietoja viimeksi saatiin (None, jos ei koskaan)."""
         with self.lock:

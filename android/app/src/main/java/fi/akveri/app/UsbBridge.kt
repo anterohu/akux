@@ -210,6 +210,9 @@ class UsbBridge(private val context: Context) {
      */
     fun setMeasuring(on: Boolean): Boolean = AkveriService.asetaMittaus(context, on)
 
+    /** Hälytys äänellä (esim. yhteys autoon katkesi ajotestin aikana). Teksti on jo käännetty ohjelman kielelle. */
+    fun halyta(otsikko: String, teksti: String) = AkveriService.halyta(context, otsikko, teksti)
+
     /** Ohjelman istuntoavain: vain sovelluksen oma näkymä ja tiedostojen lataus saavat käyttää ohjelmaa. */
     fun asetaIstunto(avain: String) { istunto = avain }
 

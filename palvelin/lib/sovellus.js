@@ -573,6 +573,81 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     return kehitysRivit().rivit.slice().sort((a, b) => b.aika - a.aika)
       .map(({ tili, tunnus, ...r }) => ({ ...r, aika: new Date(r.aika).toISOString() }));
   }
+  // Kehitysnippu: kaikki kehitystiedostot, mittauskäyrät ja kokemukset yhtenä zip-arkistona sekä hakemisto, jossa jokaisesta
+  // mittauksesta on liputettu kehityksen kannalta kiinnostavat tilanteet (lataus ajon aikana, mahdoton tulos, katkot,
+  // tarkkuusvaatimus ei täyttynyt, yhteysongelmat). Arkisto kirjoitetaan virtana, joten se ei kuormita palvelimen muistia.
+  const NIPPU_ENINTAAN = 3.5e9;      // zip-arkiston 4 Gt:n raja (ei Zip64-laajennusta)
+  function kehitysLiput(data) {
+    const zip = require('./zip');
+    const tiedot = zip.lue(data, ['mittaus.json', 'tapahtumat.json', 'naytteet.json']);
+    const json = n => { try { return tiedot[n] ? JSON.parse(tiedot[n].toString('utf8')) : null; } catch (e) { return null; } };
+    const m = json('mittaus.json') || {}, tap = json('tapahtumat.json') || [], nay = json('naytteet.json') || [];
+    const mit = m.mittaus || {}, tulos = mit.tulos || {}, meta = tulos.meta || {}, merk = meta.merkinnat || {};
+    const pu = tulos.purku || {}, kap = tulos.kapasiteetti || {}, y = tulos.yhteenveto || {};
+    const tekstit = (Array.isArray(tap) ? tap : []).map(e => String((e && e.teksti) || ''));
+    const huomiot = (tulos.huomiot || []).map(String);
+    let aukot = 0, aukotS = 0;
+    for (let i = 1; i < nay.length; i++) {
+      const dt = (nay[i] && nay[i].t) - (nay[i - 1] && nay[i - 1].t);
+      if (dt > 20) { aukot++; aukotS += dt; }
+    }
+    const jaksot = Array.isArray(merk.ajojaksot) ? merk.ajojaksot : [];
+    const lataus = !!(merk.ladattu_ajossa || merk.ladattu_valissa || jaksot.some(j => j && j.syy === 'lataus') ||
+      tekstit.some(t => /^Akkua ladat/.test(t) && !/ennen ajon alkua/.test(t)));
+    const kunnot = [pu.soh_pct, kap.soh_pct].filter(x => typeof x === 'number');
+    const mahdoton = !!(pu.mahdoton || kap.mahdoton || kunnot.some(x => x > 110 || x < 40));
+    const tarkkuus = !!(merk.keskeytetty_tarkkuus || huomiot.some(h => /tarkkuusvaatimus/.test(h)));
+    const katkoja = Math.max(Number(merk.katkot_ajossa) || 0, tekstit.filter(t => /^Yhteys autoon (oli poikki|katkesi)/.test(t)).length);
+    return {
+      mittaustyyppi: mit.tyyppi || null, tila: mit.tila || null, ohjelman_versio: m.ohjelman_versio || tulos.versio || null,
+      malli_id: (m.ajoneuvo || {}).malli_id || null, kunto_pct: typeof y.kunto_pct === 'number' ? Math.round(y.kunto_pct * 10) / 10 : null,
+      kesto_h: typeof mit.kesto_s === 'number' ? Math.round(mit.kesto_s / 360) / 10 : null, osat: meta.osat || pu.osat || 1,
+      ajojaksot: pu.jaksot || (jaksot.length ? jaksot.length + 1 : 1),
+      lataus_ajossa: lataus, mahdoton_kapasiteetti: mahdoton, tarkkuus_ei_tayttynyt: tarkkuus,
+      keskeytetty_tarkkuus: !!merk.keskeytetty_tarkkuus, katkoja, datan_aukkoja: aukot, aukot_min: Math.round(aukotS / 6) / 10,
+      yhteysongelmat: katkoja >= 3 || tekstit.some(t => /katkeil/.test(t)),
+    };
+  }
+  async function kehitysnippu(kohde) {
+    const zip = require('./zip');
+    const z = new zip.ZipVirta(kohde);
+    const hakemisto = [];
+    for (const r of kehitystiedostot()) {
+      const polku = kehitystiedostonPolku(r.id);
+      let data;
+      try { data = polku && fs.readFileSync(polku); } catch (e) { data = null; }
+      if (!data) continue;
+      const rivi = { id: r.id, aika: r.aika, merkki: r.merkki || null, malli: r.malli || null, versio: r.versio || null, testi: !!r.testi };
+      if (z.siirto + data.length > NIPPU_ENINTAAN) { hakemisto.push({ ...rivi, ohitettu: 'arkiston enimmäiskoko' }); continue; }
+      try { Object.assign(rivi, kehitysLiput(data)); } catch (e) { rivi.virhe = String(e.message || e).slice(0, 200); }
+      await z.lisaa('kehitystiedostot/kehitys-' + r.id + '.akveri', data, false);
+      hakemisto.push(rivi);
+    }
+    const sarakkeet = ['id', 'aika', 'merkki', 'malli', 'malli_id', 'mittaustyyppi', 'tila', 'versio', 'ohjelman_versio', 'testi', 'kunto_pct',
+      'kesto_h', 'osat', 'ajojaksot', 'lataus_ajossa', 'mahdoton_kapasiteetti', 'tarkkuus_ei_tayttynyt', 'keskeytetty_tarkkuus', 'katkoja',
+      'datan_aukkoja', 'aukot_min', 'yhteysongelmat', 'virhe', 'ohitettu'];
+    const csvArvo = v => { const t = v === null || v === undefined ? '' : String(v); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const csv = '\ufeff' + [sarakkeet.join(';')].concat(hakemisto.map(r => sarakkeet.map(k => csvArvo(r[k])).join(';'))).join('\r\n') + '\r\n';
+    await z.lisaa('hakemisto.csv', Buffer.from(csv, 'utf8'));
+    await z.lisaa('hakemisto.json', Buffer.from(JSON.stringify(hakemisto, null, 1), 'utf8'));
+    await z.lisaa('mittauskayrat.json', Buffer.from(JSON.stringify(kayrat()), 'utf8'));
+    await z.lisaa('kokemukset.json', Buffer.from(JSON.stringify(kokemukset()), 'utf8'));
+    await z.lisaa('LUEMINUT.txt', Buffer.from([
+      'AKVERI – kehitysnippu ' + new Date(nyt()).toISOString().slice(0, 10),
+      '',
+      'kehitystiedostot/   Käyttäjien suostumuksella lähettämät mittaustiedostot ilman tunnisteita (.akveri).',
+      'hakemisto.csv/json  Yksi rivi mittaustiedostoa kohden. Liput: lataus_ajossa (akkua ladattiin ajotestin aikana),',
+      '                    mahdoton_kapasiteetti (kunto alle 40 % tai yli 110 %), tarkkuus_ei_tayttynyt,',
+      '                    keskeytetty_tarkkuus (ajotesti päätettiin, koska tarkkuutta ei voinut saavuttaa),',
+      '                    katkoja (yhteyskatkot ajotestin aikana), datan_aukkoja ja aukot_min (yli 20 s:n aukot näytteissä),',
+      '                    yhteysongelmat (vähintään kolme katkoa tai katkeilusta kertova tapahtuma).',
+      'mittauskayrat.json  Rekisteröityjen mittausten anonyymit aikasarjat.',
+      'kokemukset.json     Mihin autot vastasivat ja mittausten lopputulokset ilman tunnisteita.',
+      '',
+    ].join('\r\n'), 'utf8'));
+    await z.lopeta();
+    return hakemisto.length;
+  }
   function kehitystiedostonPolku(id) {
     const r = kehitysRivit().rivit.find(x => x.id === id);
     return r ? path.join(KEHITYS_KANSIO, r.id + '.akveri') : null;
@@ -714,7 +789,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     return maara;
   }
 
-  return { kasittele, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, palautteenKuva, muokkaaPalautetta, siivoa };
+  return { kasittele, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitysnippu, kehitysLiput, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, palautteenKuva, muokkaaPalautetta, siivoa };
 }
 
 module.exports = { luoSovellusRajapinta, MITTAUSTYYPIT, OLETUSHINTA, OLETUSHINNAT, muotoileTunnus, normalisoiTunnus, TUNNUS_RE, TILI_RE, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, vertaaVersioita, VERSIO_RE };

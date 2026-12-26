@@ -1152,7 +1152,10 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         if tyyppi == "kapasiteetti":
             cond("Lepo ennen latausta ja sen jälkeen",
                  f"{fmt(cap.get('lepo_alku_min'), 0)} min ja {fmt(cap.get('lepo_loppu_min'), 0)} min", "Suositus 30 min")
-    if purku.get("soc_alku") is not None:
+    if purku.get("soc_alku") is not None and purku.get("jaksot"):
+        cond("Varaustilan muutos ajojaksoissa", f"{fmt(purku.get('soc_muutos'))} %-yksikköä",
+             f"{purku['jaksot']} ajojaksoa; lataus ja katkot jaksojen välissä rajattu pois")
+    elif purku.get("soc_alku") is not None:
         cond("Varaustila ajon alussa ja lopussa", f"{fmt(purku['soc_alku'])} % → {fmt(purku['soc_loppu'])} %",
              f"Muutos {fmt(purku.get('soc_muutos'))} %-yksikköä")
         if purku.get("matka_km"):
@@ -1310,9 +1313,16 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         E.append(PageBreak())
         E.append(P("Purkumittaus ajossa", "h2"))
         osat = purku.get("osat") or 1
-        E.append(P(f"Ajossa akusta otettu energia on luettu {_BRAND['gen']} energialaskureista ja varaustila akunhallinnasta "
-                   "levossa ennen ajoa ja sen jälkeen." + (
-                       f" Mittaus koottiin {osat} ajokerrasta." if osat > 1 else ""), "body"))
+        if purku.get("jaksot"):
+            E.append(P(f"Ajossa akusta otettu energia ja varaustilan muutos on mitattu {purku['jaksot']} ajojaksosta. "
+                       "Ajojen välissä tapahtunut lataus ja yhteyskatkot on jätetty laskennan ulkopuolelle, joten ne eivät "
+                       "vaikuta tulokseen.", "body"))
+        else:
+            E.append(P((f"Ajossa akusta otettu energia on luettu {_BRAND['gen']} energialaskureista ja varaustila "
+                        "akunhallinnasta levossa ennen ajoa ja sen jälkeen." if purku.get("purku_kwh") is not None else
+                        "Ajossa akusta otettu energia on mitattu akunhallinnan jännitteestä ja virrasta ja varaustila "
+                        "luettu akunhallinnasta ennen ajoa ja sen jälkeen.") + (
+                           f" Mittaus koottiin {osat} ajokerrasta." if osat > 1 else ""), "body"))
         E.append(Spacer(1, 4 * mm))
         ds_ = [x for x in samples if x.get("vaihe") in ("lepo_ajo_alku", "ajo", "lepo_ajo_loppu")]
         if len(ds_) >= 10:
@@ -1330,12 +1340,17 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
 
         def addp_d(n, v, p=""):
             rows_d.append([P(n, "cell"), P(v, "cellb"), P(p, "small")])
-        addp("Varaustila ennen ajoa ja sen jälkeen", f"{fmt(purku['soc_alku'])} % → {fmt(purku['soc_loppu'])} %",
-             f"{_BRAND['gen']} akunhallinta, levossa")
+        if purku.get("jaksot"):
+            addp("Varaustilan muutos ajojaksoissa", f"{fmt(purku['soc_muutos'])} %-yks.",
+                 f"{purku['jaksot']} ajojaksoa, {_BRAND['gen']} akunhallinta")
+        else:
+            addp("Varaustila ennen ajoa ja sen jälkeen", f"{fmt(purku['soc_alku'])} % → {fmt(purku['soc_loppu'])} %",
+                 f"{_BRAND['gen']} akunhallinta, levossa")
         if purku.get("matka_km"):
             addp("Ajettu matka", f"{fmt(purku['matka_km'], 0)} km",
                  f"Keskikulutus {fmt(purku['kulutus_wh_km'], 0)} Wh/km" if purku.get("kulutus_wh_km") else "")
-        addp("Akusta otettu energia", f"{fmt(purku['netto_kwh'], 1)} kWh", f"{_BRAND['gen']} energialaskurit")
+        addp("Akusta otettu energia", f"{fmt(purku['netto_kwh'], 1)} kWh",
+             f"{_BRAND['gen']} energialaskurit" if purku.get("purku_kwh") is not None else "Akunhallinnan jännite ja virta")
         pk_ok = not purku.get("hylatty") and tyyppi != "pika_ajo"
         addp("Akun kokonaiskapasiteetti", f"{fmt(purku['taysi_kwh'], 1)} kWh",
              f"Mittaustarkkuus ±{fmt(purku['epavarmuus_kwh'])} kWh", strong=pk_ok)

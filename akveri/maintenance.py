@@ -217,6 +217,25 @@ def selftest(app, full: bool = True) -> dict:
         return "ok", "Mahdotonta tulosta ei rekisteröidä raportiksi, ja krediitit palautetaan automaattisesti."
     out.append(_check("Tulosten järkevyystarkistus", jarkevyys))
 
+    def ajojaksot():
+        # Ajotesti jaksoista: lataus ajojen välissä jää laskennan ulkopuolelle, ja mahdotonta tulosta ei näytetä.
+        from . import analysis_ext as ext  # noqa: PLC0415
+
+        def m(soc, cnt, e):
+            return {"t": e * 100, "soc_avg": soc, "soc_ui": soc, "laskurit": [cnt, 500.0], "e_out": e, "e_in": 0.0,
+                    "i2_out": 0.0, "aukot_s": 0.0}
+        A1, L1, A2, L2 = m(95, 1000.0, 0.0), m(55, 1024.0, 24.0), m(85, 1024.0, 24.0), m(15, 1066.0, 66.0)
+        jaksot = {"ajo_alku": A1, "ajojaksot": [{"alku": A1, "loppu": L1, "syy": "lataus"}], "jakso_alku": A2, "ajo_loppu": L2}
+        pu = ext.analyze_discharge({}, {"merkinnat": jaksot}, "NMC", 96, 60.0, 60.0, "ajotesti", None)
+        if not pu.get("valmis") or pu.get("jaksot") != 2 or abs(pu["taysi_kwh"] - 60.0) > 2.0:
+            return "virhe", "Ajotestin ajojaksojen laskenta ei toimi."
+        yksi = {"ajo_alku": A1, "ajo_loppu": {**L2, "laskurit": [1066.0, 500.0 + 30.0]}}
+        pu2 = ext.analyze_discharge({}, {"merkinnat": yksi}, "NMC", 96, 30.0, 30.0, "ajotesti", None)
+        if pu2.get("valmis") or not pu2.get("mahdoton"):
+            return "virhe", "Mahdoton ajotestin tulos näytettäisiin."
+        return "ok", "Ajojen välinen lataus jää laskennan ulkopuolelle, ja mahdotonta tulosta ei näytetä."
+    out.append(_check("Ajotestin ajojaksot", ajojaksot))
+
     def disk():
         free = shutil.disk_usage(st.dir).free / 1e9
         if free < 1:

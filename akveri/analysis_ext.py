@@ -11,6 +11,8 @@ import statistics
 from . import profiles
 
 DEFAULT_R_OHM = {"NCA": 0.075, "NMC": 0.075, "LFP": 0.085}
+# Ajotestin kapasiteetti suhteessa akun kokoon uutena: tämän ulkopuolinen tulos on mahdoton (vrt. analysis.uskottavuus)
+USKOTTAVA_KUNTO = (0.40, 1.10)
 
 
 def fmt(x, d=1):
@@ -89,6 +91,48 @@ def analyze_load(meta: dict, brick_count: int | None) -> dict | None:
 # ----------------------------------------------------------------------
 # Purkumittaus (ajotesti, pika-ajotesti, täyden testin ajo-osuus)
 # ----------------------------------------------------------------------
+def ennusta_epavarmuus_pct(jaksot, chem: str, soh: float = 1.0) -> float:
+    """Ajotestin päätuloksen (kunto) epävarmuuden ennuste %-yksikköinä ennen ajoa tai sen aikana.
+
+    jaksot: [(varaus jakson alussa, varaus jakson lopussa), ...]. Laskenta vastaa analyze_discharge-funktiota:
+    varaustilan lukema jokaisessa jakson päätepisteessä, energialaskurit 1 %, häviöiden korjaus, mittausvälin
+    ulkopuolinen osuus ja lepojännitekäyrä."""
+    j = [(a, b) for a, b in jaksot if a is not None and b is not None and a - b > 0]
+    if not j:
+        return math.inf
+    dsoc = sum(a - b for a, b in j)
+    hi, lo = max(a for a, _ in j), min(b for _, b in j)
+    su = 1.0 if (chem != "LFP" or hi >= 90) else 2.0
+    rel_soc = math.sqrt(2 * len(j)) * su / dsoc
+    rel_ext = 0.03 * max(0.0, lo + 100.0 - hi) / 100.0
+    rel = math.sqrt(0.01 ** 2 + (0.4 * 0.015) ** 2 + rel_soc ** 2 + rel_ext ** 2 + 0.01 ** 2)
+    return rel * soh * 100.0
+
+
+def _ajojaksot(m: dict) -> list[tuple[dict, dict, str | None]]:
+    """Ajotestin ajojaksot (alku, loppu, syy). Vanhoissa mittauksissa yksi jakso ajon alusta loppuun."""
+    A, L = m.get("ajo_alku"), m.get("ajo_loppu")
+    out = [(j.get("alku") or {}, j.get("loppu") or {}, j.get("syy")) for j in (m.get("ajojaksot") or [])]
+    if not m.get("jakso_odottaa"):
+        out.append((m.get("jakso_alku") or A or {}, L or {}, None))
+    return out
+
+
+def _jakso(A: dict, L: dict) -> dict | None:
+    """Yhden ajojakson varaustilan muutos ja energia."""
+    soc0, soc1 = A.get("soc_avg"), L.get("soc_avg")
+    if soc0 is None or soc1 is None:
+        return None
+    cd = _counter_delta(A.get("laskurit"), L.get("laskurit"))
+    integ = (L.get("e_out", 0) - A.get("e_out", 0)) - (L.get("e_in", 0) - A.get("e_in", 0))
+    return {"soc0": soc0, "soc1": soc1, "dsoc": soc0 - soc1, "cd": cd, "integ": integ,
+            "net": (cd[0] - cd[1]) if cd else integ,
+            "i2": L.get("i2_out", 0) - A.get("i2_out", 0),
+            "kesto": (L.get("t") or 0) - (A.get("t") or 0),
+            "aukot": max(0.0, (L.get("aukot_s") or 0) - (A.get("aukot_s") or 0)),
+            "km": ((L.get("km") or 0) - (A.get("km") or 0)) if (L.get("km") and A.get("km")) else None}
+
+
 def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, nfp, tyyppi: str,
                       load: dict | None) -> dict:
     m = meta.get("merkinnat", {})
@@ -97,12 +141,37 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
     if not A or not L:
         out["syy"] = "Ajon alku- tai loppuarvoja ei saatu."
         return out
-    soc0, soc1 = A.get("soc_avg"), L.get("soc_avg")
-    if soc0 is None or soc1 is None:
+    if A.get("soc_avg") is None or L.get("soc_avg") is None:
         out["syy"] = "Varaustilaa ei saatu luettua."
         return out
-    dsoc = soc0 - soc1
+    # Ajojaksot: lataus ja mittaamaton ajo jaksojen välissä jäävät laskennan ulkopuolelle. Jakso, jossa autoa ei ajettu
+    # (esimerkiksi viimeinen lepo latauksen jälkeen), ei vaikuta tulokseen.
+    kaikki = _ajojaksot(m)
+    jaksot = []
+    if len(kaikki) > 1:
+        for a_, l_, _syy in kaikki:
+            j = _jakso(a_, l_)
+            if j is None or (j["dsoc"] < 0.5 and abs(j["net"]) < 0.3):
+                continue
+            if j["dsoc"] <= 0 or j["net"] <= 0:
+                out["syy"] = "Ajojakson varaustila tai energia ei ollut mahdollinen. Tulosta ei laskettu."
+                return out
+            jaksot.append(j)
+        if not jaksot:
+            out.update(liian_lyhyt=True, min_soc_muutos=10 if tyyppi == "pika_ajo" else 20, soc_muutos=0.0,
+                       syy="Ajojaksoista ei saatu yhtään mitattavaa ajoa.")
+            return out
+    else:
+        a_, l_, _ = kaikki[0] if kaikki else (A, L, None)
+        jaksot = [_jakso(a_, l_) or _jakso(A, L)]
+    yksi = len(jaksot) == 1
+    soc0, soc1 = (jaksot[0]["soc0"], jaksot[-1]["soc1"])
+    soc_hi, soc_lo = max(j["soc0"] for j in jaksot), min(j["soc1"] for j in jaksot)
+    dsoc = sum(j["dsoc"] for j in jaksot)
     out.update(soc_alku=soc0, soc_loppu=soc1, soc_muutos=dsoc)
+    if not yksi:
+        out["jaksot"] = len(jaksot)
+        out["jaksot_tiedot"] = [{"soc_alku": j["soc0"], "soc_loppu": j["soc1"], "netto_kwh": j["net"]} for j in jaksot]
     min_dsoc = 10 if tyyppi == "pika_ajo" else 20
     if dsoc < min_dsoc:
         out["syy"] = f"Varaustila laski vain {fmt(dsoc)} %-yksikköä. Laskentaan tarvitaan vähintään {min_dsoc}."
@@ -110,24 +179,28 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
         out["min_soc_muutos"] = min_dsoc
         return out
 
-    cd = _counter_delta(A.get("laskurit"), L.get("laskurit"))
-    integ = (L.get("e_out", 0) - A.get("e_out", 0)) - (L.get("e_in", 0) - A.get("e_in", 0))
+    kaikki_cd = all(j["cd"] for j in jaksot)
+    cd = (sum(j["cd"][0] for j in jaksot), sum(j["cd"][1] for j in jaksot)) if kaikki_cd else None
+    integ = sum(j["integ"] for j in jaksot)
     if cd:
         net = cd[0] - cd[1]
         out.update(purku_kwh=cd[0], palautus_kwh=cd[1], lahde="Teslan elinkaaren energialaskurit")
     else:
-        net = integ
-        out.update(purku_kwh=None, palautus_kwh=None, lahde="Akunhallinnan jännite ja virta")
+        net = sum(j["net"] for j in jaksot)
+        out.update(purku_kwh=None, palautus_kwh=None,
+                   lahde="Teslan elinkaaren energialaskurit" if any(j["cd"] for j in jaksot)
+                   else "Akunhallinnan jännite ja virta")
     if net <= 0.5:
         out["syy"] = "Akusta otettua energiaa ei saatu mitattua."
         return out
     coverage = integ / net if net else 0
     gap_frac = 0.0
-    if not cd:
+    ilman_cd = [j for j in jaksot if not j["cd"]]
+    if ilman_cd:
         # Ilman energialaskureita energia saadaan vain jännitteestä ja virrasta. Katkojen ajalta energiaa
         # ei arvioida; katkojen osuus otetaan huomioon epävarmuudessa, ja liian katkonainen ajo hylätään.
-        kesto = (L.get("t") or 0) - (A.get("t") or 0)
-        aukot = max(0.0, (L.get("aukot_s") or 0) - (A.get("aukot_s") or 0))
+        kesto = sum(j["kesto"] for j in ilman_cd)
+        aukot = sum(j["aukot"] for j in ilman_cd)
         gap_frac = aukot / kesto if kesto > 0 else 0.0
         if gap_frac > 0.05:
             out["kattavuus_pct"] = (1.0 - gap_frac) * 100
@@ -141,7 +214,7 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
     r_ohm = (load or {}).get("r_akku_mohm", 0) / 1000
     if not (0.3 * DEFAULT_R_OHM.get(chem, 0.08) < r_ohm < 3 * DEFAULT_R_OHM.get(chem, 0.08)):
         r_ohm = DEFAULT_R_OHM.get(chem, 0.08)
-    i2 = L.get("i2_out", 0) - A.get("i2_out", 0)
+    i2 = sum(j["i2"] for j in jaksot)
     if i2 > 0 and coverage > 0.2:
         loss = r_ohm * i2 / 3.6e6 / min(1.0, coverage)
         u_loss = 0.4 * loss
@@ -150,29 +223,49 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
         u_loss = loss
     e_chem = net + loss
 
-    v_win = profiles.mean_ocv(chem, soc1, soc0)
-    ah_win = e_chem * 1000 / (n_bricks * v_win)
+    if yksi:
+        v_win = profiles.mean_ocv(chem, soc1, soc0)
+        ah_win = e_chem * 1000 / (n_bricks * v_win)
+    else:
+        # Jokaisen jakson energia muutetaan ampeeritunneiksi oman varausikkunansa lepojännitteellä
+        ah_win = sum((j["net"] / net) * e_chem * 1000 / (n_bricks * profiles.mean_ocv(chem, j["soc1"], j["soc0"]))
+                     for j in jaksot)
     ah_full = ah_win / (dsoc / 100)
     e_full = ah_full * n_bricks * profiles.mean_ocv(chem, 0, 100) / 1000
-    e_low = ah_full * soc1 / 100 * n_bricks * profiles.mean_ocv(chem, 0, soc1) / 1000 if soc1 > 0 else 0.0
-    e_high = ah_full * (100 - soc0) / 100 * n_bricks * profiles.mean_ocv(chem, soc0, 100) / 1000 if soc0 < 100 else 0.0
+    e_low = ah_full * soc_lo / 100 * n_bricks * profiles.mean_ocv(chem, 0, soc_lo) / 1000 if soc_lo > 0 else 0.0
+    e_high = (ah_full * (100 - soc_hi) / 100 * n_bricks * profiles.mean_ocv(chem, soc_hi, 100) / 1000
+              if soc_hi < 100 else 0.0)
 
     # LFP-akun varaustila on tarkimmillaan lähellä täyttä akkua, jossa akunhallinta kalibroituu
-    su = 1.0 if (chem != "LFP" or soc0 >= 90) else 2.0
+    su = 1.0 if (chem != "LFP" or soc_hi >= 90) else 2.0
     u_cnt = 0.01 * net
-    u_soc = e_full * math.sqrt(2) * su / dsoc
+    # Varaustilan lukema on epävarma jokaisessa jakson alussa ja lopussa
+    u_soc = e_full * math.sqrt(2 * len(jaksot)) * su / dsoc
+    if "ladattu_ajossa" in m and cd:
+        # Vanhat mittaukset: ajon aikainen lataus sisältyy laskureihin. Latauksen häviöitä ei voi erottaa, joten
+        # niiden osuus (enintään noin 4 % ladatusta energiasta) lisätään epävarmuuteen.
+        u_cnt = math.sqrt(u_cnt ** 2 + (0.04 * cd[1]) ** 2)
     u_ext = 0.03 * (e_low + e_high)
     u_ocv = 0.01 * e_full
     u_gap = gap_frac * e_full
     u = math.sqrt(u_cnt ** 2 + (u_loss * e_full / e_chem) ** 2 + u_soc ** 2 + u_ext ** 2 + u_ocv ** 2 + u_gap ** 2)
-    km = (L.get("km") or 0) - (A.get("km") or 0) if (L.get("km") and A.get("km")) else None
+    if yksi:
+        km = jaksot[0]["km"]
+    else:
+        km = sum(j["km"] for j in jaksot) if all(j["km"] is not None for j in jaksot) else None
+    if ref_kwh and not (USKOTTAVA_KUNTO[0] * ref_kwh <= e_full <= USKOTTAVA_KUNTO[1] * ref_kwh):
+        # Mahdotonta tulosta ei näytetä raportissa (esimerkiksi ajon aikainen lataus tai katkot vääristivät mittauksen)
+        out.update(mahdoton=True, syy=f"Mittauksesta saatiin mahdoton kapasiteetti ({fmt(e_full)} kWh, akku uutena "
+                                       f"{fmt(ref_kwh)} kWh). Ajon aikainen lataus tai yhteyskatkot vääristivät "
+                                       "mittauksen, joten tulosta ei käytetä.")
+        return out
     out.update(valmis=True, netto_kwh=net, haviot_kwh=loss, kemiallinen_kwh=e_chem, ah_ikkuna=ah_win,
                ah_taysi=ah_full, e_alapuoli_kwh=e_low, e_ylapuoli_kwh=e_high, taysi_kwh=e_full,
                epavarmuus_kwh=u, r_kaytetty_mohm=r_ohm * 1000,
                epavarmuus_osat={"laskurit": u_cnt, "varaustila": u_soc, "haviot": u_loss,
                                 "ekstrapolointi": u_ext, "jannitekayra": u_ocv, "katkot": u_gap},
                matka_km=km, kulutus_wh_km=(net * 1000 / km) if km and km > 5 else None,
-               osat=meta.get("osat", 1), kesto_h=(L["t"] - A["t"]) / 3600)
+               osat=meta.get("osat", 1), kesto_h=sum(j["kesto"] for j in jaksot) / 3600)
     if ref_kwh:
         out["soh_pct"] = e_full / ref_kwh * 100
         out["soh_epavarmuus_pct"] = u / ref_kwh * 100
@@ -185,7 +278,14 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
     # Lepo ei kuulu laatuehtoihin: kapasiteetti lasketaan energiasta ja akunhallinnan varaustilasta, joihin lepo ei
     # vaikuta (oikean auton mittauksessa varaustila ei muuttunut levon aikana). Kennoryhmien vertailu vaatii levon,
     # ja se arvioidaan erikseen (analysis._analyze_cells_other).
-    q.append(("Ei latausta ajon aikana", "ladattu_ajossa" not in m, "kyllä" if "ladattu_ajossa" not in m else "ladattiin"))
+    if "ladattu_ajossa" in m:
+        q.append(("Ei latausta ajon aikana", False, "ladattiin"))
+    elif any(s_ == "lataus" for _, _, s_ in _ajojaksot(m)):
+        q.append(("Ei latausta ajon aikana", True, "lataus rajattu pois"))
+    else:
+        q.append(("Ei latausta ajon aikana", True, "kyllä"))
+    if not yksi:
+        q.append(("Ajojaksot", True, f"{len(jaksot)} jaksoa"))
     q.append(("Teslan energialaskurit käytössä", bool(cd), "kyllä" if cd else "ei"))
     tl = [x for x in (A.get("t_min"), A.get("t_max"), L.get("t_min"), L.get("t_max")) if x is not None]
     if tl:

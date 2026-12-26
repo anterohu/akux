@@ -26,7 +26,8 @@ def _aja(car, tmp, saapuu_s):
     """Ajotestin lepo ennen ajoa niin, että kolme kennoryhmää ei tule perille levon alussa (saapuu_s sekuntia levon
     alusta; None = ei koskaan). Palauttaa (levossa luettujen määrä, kaikkien määrä, nähtiinkö odotus)."""
     app = _app(tmp)
-    src = _sim(car, soc=0.6, accel=20)
+    # Lähtövaraus riittää ajotestiin kaikilla kemioilla (versio 1.0.8: ajotestiä ei aloiteta liian pienestä varauksesta)
+    src = _sim(car, soc=0.97, accel=20)
     n = _n_arvot(src)
     pois = {n // 2, n // 2 + 1, n // 2 + 2}
     dec = app.decoder
@@ -35,7 +36,9 @@ def _aja(car, tmp, saapuu_s):
     def suodata(t, k, v):
         r = app.recorder
         lepo = r.vaihe == "lepo_ajo_alku" and r.rest_since is not None
-        if k in pois and lepo and (saapuu_s is None or t - r.rest_since < saapuu_s):
+        # Puuttuvat ryhmät saapuvat 40 s levon vähimmäisajan jälkeen (vähimmäisaika riippuu lukutarkkuudesta, versio 1.0.8)
+        raja = None if saapuu_s is None else saapuu_s - 60 + (r.tas.min_s if r.tas else 60)
+        if k in pois and lepo and (raja is None or t - r.rest_since < raja):
             return          # sovitin pudotti viestin (tai kyselyn vastaus ei tullut perille)
         alkuperainen(t, k, v)
     dec._brick_value = suodata

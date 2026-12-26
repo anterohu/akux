@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
 import android.content.Context
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -33,6 +34,8 @@ class AkveriService : Service() {
 
     companion object {
         const val CHANNEL = "akveri_mittaus"
+        const val HALYTYS_CHANNEL = "akveri_halytys"
+        private const val HALYTYS_ID = 2
         private const val VANHA_CHANNEL = "akveri_kaynnissa"   // versioihin 2.0.x asti; poistetaan
         const val ACTION_STOPPED = "fi.akveri.app.PYSAYTETTY"
         const val ACTION_MITTAUS_ALKAA = "fi.akveri.app.MITTAUS_ALKAA"
@@ -48,6 +51,47 @@ class AkveriService : Service() {
 
         @Volatile
         private var instance: AkveriService? = null
+
+        /**
+         * Hälytys äänellä ja ilmoituksena, esimerkiksi kun yhteys autoon katkeaa ajotestin aikana. Kanava on korkean
+         * tärkeyden kanava, jotta ääni kuuluu ja ilmoitus näkyy myös, kun puhelin on telineessä ja näyttö on sammunut.
+         * Jos ilmoitukset on estetty, soitetaan pelkkä ilmoitusääni.
+         */
+        fun halyta(context: Context, otsikko: String, teksti: String) {
+            try {
+                val nm = context.getSystemService(NotificationManager::class.java)
+                nm.createNotificationChannel(
+                    NotificationChannel(HALYTYS_CHANNEL, Kieli.t(context, "Mittauksen hälytykset", "Test alerts", "Testlarm"),
+                        NotificationManager.IMPORTANCE_HIGH).apply {
+                        description = Kieli.t(context, "Esimerkiksi yhteys autoon katkesi ajotestin aikana",
+                            "For example, the connection to the car was lost during a drive test",
+                            "Till exempel att anslutningen till bilen bröts under ett körtest")
+                        enableVibration(true)
+                    }
+                )
+                if (nm.areNotificationsEnabled()) {
+                    val open = PendingIntent.getActivity(
+                        context, 1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val n = Notification.Builder(context, HALYTYS_CHANNEL)
+                        .setContentTitle(otsikko)
+                        .setContentText(teksti)
+                        .setStyle(Notification.BigTextStyle().bigText(teksti))
+                        .setSmallIcon(R.drawable.ic_stat_akveri)
+                        .setContentIntent(open)
+                        .setCategory(Notification.CATEGORY_ALARM)
+                        .setVisibility(Notification.VISIBILITY_PUBLIC)
+                        .setAutoCancel(true)
+                        .build()
+                    nm.notify(HALYTYS_ID, n)
+                } else {
+                    RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Hälytys ei onnistunut: $e")
+            }
+        }
 
         /** Mittauksen alku (true) tai loppu (false). Kutsutaan Pythonista (UsbBridge.setMeasuring). */
         fun asetaMittaus(context: Context, on: Boolean): Boolean {

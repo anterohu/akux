@@ -104,6 +104,10 @@ jobs:
         run: python tests/test_testityypit.py
       - name: Datan luku ja tarkkuus kaikilla autoilla ja kemioilla
         run: python tests/test_autot_ja_kemiat.py --ci
+      - name: Ajotesti jaksoista (lataus ajojen välissä, yhteyskatkot) kaikilla merkeillä
+        run: python -u tests/test_ajojaksot.py
+      - name: Levon puuttuvat kennoryhmät kaikilla merkeillä
+        run: python -u tests/test_lepo_puuttuvat.py
 
   windows:
     name: Windows-sovellus

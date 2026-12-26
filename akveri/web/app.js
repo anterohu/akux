@@ -674,6 +674,7 @@ const TYYPPI = {
   pikalataus: "Pikalataustesti", itsepurkaus: "Itsepurkaustesti",
 };
 const tyyppi = t => TYYPPI[t] || t;
+const AJO_AUKI = ANDROID ? "Älä sulje sovellusta ajon aikana. Mittaus jatkuu, vaikka näyttö sammuu." : "Älä sulje ohjelmaa ajon aikana.";
 const AJO_TURVA = ANDROID ? "Älä käytä sovellusta ajon aikana. Aseta puhelin telineeseen tai paikkaan, jossa se ei liiku ajossa." : "Älä käytä ohjelmaa ajon aikana. Aseta tietokone niin, ettei se liiku ajossa.";
 // Muut merkit kuin Tesla (akunhallinta vastaa kyselyihin vain, kun auto on päällä tai latautuu)
 const PIDA_PAALLA = "Pidä auto käynnistettynä (READY tai virta päällä) tämän vaiheen ajan, muuten akunhallinta ei vastaa kyselyihin. Ilmastointi kannattaa sammuttaa, jotta akun virta pysyy pienenä.";
@@ -694,7 +695,7 @@ const PHASE_TEXT = {
     : "Tietokone saa jäädä autoon, kunhan se ei mene lepotilaan.")],
   lepo_loppu: ["Akku lepää latauksen jälkeen", "Lataus on valmis. Älä käytä autoa lepojakson aikana. Kennojännitteet tasaantuvat, ja lopulliset arvot tallennetaan raporttia varten."],
   lepo_ajo_alku: ["Akku lepää ennen ajoa", "Pidä auto pysäköitynä ja hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Sovellus kertoo, kun voit lähteä ajamaan."],
-  ajo: ["Aja autoa", "Aja tavalliseen tapaan, kunnes tavoite on saavutettu. Ajon voi jakaa useaan kertaan: valitse Tallenna ja jatka myöhemmin, kun pysäköit, ja jatka mittausta seuraavalla ajokerralla. Älä lataa autoa ennen kuin tavoite on saavutettu. " + AJO_TURVA],
+  ajo: ["Aja autoa", "Aja tavalliseen tapaan, kunnes tavoite on saavutettu. Ajon voi jakaa useaan kertaan: valitse Tallenna ja jatka myöhemmin, kun pysäköit, ja jatka mittausta seuraavalla ajokerralla. Voit tarvittaessa ladata ajojen välissä, sillä lataus jätetään laskennan ulkopuolelle. " + AJO_AUKI + " " + AJO_TURVA],
   lepo_ajo_loppu: ["Akku lepää ajon jälkeen", "Pidä auto pysäköitynä ja hereillä, kunnes kennoryhmien jännitteet ovat tasaantuneet. Raportti tehdään itsestään, kun lepo on valmis. Älä kytke latausta ennen kuin mittaus on valmis."],
   kuorma_lepo: ["Lepoarvot", "Pidä auto paikallaan. Ohjelma lukee kennoryhmien lepojännitteet ennen kiihdytyksiä."],
   kuormitus: ["Tee kiihdytykset", "Tee turvallisessa paikassa reippaita kiihdytyksiä, esimerkiksi 30–80 km/h, ja noudata liikennesääntöjä. Ohjelma laskee kiihdytykset itse. Pysäköi auto lopuksi, niin mittaus päättyy. " + AJO_TURVA],
@@ -950,7 +951,7 @@ views.mittaus = {
         ${m.lepo_s === 0 ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
     } else if (m.tasaantuminen) {
       const z = m.tasaantuminen;
-      const p = z.valmis ? 100 : Math.min(90, z.lepo_s / 180 * 100);
+      const p = z.valmis ? 100 : Math.min(90, z.lepo_s / Math.max(180, z.min_s || 0) * 100);
       // Tasaantumisen jälkeen kerrotaan aina, mitä vielä luetaan ja kauanko odotus enintään kestää.
       const pt = m.pika_taydennys;
       const enint = s => (s != null && s >= 1 ? ` (enintään ${dur(Math.ceil(s))})` : "");
@@ -962,7 +963,7 @@ views.mittaus = {
         : z.tasaantunut && z.puuttuu ? luetaan(z.puuttuu, z.taydennys_jaljella_s)
         : z.muutos_mv != null ? "Kennoryhmien jännitteet muuttuvat vielä hieman. Mittaus jatkuu itsestään, kun ne pysyvät tasaisina."
         : "";
-      prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : (z.lepo_s > 180 ? `Lepo kestää tällä kertaa tavallista pidempään · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`)}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
+      prog = `<div class="odota"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>${z.valmis ? "Lepo valmis" : "Odota"}</b><div class="small muted">${z.valmis ? `Lepoaika ${dur(z.lepo_s)}` : (z.min_s > 180 ? `Lepo kestää tällä autolla vähintään ${n(z.min_s / 60, 0)} minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}` : z.lepo_s > 180 ? `Lepo kestää tällä kertaa tavallista pidempään · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}` : `Lepo kestää yleensä 1–3 minuuttia · nyt ${dur(z.lepo_s).replace(/ /g, "\u00a0")}`)}</div></div></div><div class="bar"><i style="width:${p}%"></i></div>
         ${tila ? `<p class="small muted" style="margin-top:8px">${tila}</p>` : ""}
         ${m.tyyppi === "pikatarkastus" && m.kennot_yht ? `<p class="small muted" style="margin-top:4px">Kennoryhmiä luettu ${m.kennot_luettu}/${m.kennot_yht}</p>` : ""}
         ${z.lepo_s === 0 && m.vaihe !== "keruu" ? `<p class="small muted" style="margin-top:8px">Lepoaika alkaa, kun akun virta on alle 3 A.</p>` : ""}`;
@@ -991,7 +992,16 @@ views.mittaus = {
         : m.lepo_tila === "ohitettu"
         ? `<div class="notice">Voit lähteä ajamaan. Ajo alkaa itsestään, kun auto liikkuu.</div>`
         : `<div class="notice good lepo-valmis"><b>Lepo valmis.</b> Voit lähteä ajamaan. Ajo alkaa itsestään, kun auto liikkuu.</div>`;
-      prog = `${lahto ? lahtoTeksti : ""}<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>
+      // Ajojaksot: lataus tai pitkä katko ajon aikana jätetään laskennan ulkopuolelle, ja mittaus jatkuu uudella jaksolla.
+      const jakso = m.jakso_odottaa === "lataus"
+        ? `<div class="notice" style="margin-bottom:12px"><b>Akkua ladataan.</b> Lataus jätetään laskennan ulkopuolelle. Mittaus jatkuu itsestään, kun lataus päättyy ja jatkat ajoa.</div>`
+        : m.jakso_odottaa
+        ? `<div class="notice" style="margin-bottom:12px">Mittaus jatkuu uudella ajojaksolla, kun autosta on saatu varaustila ja energiatiedot.</div>`
+        : m.odottaa_tietoja
+        ? `<div class="notice" style="margin-bottom:12px">Yhteys autoon palasi. Varaustila ja energiatiedot luetaan uudelleen.</div>` : "";
+      const matka = m.ajo_jaljella_km != null && !m.tavoite_saavutettu && !m.jakso_odottaa && !lahto
+        ? `<p class="small muted" style="margin-top:8px">Tavoitteeseen on arviolta ${n(Math.max(5, Math.round(m.ajo_jaljella_km / 5) * 5), 0)} km.${m.ajojaksot > 1 ? ` Ajojakso ${m.ajojaksot}.` : ""}</p>` : "";
+      prog = `${lahto ? lahtoTeksti : ""}${jakso}<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>${matka}
         <div class="grid g3" style="margin-top:14px">
           ${miniStat("Varaus nyt", n(c), "%")}
           ${miniStat("Ajettu", m.ajo_km != null ? n(m.ajo_km, 0) : "–", "km")}
@@ -1022,6 +1032,12 @@ views.mittaus = {
         ? `<div class="notice warn" style="margin-top:12px"><b>Sammuta ilmastointi ja muut sähkölaitteet.</b> Akun virta on nyt ${n(kk.a)} A. Loppuarvot luetaan, kun virta on alle 3 A.</div>`
         : `<div class="row small" style="margin-top:12px"><span>Kennoryhmiä luettu ${kk.luettu}/${kk.yht}</span></div><div class="bar"><i style="width:${Math.round(kk.valmius * 100)}%"></i></div>
            <p class="small muted" style="margin-top:8px">${kk.luettu < kk.yht ? "Luetaan kennoryhmien jännitteitä" : "Kaikki kennoryhmät on luettu. Lukemia kerätään vielä keskiarvoa varten"}${kk.jaljella_s >= 1 ? ` (enintään ${dur(Math.ceil(kk.jaljella_s))})` : ""}.</p>`;
+    }
+    // Hälytys (esim. yhteys autoon katkesi ajotestin aikana): näkyvä ilmoitus ja äänimerkki kerran hälytystä kohden.
+    const hl = S.halytys;
+    if (hl) {
+      prog = `<div class="notice bad" style="margin-bottom:12px"><b>${esc(hl.otsikko)}.</b> ${esc(hl.teksti)}</div>` + prog;
+      if (this.halytysAika !== hl.aika) { this.halytysAika = hl.aika; aaniMerkki(); }
     }
     // Pikatarkastus: akun virta ei ole lepotasolla. Pyydetään sammuttamaan kulutus ja kerrotaan, mitä seuraavaksi tapahtuu.
     const pv = m.pika_virta;
@@ -1065,6 +1081,22 @@ views.mittaus = {
     if (S.yhteys.simuloitu) updateDemo();
   },
 };
+// Lyhyt äänimerkki hälytyksestä (Web Audio). Ääni sallitaan, koska käyttäjä on jo painanut painiketta mittauksen alussa.
+let _aani = null;
+function aaniMerkki() {
+  try {
+    _aani = _aani || new (window.AudioContext || window.webkitAudioContext)();
+    if (_aani.state === "suspended") _aani.resume();
+    [0, 0.35, 0.7].forEach(d => {
+      const o = _aani.createOscillator(), g = _aani.createGain();
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.25, _aani.currentTime + d);
+      g.gain.exponentialRampToValueAtTime(0.001, _aani.currentTime + d + 0.25);
+      o.connect(g); g.connect(_aani.destination);
+      o.start(_aani.currentTime + d); o.stop(_aani.currentTime + d + 0.26);
+    });
+  } catch (e) { /* ääni ei ole käytettävissä */ }
+}
 function miniStat(l, v, u) {
   return `<div class="stat"><div class="lbl">${l}</div><div class="val" style="font-size:20px">${v}<small>${u}</small></div></div>`;
 }
