@@ -16,7 +16,7 @@
       },
       eiLoydy: 'Raporttia ei löydy',
       eiLoydyTeksti: 'Tunnuksella {} ei ole rekisteröityä mittausta. Tarkista tunnus raportin ensimmäiseltä sivulta. Jos tunnus on oikein, raporttia ei ole tehty AKVERIlla tai sitä on muutettu.',
-      syy: 'Syy: ', klo: ' klo ', kunto: 'Akun kunto', kapasiteetti: 'Kapasiteetti',
+      syy: 'Syy: ', klo: ' klo ', kunto: 'Akun kunto', kuntoMitattu: 'Akun kunto, mitattu', kuntoArvio: 'Akun kunto, akunhallinnan arvio (ei mitattu)', kapasiteetti: 'Kapasiteetti',
       kentat: ['Raportin tunnus', 'Mittaus aloitettu', 'Mittaus', 'Auto', 'Valmistenumero', 'Mittarilukema', 'Mitattu', 'Mittaus päättyi', 'Raportin numero', 'Mittaajan riippumattomuus', 'Raakadatan tarkiste', 'Rekisteröity', 'Laskettu uudelleen', 'AKVERI-versio', 'Mittauksen suorittaja'],
       riippumaton: 'Riippumaton mittaaja', sidoksissa: 'Mittaaja on kaupan osapuoli tai sidoksissa siihen',
       haetaan: 'Haetaan…', eiOnnistu: 'Tarkistus ei onnistunut.', verkko: 'Tarkistus ei onnistunut. Tarkista verkkoyhteys ja yritä uudelleen.',
@@ -34,7 +34,7 @@
       },
       eiLoydy: 'Report not found',
       eiLoydyTeksti: 'No test is registered with the ID {}. Check the ID on the first page of the report. If the ID is correct, the report was not made with AKVERI or it has been altered.',
-      syy: 'Reason: ', klo: ' ', kunto: 'Battery health', kapasiteetti: 'Capacity',
+      syy: 'Reason: ', klo: ' ', kunto: 'Battery health', kuntoMitattu: 'Battery health, measured', kuntoArvio: 'Battery health, battery management estimate (not measured)', kapasiteetti: 'Capacity',
       kentat: ['Report ID', 'Test started', 'Test', 'Car', 'VIN', 'Odometer', 'Tested', 'Test ended', 'Report number', 'Independence of the tester', 'Raw data checksum', 'Registered', 'Recalculated', 'AKVERI version', 'Test carried out by'],
       riippumaton: 'Independent tester', sidoksissa: 'The tester is a party to the sale or connected to it',
       haetaan: 'Checking…', eiOnnistu: 'The check failed.', verkko: 'The check failed. Check your network connection and try again.',
@@ -53,7 +53,7 @@
       },
       eiLoydy: 'Rapporten hittades inte',
       eiLoydyTeksti: 'Det finns inget registrerat test med koden {}. Kontrollera koden på rapportens första sida. Om koden är rätt har rapporten inte gjorts med AKVERI eller så har den ändrats.',
-      syy: 'Orsak: ', klo: ' kl. ', kunto: 'Batterihälsa', kapasiteetti: 'Kapacitet',
+      syy: 'Orsak: ', klo: ' kl. ', kunto: 'Batterihälsa', kuntoMitattu: 'Batterihälsa, uppmätt', kuntoArvio: 'Batterihälsa, batterihanteringssystemets uppskattning (inte uppmätt)', kapasiteetti: 'Kapacitet',
       kentat: ['Rapportkod', 'Testet startades', 'Test', 'Bil', 'Chassinummer', 'Mätarställning', 'Testat', 'Testet avslutades', 'Rapportnummer', 'Testarens oberoende', 'Kontrollsumma för rådata', 'Registrerad', 'Omräknad', 'AKVERI-version', 'Testet utfört av'],
       riippumaton: 'Oberoende testare', sidoksissa: 'Testaren är part i affären eller har anknytning till den',
       haetaan: 'Hämtar…', eiOnnistu: 'Kontrollen misslyckades.', verkko: 'Kontrollen misslyckades. Kontrollera nätverksanslutningen och försök igen.',
@@ -93,7 +93,7 @@
     otsake.appendChild(ot); tulos.appendChild(otsake);
     if (d.tila !== 'valmis') { var dl0 = el('dl'); [[S.kentat[0], d.tunnus], [S.kentat[1], aika(d.varattu)]].forEach(function (r) { dl0.appendChild(el('dt', r[0])); dl0.appendChild(el('dd', r[1])); }); tulos.appendChild(dl0); return; }
     var ruudut = el('div', null, 'lukuruutu');
-    if (d.kuntoPct !== null && d.kuntoPct !== undefined) { var k1 = el('div', null, 'kortti'); k1.appendChild(el('b', luku(d.kuntoPct, 1) + ' %')); k1.appendChild(el('span', S.kunto)); ruudut.appendChild(k1); }
+    if (d.kuntoPct !== null && d.kuntoPct !== undefined) { var k1 = el('div', null, 'kortti'); k1.appendChild(el('b', luku(d.kuntoPct, 1) + ' %')); k1.appendChild(el('span', d.kuntoLahde === 'mitattu' ? S.kuntoMitattu : d.kuntoLahde === 'akunhallinta' ? S.kuntoArvio : S.kunto)); ruudut.appendChild(k1); }
     if (d.kapasiteettiKwh) { var k2 = el('div', null, 'kortti'); k2.appendChild(el('b', luku(d.kapasiteettiKwh, 1) + ' kWh')); k2.appendChild(el('span', S.kapasiteetti)); ruudut.appendChild(k2); }
     if (ruudut.childNodes.length) tulos.appendChild(ruudut);
     var dl = el('dl');

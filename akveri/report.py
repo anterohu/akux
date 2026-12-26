@@ -973,8 +973,9 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         return cell
 
     if soh is not None:
-        lahde_txt = {"Akunhallinnan arvio": f"{_BRAND['gen']} akunhallinta"}.get(summ.get("kunto_lahde"),
-                                                                    summ.get("kunto_lahde") or "")
+        # Lähde kerrotaan aina: akunhallinnan arviota ei voi esittää mitattuna kuntona
+        lahde_txt = {"Akunhallinnan arvio": f"{_BRAND['gen']} akunhallinnan arvio, ei mitattu"}.get(
+            summ.get("kunto_lahde"), ("Mitattu: " + summ["kunto_lahde"]) if summ.get("kunto_lahde") else "")
         cap_pct = summ.get("epavarmuus_pct") if summ.get("kunto_lahde") != "Akunhallinnan arvio" else None
         caption = lahde_txt + (f"  ·  ±{fmt(cap_pct)} %-yks." if cap_pct else "")
     else:

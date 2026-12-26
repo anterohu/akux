@@ -55,6 +55,11 @@ RYHMAT = {
 }
 
 KUNTO_TUNNISTEET = (M_SOH,)
+# MG:n akunhallinnan kuntoarvio pysyy usein 100 %:ssa pitkään ja muuttuu porrastetusti (tarkkuus noin ±3 %).
+# 100 %:n lukemaa ei käytetä kuntona; pienempi lukema näytetään akunhallinnan arviona, ei mitattuna kuntona.
+SOH_JUMISSA_YLI = 99.5
+SOH_HUOM = ("{gen} akunhallinnan kuntoarvio muuttuu porrastetusti, ja sen tarkkuus on noin ±3 %. Akun kunto on "
+            "akunhallinnan arvio, ei mitattu. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.")
 TUNNISTEET = [M_V, M_I, M_SOC_RAW, M_SOC_UI, M_TEMP, M_CMAX, M_CMIN, M_BLK0, M_SOH, M_ODO, M_VIN]
 PAKOLLISET = [M_V, M_I, M_BLK0, M_SOH]
 KUVAUS = {

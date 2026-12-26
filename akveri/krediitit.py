@@ -419,6 +419,9 @@ class Krediitit:
             "merkki": v.get("merkki") or ajo.get("merkki") or "", "malli": v.get("malli") or ajo.get("malli") or "",
             "vin": (ajo.get("vin") or v.get("vin") or "").upper(),
             "mittarilukema": t.get("mittarilukema"), "kunto_pct": y.get("kunto_pct"), "kapasiteetti_kwh": y.get("kapasiteetti_kwh"),
+            # Tarkistussivulla kerrotaan, onko kunto mitattu vai akunhallinnan arvio
+            "kunto_lahde": (None if y.get("kunto_pct") is None else
+                            "akunhallinta" if y.get("kunto_lahde") == "Akunhallinnan arvio" else "mitattu"),
             "mitattu": aloitettu, "paattynyt": t.get("paattynyt"),
             "raporttinumero": f"{time.strftime('%Y', time.localtime(aloitettu))}-{int(t['id']):05d}",
             "mittaustyyppi": t.get("tyyppi") or "",

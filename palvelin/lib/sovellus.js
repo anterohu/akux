@@ -469,6 +469,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       vinTiiviste: VIN_RE.test(vin) ? tiiviste('AKVERI-VIN|' + vin) : '',
       mittarilukema: lukuTaiNull(y.mittarilukema, 0, 3000000),
       kuntoPct: lukuTaiNull(y.kunto_pct, 0, 150),
+      // Kunnon lähde: mitattu tai akunhallinnan arvio (vanhat ohjelmaversiot eivät kerro: tyhjä)
+      kuntoLahde: ['mitattu', 'akunhallinta'].includes(y.kunto_lahde) ? y.kunto_lahde : '',
       kapasiteettiKwh: lukuTaiNull(y.kapasiteetti_kwh, 0, 400),
       mitattu: lukuTaiNull(y.mitattu, 1.5e9, 4e9),
       paattynyt: lukuTaiNull(y.paattynyt, 1.5e9, 4e9),
@@ -500,7 +502,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (t.tila === 'poistettu') ulos.poistonSyy = 'Raportin tiedot on poistettu.';
     if (t.tila === 'valmis') Object.assign(ulos, {
       tyyppi: r.tyyppi, merkki: r.merkki, malli: r.malli, vin: r.vinAlku ? `${r.vinAlku}········${r.vinLoppu}` : '',
-      mittarilukema: r.mittarilukema, kuntoPct: r.kuntoPct, kapasiteettiKwh: r.kapasiteettiKwh, mitattu: r.mitattu, paattynyt: r.paattynyt,
+      mittarilukema: r.mittarilukema, kuntoPct: r.kuntoPct, kuntoLahde: r.kuntoLahde || '', kapasiteettiKwh: r.kapasiteettiKwh, mitattu: r.mitattu, paattynyt: r.paattynyt,
       raporttinumero: r.raporttinumero, tarkiste: r.tarkiste.slice(0, 16), versio: r.versio, suorittaja: r.suorittaja || '', riippumaton: r.riippumaton
     });
     if (vinKysely && t.tila === 'valmis' && r.vinTiiviste) {

@@ -313,13 +313,23 @@ def test_raportti_kertoo_miksi_kuntoa_ei_saatu():
     r = {"yhteenveto": {"kunto_pct": None}, "purku": {"valmis": False, "syy": "Varaustila laski vain 4 %-yksikköä."}}
     _kunto_puuttuu(r, "ajotesti", [])
     assert r["yhteenveto"]["kunto_puuttuu"].startswith("Varaustila laski vain 4")
-    assert "kapasiteettimittauksella tai ajotestillä" in r["yhteenveto"]["kunto_puuttuu"]
+    assert "kapasiteettimittauksella tai täydellä akkutestillä" in r["yhteenveto"]["kunto_puuttuu"]
     r = {"yhteenveto": {"kunto_pct": None}}
     _kunto_puuttuu(r, "kuormitus", [])
     assert r["yhteenveto"]["kunto_puuttuu"].startswith("Tämä testi ei mittaa akun kuntoa.")
     r = {"yhteenveto": {"kunto_pct": 91.0}}
     _kunto_puuttuu(r, "pikatarkastus", [])
     assert "kunto_puuttuu" not in r["yhteenveto"]
+    # Tarkistuspalveluun kerrotaan, onko kunto mitattu vai akunhallinnan arvio (myyjä ei voi esittää arviota mittauksena)
+    import types
+    from akveri.krediitit import Krediitit
+    kr = types.SimpleNamespace(storage=types.SimpleNamespace(vehicle=lambda _v: {}))
+    for lahde, odotettu in (("Akunhallinnan arvio", "akunhallinta"), ("Kapasiteettimittaus", "mitattu"),
+                            ("Ajotesti", "mitattu")):
+        t = {"id": 1, "tyyppi": "pikatarkastus", "tulos": {"yhteenveto": {"kunto_pct": 92.0, "kunto_lahde": lahde}}}
+        assert Krediitit.yhteenveto(kr, t)["kunto_lahde"] == odotettu
+    t = {"id": 1, "tyyppi": "kuormitus", "tulos": {"yhteenveto": {"kunto_pct": None}}}
+    assert Krediitit.yhteenveto(kr, t)["kunto_lahde"] is None
     # Liian lyhyt pika-ajotesti ei vahvista akunhallinnan arviota: raporttia ei rekisteröidä
     assert analysis.uskottavuus({"tyyppi": "pika_ajo", "yhteenveto": {"kunto_pct": 92.7}, "purku": {"valmis": False}})
     assert not analysis.uskottavuus({"tyyppi": "pika_ajo", "yhteenveto": {"kunto_pct": 92.7},

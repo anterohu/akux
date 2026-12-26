@@ -52,11 +52,13 @@ def test_hkmc_valmistenumero_luetaan():
     assert dec.state.vin == "KMHC851HFLU012345"
 
 
-def test_jumissa_oleva_kuntoarvio_tunnistetaan_vain_hkmc_alustalla():
-    assert analysis._soh_jumissa_alusta("hkmc", 100.0)
-    assert analysis._soh_jumissa_alusta("hkmc", 99.6)
-    assert not analysis._soh_jumissa_alusta("hkmc", 91.0)
-    for alusta in ("leaf", "meb", "mg", None, "m3", "sx"):
+def test_jumissa_oleva_kuntoarvio_tunnistetaan_vain_hkmc_ja_mg_alustalla():
+    # Hyundai, Kia ja MG: akunhallinnan 100 %:n lukema ei kerro todellista kuntoa (versio 1.0.10: myös MG)
+    for alusta in ("hkmc", "mg"):
+        assert analysis._soh_jumissa_alusta(alusta, 100.0)
+        assert analysis._soh_jumissa_alusta(alusta, 99.6)
+        assert not analysis._soh_jumissa_alusta(alusta, 91.0)
+    for alusta in ("leaf", "meb", None, "m3", "sx"):
         assert not analysis._soh_jumissa_alusta(alusta, 100.0), alusta
 
 

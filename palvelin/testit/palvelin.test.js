@@ -144,6 +144,12 @@ test('testilupa, rekisteröinti ja julkinen tarkistus', async (t) => {
   assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_pct: 93.5 } } })).status, 200);
   v = (await pyynto('/api/v1/vahvistus/' + lupa.tunnus)).d;
   assert.equal(v.kuntoPct, 93.5); assert.ok(v.paivitetty);
+  assert.equal(v.kuntoLahde, '', 'vanha ohjelmaversio ei kerro kunnon lähdettä');
+  // Tarkistussivu kertoo, onko kunto mitattu vai akunhallinnan arvio; muu arvo ei kelpaa
+  for (const [lahde, odotettu] of [['akunhallinta', 'akunhallinta'], ['mitattu', 'mitattu'], ['keksitty', '']]) {
+    assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_lahde: lahde } } })).status, 200);
+    assert.equal((await pyynto('/api/v1/vahvistus/' + lupa.tunnus)).d.kuntoLahde, odotettu);
+  }
   // Rekisteröityä lupaa ei voi perua
   assert.equal((await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus } })).status, 409);
   assert.equal((await pyynto('/api/v1/vahvistus/AK0000000000')).d.loytyi, false);

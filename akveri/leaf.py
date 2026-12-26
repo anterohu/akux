@@ -62,7 +62,8 @@ OHJE = {"liitin": "OBD-II-diagnostiikkaliitin",
         "varmistettu": False}
 SOH_HUOM = ("{gen} akunhallinta ilmoittaa akun jäljellä olevan kapasiteetin ampeeritunteina (40 ja 62 kWh:n "
             "akuissa myös kuntoprosenttina). Akunhallinnan täyden akun energia on laskettu tästä ja mallin "
-            "ilmoitetusta kapasiteetista.")
+            "ilmoitetusta kapasiteetista. Jos akunhallinta on nollattu huollossa, lukema voi näyttää todellista "
+            "parempaa kuntoa. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.")
 
 
 def requests_for(model: dict) -> tuple[list, list]:

@@ -548,8 +548,8 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     if soh_jumissa:
         res["huomiot"].append(
             "Tämän merkin akunhallinta ilmoittaa akun kunnoksi 100 % pitkään, vaikka akun kapasiteetti olisi jo "
-            "alentunut. Lukemaa ei siksi käytetä tässä raportissa. Akun todellinen kunto saadaan "
-            "kapasiteettimittauksella, jossa akkuun ladattu energia mitataan auton omista energialaskureista.")
+            "alentunut. Lukemaa ei siksi käytetä tässä raportissa. Tarkin kunto saadaan kapasiteettimittauksella "
+            "tai täydellä akkutestillä.")
 
     # -- elinkaari ------------------------------------------------------
     dis = last.get("total_discharge_kwh")
@@ -580,7 +580,8 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     if tyyppi == "pikatarkastus":
         _analyze_quick(res, snaps, samples, meta)
         res["huomiot"].append("Pikatarkastus ei mittaa kapasiteettia. Akun kunto ja kapasiteetti ovat akunhallinnan "
-                              "ilmoittamia arvoja. Mitattu kapasiteetti saadaan ajotestillä tai kapasiteettimittauksella.")
+                              "ilmoittamia arvoja. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä "
+                              "akkutestillä.")
     elif tyyppi in ("kapasiteetti", "taysi"):
         _analyze_capacity(res, snaps, samples, meta, chem_key, ref_kwh, nfp, buffer)
     else:
@@ -661,7 +662,7 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     return res
 
 
-KUNTO_OHJE = "Akun kunto saadaan kapasiteettimittauksella tai ajotestillä täydestä akusta."
+KUNTO_OHJE = "Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä."
 
 
 def _kunto_puuttuu(res: dict, tyyppi: str, rejected: list) -> None:

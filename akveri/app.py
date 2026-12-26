@@ -221,7 +221,12 @@ class App:
             from . import kokemukset  # noqa: PLC0415
             kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"))
             raise RuntimeError("Tämä auto ei ilmoita akun kuntoa, joten tämä mittaus ei anna tulosta. "
-                               "Akun kunto saadaan kapasiteettimittauksella.")
+                               "Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.")
+        if kw.get("tyyppi") in ("pikatarkastus", "pika_ajo") and self.kunto_jumissa():
+            # Akunhallinnan lukema ei kerro todellista kuntoa (esim. 100 % vuosia): raportilla ei saa voida esittää
+            # sitä akun kuntona, joten testiä ei aloiteta eikä krediittejä veloiteta.
+            raise RuntimeError("Tämän auton akunhallinta ilmoittaa akun kunnoksi 100 %, mikä ei kerro todellista "
+                               "kuntoa. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.")
         try:
             lupa = self.krediitit.varaa(VERSIO, platform_name(), str(kw.get("tyyppi") or ""))
         except krediittimoduuli.PalveluVirhe as e:
@@ -255,6 +260,12 @@ class App:
         # Kuntotiedot on kysytty vähintään kahdesti, eikä niistä saatu kuntoa (ei vastausta, kielto tai mahdoton arvo).
         kysytty = all(sum((tilasto.get(c) or [0, 0])[:2]) >= 2 for c in tunnisteet)
         return kysytty and self.decoder.state.nfp_kwh is None
+
+    def kunto_jumissa(self) -> bool:
+        """Akunhallinnan kuntolukema on merkille tyypillisesti jumissa (alustamoduulin SOH_JUMISSA_YLI)."""
+        from .analysis import _soh_jumissa_alusta  # noqa: PLC0415
+        st = self.decoder.state
+        return _soh_jumissa_alusta(st.platform, st.bms_soh_pct)
 
     def live_kunto_sallittu(self) -> bool:
         src = self.source

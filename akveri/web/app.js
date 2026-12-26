@@ -550,7 +550,7 @@ views.yleiskuva = {
         stat("Akun kunto", "–", "%", "Näkyy mittauksen aikana ja raportissa")] : [
         stat("Täyden akun energia", L.nfp_kwh != null ? n(L.nfp_kwh) : "–", "kWh", L.kyselyalusta ? "Akunhallinnan kuntoarviosta" : "Teslan akunhallinta"),
         L.soh_jumissa
-          ? stat("Akunhallinnan kunto", n(L.bms_soh_pct), "%", "Akunhallinnan oma lukema, ei todellinen kunto. Kunto saadaan kapasiteettimittauksella.")
+          ? stat("Akunhallinnan kunto", n(L.bms_soh_pct), "%", "Akunhallinnan oma lukema, ei todellinen kunto. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.")
           : stat("Akun kunto", soh != null ? n(soh) : "–", "%", L.viite_kwh ? `Uutena ${n(L.viite_kwh)} kWh, ${esc(L.viite_lahde || "")}` : "Alkuperäistä kapasiteettia ei tiedetä")]),
       L.kunto_piilotettu
         ? stat("Kennoryhmät", L.bricks_seen ? `${L.bricks_seen}/${L.brick_count || "–"}` : "–", "", "Jännite-ero näkyy mittauksen aikana ja raportissa")
