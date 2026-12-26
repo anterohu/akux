@@ -127,6 +127,13 @@ def _katko(app, src, sim_s):
     src._cb = cb
 
 
+def _alku_soc(car):
+    """Täysi akku. MG:n akunhallinta ilmoittaa varauksen käyttöalueen sisällä (esim. 2,5–93 %): simuloitua akkua ei
+    ladata käyttöalueen yläpuolelle, koska oikea auto ei koskaan lataa sen yli."""
+    ik = (_hk(car) or {}).get("soc_ikkuna")
+    return min(0.97, ik[1] / 1000 - 0.01) if ik else 0.97
+
+
 def kaikki_tilanteet(car, tmp):
     nimi = ESITTELYAUTOT[car]["nimi"]
     pm = polled.for_model(_hk(car))
@@ -134,7 +141,7 @@ def kaikki_tilanteet(car, tmp):
     accel = 200 if laskurit else 60
     print(f"== {nimi} ({'energialaskurit' if laskurit else 'jännite ja virta'})")
     app = _app(tmp)
-    src = _sim(car, soc=0.97, accel=accel, weak_cell=None)
+    src = _sim(car, soc=_alku_soc(car), accel=accel, weak_cell=None)
     tid = _start(app, src, "ajotesti")
     _phase(app, "ajo", 300)
     # 1. Ajo ja yhteyskatko kesken ajon (sim. 120 s): laskureilla siltautetaan, ilman niitä jakso päättyy
