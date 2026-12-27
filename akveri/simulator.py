@@ -188,13 +188,14 @@ class BatterySimulator(Source):
                 self.current = -p * 1000 / v_est
         elif self.mode == "charge":
             smax = max(socs)
-            if smax >= 0.999 or self.full_complete:
+            yla = getattr(self, "soc_yla", 0.999)    # akunhallinta lopettaa latauksen käyttöalueen ylärajalla
+            if smax >= yla or self.full_complete:
                 self.current = 0.0
                 self.full_complete = True
             else:
                 p = self.charge_kw
-                if smax > 0.93:                       # vakiojännitevaihe
-                    p *= max(0.15, (0.999 - smax) / 0.069)
+                if smax > yla - 0.069:                # vakiojännitevaihe
+                    p *= max(0.15, (yla - smax) / 0.069)
                 self.current = -p * 1000 / v_est
         elif self.mode == "park":
             self.current = self.lepo_a + self.rng.uniform(-0.05, 0.05)
@@ -547,6 +548,8 @@ class MgSimulator(HkmcSimulator):
         self.model = model or {}
         self.g = mg.ryhma(self.model) if self.model else mg.RYHMAT["mg4"]
         self.soc_ikkuna = tuple(self.model.get("soc_ikkuna") or (25.0, 930.0))
+        # Oikea MG lopettaa latauksen akunhallinnan käyttöalueen ylärajalle (näytöllä 100 %)
+        self.soc_yla = min(0.999, self.soc_ikkuna[1] / 1000 + 0.004)
 
     def _hv_frame(self, pack_v, cur):
         from . import mg

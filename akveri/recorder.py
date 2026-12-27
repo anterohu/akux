@@ -946,7 +946,10 @@ class Recorder:
              "ner": st.nominal_remaining_kwh, "nfp": st.nfp_kwh, "laskurit": st.counters_raw,
              "km": st.odometer_km, "v": st.pack_v, "t_min": st.temp_min, "t_max": st.temp_max,
              "e_in": self.e_in, "e_out": self.e_out, "i2_out": self.i2_out, "i2_in": self.i2_in,
-             "ah_in": self.ah_in, "ah_out": self.ah_out, "aukot_s": self.aukot_s, "lp": _cnt(st)}
+             "ah_in": self.ah_in, "ah_out": self.ah_out, "aukot_s": self.aukot_s, "lp": _cnt(st),
+             # Energia (lataus − purku), joka on mitattu viimeisimmän elinkaarilaskurien lukeman jälkeen. Laskurit
+             # päivittyvät harvoin, joten jakson päätepisteen laskurilukemaa korjataan tällä.
+             "lp_ika_kwh": ((self.e_in - self.e_out) - self._cnt_e) if self._cnt_prev is not None else None}
         if extra:
             m.update(extra)
         return m

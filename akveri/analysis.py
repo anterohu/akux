@@ -615,8 +615,11 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
         res["itsepurkaus"] = ext.analyze_self_discharge(meta, chem_key)
 
     # Raportin päätulos: täydessä testissä yhdistetty, ajotestissä purkumittaus
-    cands = {"taysi": [(res.get("yhdistetty"), "Täysi akkutesti"), (res.get("kapasiteetti"), "Kapasiteettimittaus"),
-                       (res.get("purku"), "Ajotesti")],
+    _yh = res.get("yhdistetty") or {}
+    cands = {"taysi": ([(_yh, "Täysi akkutesti")] if _yh.get("valmis") and not _yh.get("yhtapitavat") else
+                       # Ristiriitaiset lataus- ja purkumittaus: kumpaakaan ei käytetä yksinään päätuloksena
+                       [(res.get("yhdistetty"), "Täysi akkutesti"), (res.get("kapasiteetti"), "Kapasiteettimittaus"),
+                        (res.get("purku"), "Ajotesti")]),
              "ajotesti": [(res.get("purku"), "Ajotesti")],
              "kapasiteetti": [(res.get("kapasiteetti"), "Kapasiteettimittaus")]}.get(tyyppi, [])
     # Pika-ajotesti ei anna kuntoprosenttia: lyhyen ajon varaustilan muutos ei riitä tarkkaan tulokseen.
@@ -1015,6 +1018,12 @@ def _analyze_capacity(res, snaps, samples, meta, chem_key, ref_kwh, nfp, buffer)
         return
 
     n = res["ajoneuvo"]["kennoryhmat"] or 96
+    if ah_net > 0 and e_term > 0:
+        # Sarjaan kytkettyjen kennojen määrä tarkistetaan mitatusta keskijännitteestä. Osa akunhallinnoista
+        # ilmoittaa kennot lohkoittain (MG), jolloin ryhmien määrä ei ole sarjakennojen määrä.
+        n_mit = e_term * 1000 / ah_net / profiles.mean_ocv(chem_key, soc0, soc1)
+        if abs(n_mit - n) / n > 0.15:
+            n = round(n_mit)
     ah_full = ah_net / dsoc * 100
     v_low = profiles.mean_ocv(chem_key, 0, soc0) * n
     v_high = profiles.mean_ocv(chem_key, soc1, 100) * n

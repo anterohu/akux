@@ -125,8 +125,12 @@ def _jakso(A: dict, L: dict) -> dict | None:
         return None
     cd = _counter_delta(A.get("laskurit"), L.get("laskurit"))
     integ = (L.get("e_out", 0) - A.get("e_out", 0)) - (L.get("e_in", 0) - A.get("e_in", 0))
+    korjaus = 0.0
+    if cd and A.get("lp_ika_kwh") is not None and L.get("lp_ika_kwh") is not None:
+        # Laskurilukemat ovat päätepisteissä eri ikäisiä: lukeman jälkeen mitattu energia lisätään purkuun
+        korjaus = A["lp_ika_kwh"] - L["lp_ika_kwh"]
     return {"soc0": soc0, "soc1": soc1, "dsoc": soc0 - soc1, "cd": cd, "integ": integ,
-            "net": (cd[0] - cd[1]) if cd else integ,
+            "net": (cd[0] - cd[1] + korjaus) if cd else integ, "korjaus": korjaus,
             "i2": L.get("i2_out", 0) - A.get("i2_out", 0),
             "kesto": (L.get("t") or 0) - (A.get("t") or 0),
             "aukot": max(0.0, (L.get("aukot_s") or 0) - (A.get("aukot_s") or 0)),
@@ -183,7 +187,7 @@ def analyze_discharge(res: dict, meta: dict, chem: str, n_bricks: int, ref_kwh, 
     cd = (sum(j["cd"][0] for j in jaksot), sum(j["cd"][1] for j in jaksot)) if kaikki_cd else None
     integ = sum(j["integ"] for j in jaksot)
     if cd:
-        net = cd[0] - cd[1]
+        net = cd[0] - cd[1] + sum(j.get("korjaus", 0.0) for j in jaksot)
         out.update(purku_kwh=cd[0], palautus_kwh=cd[1], lahde="Teslan elinkaaren energialaskurit")
     else:
         net = sum(j["net"] for j in jaksot)
@@ -312,7 +316,9 @@ def combine(charge: dict, discharge: dict, ref_kwh) -> dict | None:
         val = (cc * w1 + cd * w2) / (w1 + w2)
         u = 1 / math.sqrt(w1 + w2)
     else:
-        val, u = cc, uc            # ristiriidassa käytetään tarkempaa latausmittausta
+        # Ristiriidassa käytetään latausmittausta, mutta epävarmuus kattaa mittausten eron: kahden riippumattoman
+        # mittauksen ristiriitaa ei esitetä tarkkana tuloksena.
+        val, u = cc, max(uc, abs(diff) / 2)
     out = {"valmis": True, "taysi_kwh": val, "epavarmuus_kwh": u, "lataus_kwh": cc, "purku_kwh": cd,
            "ero_kwh": diff, "ero_pct": diff / cc * 100, "raja_kwh": limit, "yhtapitavat": agree,
            "laatu_luokka": "Hyvä" if agree and charge.get("laatu_luokka") == "Hyvä" else

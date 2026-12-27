@@ -245,6 +245,10 @@ def taysi_tauolla(car, tmp):
     t = _valmis(app, tid, 600)
     r = t["tulos"]
     pt = r.get("paatulos") or {}
+    for k_ in ("kapasiteetti", "purku", "yhdistetty"):
+        x = r.get(k_) or {}
+        print(f"      {k_}:", {k: x.get(k) for k in ("valmis", "taysi_kwh", "epavarmuus_kwh", "soc_alku", "soc_loppu",
+                                                     "dsoc", "soc_muutos", "jaksot", "laatu_luokka", "katkot_kwh")})
     assert pt.get("valmis"), r["huomiot"]
     _within(f"{car} täysi akkutesti tauolla", pt["taysi_kwh"], pt["epavarmuus_kwh"], src.nfp, 0.03 * src.nfp)
     assert not analysis.uskottavuus(r)
