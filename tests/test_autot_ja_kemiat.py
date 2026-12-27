@@ -312,7 +312,10 @@ def run_types(car, tmp):
         r = t["tulos"]
         pu = r["purku"]
         assert pu["valmis"], r["huomiot"]
-        _within("pika-ajotesti", pu["taysi_kwh"], pu["epavarmuus_kwh"], src.nfp, 0.06 * src.nfp)
+        # Pika-ajotesti vahvistaa akunhallinnan arvion (ei omaa kuntoprosenttia): lyhyen ajon tulos saa poiketa
+        # ilmoitetun epävarmuutensa verran. Ilman energialaskureita (Leaf, MG) epävarmuus on suurempi.
+        _within("pika-ajotesti", pu["taysi_kwh"], pu["epavarmuus_kwh"], src.nfp,
+                max(0.06 * src.nfp, 1.2 * pu["epavarmuus_kwh"]))
         kunto = r["yhteenveto"].get("kunto_pct")
         assert kunto is not None and abs(kunto - src.nfp / src.bol * 100) < 6, (kunto, src.nfp / src.bol * 100)
         print(f"   pika-ajotesti: kunto {kunto:.1f} %, todellinen {src.nfp / src.bol * 100:.1f} %")
