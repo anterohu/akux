@@ -21,15 +21,15 @@ const KIELET = {
     mitenOtsikko: 'Näin se toimii',
     vaiheet: [['Kytke lukulaite', 'Pieni lukulaite kytketään auton OBD-liitäntään ja yhdistetään puhelimeen.'], ['Tee mittaus', 'Sovellus neuvoo vaihe vaiheelta.'], ['Saat raportin', 'Raportissa on akun kunto ja QR-koodi, jolla ostaja voi tarkistaa sen.']],
     tarvitsetOtsikko: 'Mitä tarvitset',
-    tarvitset: ['Android-puhelin (Android 10 tai uudempi)', 'OBDLink-lukulaite: MX+, LX, EX tai SX', 'Teslaan lisäksi mallille sopiva OBD-välikaapeli. Muissa merkeissä lukulaite kytketään suoraan.', 'Sähköauto, esimerkiksi:'],
+    tarvitset: ['Android-puhelin (Android 10 tai uudempi)', 'OBD-lukulaite, suositus OBDLink EX', 'Teslaan lisäksi mallille sopiva OBD-välikaapeli. Muissa merkeissä lukulaite kytketään suoraan.', 'Sähköauto, esimerkiksi:'],
     kaapelit: {
       otsikko: 'Lukulaite ja kaapelit',
-      johdanto: 'Akun tiedot luetaan auton OBD-liitännästä OBDLink-lukulaitteella. Useimpiin autoihin lukulaite kytketään suoraan. Teslaan tarvitaan lisäksi mallille sopiva välikaapeli.',
+      johdanto: 'Akun tiedot luetaan auton OBD-liitännästä lukulaitteella. Useimpiin autoihin lukulaite kytketään suoraan. Teslaan tarvitaan lisäksi mallille sopiva välikaapeli.',
       laiteOtsikko: 'Lukulaite',
       laitteet: [
-        ['OBDLink MX+ tai LX (Bluetooth)', 'Suositus puhelimelle. Puhelimen voi pitää laturissa koko mittauksen ajan.'],
-        ['OBDLink EX tai SX (USB)', 'Kytketään puhelimeen USB-C-sovittimella (OTG). Pitkässä mittauksessa sovittimessa pitää olla latausportti (PD).'],
-        ['Ei käy', 'Tavalliset ELM327-lukulaitteet eivät ole riittävän nopeita. OBDLink CX:ää ei vielä tueta.']
+        ['OBDLink EX (USB), varmistettu', 'Suosittelemme. Kytketään puhelimeen USB-C-sovittimella (OTG). Pitkässä mittauksessa sovittimessa pitää olla latausportti (PD).'],
+        ['Kokeelliset', 'Muut OBDLink-mallit (MX+, LX, SX), Vgate vLinker, ELS27 ja ELM327-yhteensopivat lukulaitteet. Käyttö on käyttäjän vastuulla. AKVERI tarkistaa tiedonsiirron jokaisessa mittauksessa ja keskeyttää mittauksen, jos tiedot eivät tule luotettavasti.'],
+        ['Ei käy', 'Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä (esimerkiksi OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta.']
       ],
       autoOtsikko: 'Kytkentä autoon',
       autot: [
@@ -65,15 +65,15 @@ const KIELET = {
     mitenOtsikko: 'How it works',
     vaiheet: [['Plug in the reader', 'A small reader plugs into the car’s OBD port and connects to your phone.'], ['Run the check', 'The app guides you step by step.'], ['Get the report', 'The report shows battery health and a QR code the buyer can scan to verify it.']],
     tarvitsetOtsikko: 'What you need',
-    tarvitset: ['Android phone (Android 10 or newer)', 'OBDLink reader: MX+, LX, EX or SX', 'For a Tesla, also an OBD adapter cable for the model. On other makes the reader plugs in directly.', 'An electric car, for example:'],
+    tarvitset: ['Android phone (Android 10 or newer)', 'OBD reader, OBDLink EX recommended', 'For a Tesla, also an OBD adapter cable for the model. On other makes the reader plugs in directly.', 'An electric car, for example:'],
     kaapelit: {
       otsikko: 'Reader and cables',
-      johdanto: 'Battery data is read from the car’s OBD port with an OBDLink reader. On most cars the reader plugs in directly. A Tesla also needs an adapter cable that fits the model.',
+      johdanto: 'Battery data is read from the car’s OBD port with an OBD reader. On most cars the reader plugs in directly. A Tesla also needs an adapter cable that fits the model.',
       laiteOtsikko: 'Reader',
       laitteet: [
-        ['OBDLink MX+ or LX (Bluetooth)', 'Recommended for phones. The phone can stay on its charger for the whole test.'],
-        ['OBDLink EX or SX (USB)', 'Connects to the phone with a USB-C adapter (OTG). For long tests the adapter needs a charging port (PD).'],
-        ['Not suitable', 'Ordinary ELM327 readers are not fast enough. OBDLink CX is not supported yet.']
+        ['OBDLink EX (USB), verified', 'Recommended. Connects to the phone with a USB-C adapter (OTG). For long tests the adapter needs a charging port (PD).'],
+        ['Experimental', 'Other OBDLink models (MX+, LX, SX), Vgate vLinker, ELS27 and ELM327-compatible readers. Used at the user’s own responsibility. AKVERI checks the data transfer in every test and stops the test if the data does not come through reliably.'],
+        ['Not suitable', 'Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Readers that only use Bluetooth Low Energy (for example the OBDLink CX) and Wi-Fi readers are not supported.']
       ],
       autoOtsikko: 'Connecting to the car',
       autot: [
@@ -109,15 +109,15 @@ const KIELET = {
     mitenOtsikko: 'Så fungerar det',
     vaiheet: [['Anslut läsaren', 'En liten läsare ansluts till bilens OBD-uttag och kopplas till telefonen.'], ['Gör testet', 'Appen guidar dig steg för steg.'], ['Få rapporten', 'Rapporten visar batterihälsan och en QR-kod som köparen kan skanna för att verifiera den.']],
     tarvitsetOtsikko: 'Det här behöver du',
-    tarvitset: ['Android-telefon (Android 10 eller nyare)', 'OBDLink-läsare: MX+, LX, EX eller SX', 'För Tesla dessutom en OBD-adapterkabel för modellen. På andra märken ansluts läsaren direkt.', 'En elbil, till exempel:'],
+    tarvitset: ['Android-telefon (Android 10 eller nyare)', 'OBD-läsare, OBDLink EX rekommenderas', 'För Tesla dessutom en OBD-adapterkabel för modellen. På andra märken ansluts läsaren direkt.', 'En elbil, till exempel:'],
     kaapelit: {
       otsikko: 'Läsare och kablar',
-      johdanto: 'Batteridata läses från bilens OBD-uttag med en OBDLink-läsare. På de flesta bilar ansluts läsaren direkt. En Tesla behöver dessutom en mellankabel som passar modellen.',
+      johdanto: 'Batteridata läses från bilens OBD-uttag med en OBD-läsare. På de flesta bilar ansluts läsaren direkt. En Tesla behöver dessutom en mellankabel som passar modellen.',
       laiteOtsikko: 'Läsare',
       laitteet: [
-        ['OBDLink MX+ eller LX (Bluetooth)', 'Rekommenderas för telefon. Telefonen kan ligga på laddning under hela testet.'],
-        ['OBDLink EX eller SX (USB)', 'Ansluts till telefonen med en USB-C-adapter (OTG). Vid långa tester behöver adaptern en laddningsport (PD).'],
-        ['Passar inte', 'Vanliga ELM327-läsare är inte tillräckligt snabba. OBDLink CX stöds inte ännu.']
+        ['OBDLink EX (USB), verifierad', 'Rekommenderas. Ansluts till telefonen med en USB-C-adapter (OTG). Vid långa tester behöver adaptern en laddningsport (PD).'],
+        ['Experimentella', 'Andra OBDLink-modeller (MX+, LX, SX), Vgate vLinker, ELS27 och ELM327-kompatibla läsare. Används på användarens eget ansvar. AKVERI kontrollerar dataöverföringen vid varje test och avbryter testet om uppgifterna inte kommer fram tillförlitligt.'],
+        ['Passar inte', 'Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.']
       ],
       autoOtsikko: 'Anslutning till bilen',
       autot: [
@@ -161,9 +161,9 @@ const valikkonappi = (t, kielet) => `<span class="kielet mobiili-kielet" role="g
 // Krediitit hyllyllä (hallinnan asetus): sivustolla ei puhuta hinnoista eikä krediiteistä. Palvelin näyttää silloin
 // <sivu>.hylly.html-version (ks. server.js). Kolmas peruste korvataan, ja Hinta-osio ja sen valikkokohta jäävät pois.
 const HYLLY_PERUSTE = {
-  fi: ['Toimii puhelimella', 'Mittaus tehdään Android-puhelimella ja OBDLink-lukulaitteella.'],
-  en: ['Works on your phone', 'The test is done with an Android phone and an OBDLink adapter.'],
-  sv: ['Fungerar med mobilen', 'Testet görs med en Android-telefon och en OBDLink-adapter.']
+  fi: ['Toimii puhelimella', 'Mittaus tehdään Android-puhelimella ja OBD-lukulaitteella.'],
+  en: ['Works on your phone', 'The test is done with an Android phone and an OBD reader.'],
+  sv: ['Fungerar med mobilen', 'Testet görs med en Android-telefon och en OBD-läsare.']
 };
 const hyllyTiedosto = (tiedosto) => tiedosto.replace(/\.html$/, '.hylly.html');
 

@@ -77,6 +77,7 @@ ESITTELYAUTOT = {
 class BatterySimulator(Source):
     name = "Esittelytila"
     simulated = True
+    laatuseula = False    # simulaattori ei ole lukulaite: seula vain, kun testi sen erikseen kytkee
 
     def __init__(self, *, soc: float = 0.12, nfp_kwh: float = 75.6, bol_kwh: float = 80.5,
                  cells: int = 96, accel: float = 1.0, temp_c: float = 21.0,

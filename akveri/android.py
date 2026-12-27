@@ -1,6 +1,6 @@
 """Android-käynnistys. Sovellus kutsuu start()-funktiota taustapalvelusta.
 
-USB-yhteys OBDLink-sovittimeen kulkee Androidin USB-rajapinnan kautta
+USB- ja Bluetooth-yhteys lukulaitteeseen kulkee Androidin USB-rajapinnan kautta
 (UsbBridge-luokka sovelluksessa). Tämä moduuli tarjoaa sille saman rajapinnan
 kuin pyserial-kirjasto, joten mittauskoodi on sama kuin tietokoneella.
 """
@@ -72,13 +72,18 @@ def list_ports():
     except Exception:  # noqa: BLE001
         return []
     out = []
+    from . import sovittimet
     for d in map(str, devs):
         if d.startswith("Bluetooth: "):
-            if "OBDLINK" not in d.upper():
+            nimi = d[len("Bluetooth: "):].rsplit(" ", 1)[0].strip()
+            if not sovittimet.bt_sallittu(nimi):
                 continue          # muut paritetut Bluetooth-laitteet (kuulokkeet, auto, kello) eivät näy
-            out.append({"laite": d, "kuvaus": "Bluetooth", "todennakoinen": True})
+            out.append({"laite": d, "kuvaus": "Bluetooth", "todennakoinen": True, "nimi": nimi,
+                        "merkinta": sovittimet.merkinta(sovittimet.nimesta(nimi))})
         else:
-            out.append({"laite": d, "kuvaus": "USB-sovitin", "todennakoinen": True})
+            nimi = d.rsplit(" ", 1)[0].strip()
+            out.append({"laite": d, "kuvaus": "USB-sovitin", "todennakoinen": True, "nimi": nimi,
+                        "merkinta": sovittimet.merkinta(sovittimet.nimesta(nimi)) if sovittimet.nimesta(nimi) else ""})
     out.sort(key=lambda x: not x["todennakoinen"])
     return out
 

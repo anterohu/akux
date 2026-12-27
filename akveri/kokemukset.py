@@ -21,7 +21,7 @@ def _kansio(storage) -> Path:
     return k
 
 
-def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None) -> dict | None:
+def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> dict | None:
     """Kokoaa kokemuksen nykyisestä yhteydestä. None esittelytilassa tai ilman yhteyttä."""
     src = app.source
     if not src or src.simulated:
@@ -57,6 +57,13 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None) -> dict | None:
         "vuosimalli": int(vm) if str(vm or "").isdigit() else None,
         "vin_alku": vin[:8] if len(vin) == 17 else None,
         "sovitin": str((src.info or {}).get("sovitin") or "")[:60],
+        # Lukulaite ja tiedonsiirron laatu: kehitys näkee, millä lukulaitteilla mittaukset onnistuvat
+        "sovitin_malli": str((src.info or {}).get("malli") or "")[:20],
+        "sovitin_tuki": str((src.info or {}).get("tuki") or "")[:12],
+        "sovitin_perhe": str((src.info or {}).get("perhe") or "")[:4],
+        "laatu": _laatu(app, src),
+        "keskeytetty_sovitin": bool(_keskeytetty_sovitin(app)),
+        "syy": str(syy or "")[:300],
         "kunto_saatu": st.nfp_kwh is not None, "mittarilukema_autosta": bool(st.odometer_km), "vin_autosta": bool(st.vin),
         "kennoryhmat_autosta": st.brick_count or len(st.bricks) or 0,
         "kennoryhmat_mallissa": (model or {}).get("sarjakennot"),
@@ -67,10 +74,33 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None) -> dict | None:
     }
 
 
-def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None) -> None:
+def _laatu(app, src) -> dict:
+    out = {}
+    lt = getattr(src, "laatutilasto", None) or {}
+    for k in ("rivit", "roska", "ylivuodot"):
+        if isinstance(lt.get(k), int):
+            out[k] = lt[k]
+    vahti = getattr(app, "laatu", None)
+    v = (getattr(vahti, "viimeisin", None) or {}) if vahti is not None else {}
+    if v.get("tila"):
+        out["tila"] = str(v["tila"])[:10]
+    for k, x in (v.get("mittarit") or {}).items():
+        if k in ("hv_hz", "hv_max_vali_s", "roska_pct", "kysely_ok_pct") and isinstance(x, (int, float)):
+            out[k] = x
+    return out
+
+
+def _keskeytetty_sovitin(app) -> bool:
+    try:
+        return "keskeytetty_sovitin" in (app.recorder.marks or {})
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> None:
     """Tallentaa kokemuksen lähetettäväksi. Virhe ei koskaan estä mittausta."""
     try:
-        k = kokoa(app, tila, tyyppi, vehicle_id)
+        k = kokoa(app, tila, tyyppi, vehicle_id, syy)
         if k:
             (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
     except Exception:  # noqa: BLE001

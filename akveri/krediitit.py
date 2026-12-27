@@ -304,6 +304,12 @@ class Krediitit:
             vm = sorted({str(x) for x in vm if isinstance(x, str) and len(x) <= 40})[:300]
             if self.storage.settings().get("varmistetut_mallit") != vm:
                 self.storage.save_settings({"varmistetut_mallit": vm})
+        vs = t.get("varmistetutSovittimet")
+        if isinstance(vs, list):
+            # Oikeilla autoilla varmistetut lukulaitteet (hallinta): OBDLink EX on aina varmistettu (sovittimet.py)
+            vs = sorted({str(x).lower() for x in vs if isinstance(x, str) and len(x) <= 30})[:50]
+            if self.storage.settings().get("varmistetut_sovittimet") != vs:
+                self.storage.save_settings({"varmistetut_sovittimet": vs})
         return {"nykyinen": VERSIO, "vahimmaisversio": t.get("vahimmaisversio"), "uusin": t.get("uusinVersio") or "",
                 "paivitys_pakollinen": bool(t.get("vahimmaisversio")) and nyt < _versio(t["vahimmaisversio"]),
                 "paivitys_saatavilla": bool(t.get("uusinVersio")) and nyt < _versio(t["uusinVersio"]),
@@ -436,6 +442,9 @@ class Krediitit:
             "anonyymi_kayra": anonyymi_kayra(self.storage, t["id"]),
             "riippumaton": None if t.get("riippumaton") is None else bool(t["riippumaton"]),
             "mallin_tuki": ajo.get("tuki") or "kokeellinen",
+            # Lukulaite ja sen tuki mittaushetkellä (tarkistussivu)
+            "sovitin": str(((r.get("meta") or {}).get("sovitin") or {}).get("sovitin") or "")[:60],
+            "sovittimen_tuki": ((r.get("meta") or {}).get("sovitin") or {}).get("tuki") or None,
         }
 
     # ---- Tietosuoja: tilin tiedot, raportin poisto palvelusta ja tilin poisto (tietosuojaseloste)

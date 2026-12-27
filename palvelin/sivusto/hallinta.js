@@ -82,6 +82,21 @@
     return Object.keys(m).sort().map(function (k) { return m[k]; });
   }
 
+  function sovitinkokemukset(rivit) {
+    var m = {};
+    rivit.forEach(function (r) {
+      var k = (r.sovitin_malli || r.sovitin || '–') + '\u0000' + (r.alusta || '–');
+      var x = m[k] || (m[k] = { sovitin: r.sovitin_malli || r.sovitin || '–', tuki: r.sovitin_tuki || '', alusta: r.alusta || '–', n: 0, tilat: {}, estetty: 0, keskeytetty: 0, hz: [], ylivuodot: 0, roska: 0, rivit: 0 });
+      x.n++; x.tilat[r.tila] = (x.tilat[r.tila] || 0) + 1;
+      if (r.keskeytetty_sovitin) x.keskeytetty++;
+      if (r.tila === 'estetty' && r.syy && /luotettavasti|tarkistetaan|Autosta ei tule/.test(r.syy)) x.estetty++;
+      var l = r.laatu || {};
+      if (typeof l.hv_hz === 'number') x.hz.push(l.hv_hz);
+      x.ylivuodot += l.ylivuodot || 0; x.roska += l.roska || 0; x.rivit += l.rivit || 0;
+    });
+    return Object.keys(m).sort().map(function (k) { return m[k]; });
+  }
+
   function mallit(rivit) {
     var m = {};
     rivit.forEach(function (r) {
@@ -261,6 +276,19 @@
           return tr;
         });
       }).catch(virhe());
+      api('/kokemukset').then(function (d) {
+        var TILA2 = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty' };
+        taulu($('#sovitintaulu'), ['Lukulaite', 'Tuki', 'Alusta', '#Mittauksia', 'Lopputulokset', '#Laatuseula esti', '#Keskeytetty sovittimen takia', '#Virtatiedot Hz (pienin)', '#Ylivuodot', 'Rikkinäiset rivit'], sovitinkokemukset(d.rivit), function (m) {
+          var tr = el('tr'); solu(tr, m.sovitin); solu(tr, m.tuki || '–'); solu(tr, m.alusta);
+          solu(tr, String(m.n), 'luku');
+          solu(tr, Object.keys(m.tilat).map(function (t) { return (TILA2[t] || t) + ' ' + m.tilat[t]; }).join(', '));
+          solu(tr, String(m.estetty), 'luku'); solu(tr, String(m.keskeytetty), 'luku');
+          solu(tr, m.hz.length ? String(Math.min.apply(null, m.hz)).replace('.', ',') : '–', 'luku');
+          solu(tr, String(m.ylivuodot), 'luku');
+          solu(tr, m.rivit ? (Math.round(1000 * m.roska / m.rivit) / 10).toString().replace('.', ',') + ' %' : '–');
+          return tr;
+        });
+      }).catch(virhe());
       api('/kayrat').then(function (d) { $('#kayra-maara').textContent = 'Käyriä ' + d.rivit.length + '.'; }).catch(virhe());
       api('/kehitystiedostot').then(function (d) {
         taulu($('#kehitystaulu'), ['Aika', 'Merkki', 'Malli', 'Mittaus', 'Versio', '#Koko kt', ''], d.rivit, function (r) {
@@ -345,7 +373,7 @@
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
         $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; $('#as-myyntikoe').checked = !!a.myyntiTestitileille; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
-        $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || ''; $('#ve-mallit').value = (a.varmistetutMallit || []).join(', ');
+        $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || ''; $('#ve-mallit').value = (a.varmistetutMallit || []).join(', '); $('#ve-sovittimet').value = (a.varmistetutSovittimet || []).join(', ');
         asiakirjat = a.asiakirjat || {}; if (a.oletusasiakirjat) oletusasiakirjat = a.oletusasiakirjat; naytaAsiakirja();
         naytaHuolto(a.huoltotila); naytaPosti(a.posti);
       }).catch(virhe());
@@ -605,7 +633,7 @@
     });
     $('#versiolomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      tallennaAsetukset({ vahimmaisversio: $('#ve-min').value.trim(), uusinVersio: $('#ve-uusin').value.trim(), varmistetutMallit: $('#ve-mallit').value })
+      tallennaAsetukset({ vahimmaisversio: $('#ve-min').value.trim(), uusinVersio: $('#ve-uusin').value.trim(), varmistetutMallit: $('#ve-mallit').value, varmistetutSovittimet: $('#ve-sovittimet').value })
         .then(function () { ilmoita('Versiot tallennettu.', true); }).catch(virhe());
     });
     window.__postiTunnista = postipalvelu($('#po-palvelu'), $('#po-host'), $('#po-port'), $('#po-secure'), $('#po-palvelu-ohje'), true);

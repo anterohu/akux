@@ -22,7 +22,7 @@
 
 <section class="leveys"><article class="proosa">
 <h1>How AKVERI measures</h1>
-<p>AKVERI reads traction battery data from the car’s battery management system through the diagnostic port using an OBDLink adapter and calculates the battery’s health and capacity from it. The measurement follows the same principles as established battery tests in the industry: the energy charged into or taken from the battery is measured from the battery’s own voltage and current, and the result is compared with the battery’s original capacity. AKVERI uses no sensors of its own and does not alter the values reported by the car.</p>
+<p>AKVERI reads traction battery data from the car’s battery management system through the diagnostic port using an OBD reader and calculates the battery’s health and capacity from it. The measurement follows the same principles as established battery tests in the industry: the energy charged into or taken from the battery is measured from the battery’s own voltage and current, and the result is compared with the battery’s original capacity. AKVERI uses no sensors of its own and does not alter the values reported by the car.</p>
 <h2>Tests</h2>
 <ul>
 <li><b>The capacity test</b> is the most accurate test. The battery is charged from nearly empty to full, and the energy is measured throughout the charge. The test usually takes 8–14 hours.</li>
@@ -47,15 +47,18 @@
 <h3>Which test should I choose?</h3>
 <p>For a car sale or to verify battery health, a capacity test or a full battery test. The driving test is a good option when no charging point is available. The quick check is suitable for a quick look, but it only reports the battery management system’s estimate.</p>
 <h3>Do I need a computer?</h3>
-<p>No. The test can be carried out with an Android phone and an OBDLink adapter.</p>
+<p>No. The test can be carried out with an Android phone and an OBD reader.</p>
 <h3>Which adapters are supported?</h3>
-<p>OBDLink EX (USB) and OBDLink MX+ and LX (Bluetooth). Low-cost ELM327 adapters and the OBDLink CX, which uses Bluetooth Low Energy, are not supported.</p>
+<p>The verified reader is the OBDLink EX (USB), and it is the one we recommend. Other OBDLink models (MX+, LX, SX and MX), Vgate vLinker models, the ELS27 and ELM327-compatible readers are experimental, and they are used at the user’s own responsibility. Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Readers that only use Bluetooth Low Energy (for example the OBDLink CX) and Wi-Fi readers are not supported.</p>
+<h3>How is a weak reader detected?</h3>
+<p>AKVERI identifies the reader from its own responses and, in every test, checks before the start and throughout the test that the battery data comes through reliably. With weak data transfer the test is not started, and if the data transfer weakens during the test, the test is stopped before the result is distorted. In that case no report is made and the test is not charged. The report and the verification page show which reader was used.</p>
 <h3>Can a test be paused?</h3>
 <p>Long tests can be saved and continued later. On cars that do not report lifetime energy counters (Nissan Leaf and MG), a capacity test cannot be saved for a break during charging.</p>
 <h3>What data is stored?</h3>
 <p>The details of a registered report are stored so that the report can be verified. Anonymous data without the VIN, registration number or names is stored for development. Further information is in the <a href="/en/privacy">privacy policy</a>.</p>
 <h2>Changes</h2>
 <ul>
+<li><b>1.0.12:</b> OBD readers are identified from their own responses, and readers other than the verified one can be used on an experimental basis. The quality of the data transfer is checked in every test before the start and throughout the test. The reader is shown in the report and on the verification page. A selectable light or dark theme in the app.</li>
 <li><b>1.0.11:</b> The identifying details of a registered report are locked, and the first result of a recalculated report is shown on the verification page. Model support is shown in the app, in the report and on the verification page. Update prompt and a reminder about the phone’s battery saver for long tests. The private use setting is now kept.</li>
 <li><b>1.0.10:</b> More accurate handling of gaps and breaks in the capacity test, and stricter combining of two conflicting results.</li>
 <li><b>1.0.9:</b> The report and the verification page state whether the health was measured or is the battery management system’s estimate. Braking while driving no longer starts the charging phase.</li>

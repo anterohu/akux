@@ -341,6 +341,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       myyntiTestitileille: a.myyntiTestitileille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
       varmistetutMallit: Array.isArray(a.varmistetutMallit) ? a.varmistetutMallit : [],
+      varmistetutSovittimet: Array.isArray(a.varmistetutSovittimet) ? a.varmistetutSovittimet : [],
       asiakirjat: { ehdot: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.ehdot), tietosuoja: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.tietosuoja) },
       huoltotila: huoltotila(),
       posti: postiNakyma()
@@ -413,6 +414,14 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (lista.length > 300) throw new Virhe('Enintään 300 mallia.');
       for (const m of lista) if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(m)) throw new Virhe(`Mallitunnus ${m.slice(0, 40)} ei kelpaa. Käytä mallitunnusta, esim. hy-kona-64.`);
       a.varmistetutMallit = [...new Set(lista)];
+    }
+    // Oikeilla autoilla varmistetut lukulaitteet (sovittimen tunnus, esim. obdlink-mxplus). OBDLink EX on aina varmistettu.
+    if (body.varmistetutSovittimet !== undefined) {
+      const lista = (Array.isArray(body.varmistetutSovittimet) ? body.varmistetutSovittimet : String(body.varmistetutSovittimet || '').split(/[\s,;]+/))
+        .map(x => String(x).trim().toLowerCase()).filter(Boolean);
+      if (lista.length > 50) throw new Virhe('Enintään 50 lukulaitetta.');
+      for (const m of lista) if (!/^[a-z0-9][a-z0-9-]{1,29}$/.test(m)) throw new Virhe(`Lukulaitteen tunnus ${m.slice(0, 30)} ei kelpaa. Käytä tunnusta, esim. obdlink-mxplus.`);
+      a.varmistetutSovittimet = [...new Set(lista)];
     }
     if (body.tuotteet !== undefined) {
       if (!Array.isArray(body.tuotteet) || !body.tuotteet.length || body.tuotteet.length > 10) throw new Virhe('Anna 1–10 tuotetta.');

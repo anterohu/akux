@@ -191,14 +191,22 @@ def test_rajattu_liitanta_ja_kartoitus():
 
 
 class ElmClone(FakeSerial):
-    """Tavallinen ELM327-kopio: ei STN-komentoja."""
+    """Tavallinen ELM327-kopio: ST-komentoihin vastaus on "?". Maski-suodatinta ei toteuteta (päästää kaiken)."""
     def write(self, data):
-        if b"STI" in data:
-            self.cmd += data.replace(b"STI\r", b"")
-            with self.lock:
-                self.buf += b"?\r\r>"
-            return
-        super().write(data)
+        if self.monitor:
+            super().write(b"")
+        self.cmd += data
+        while b"\r" in self.cmd:
+            c, self.cmd = self.cmd.split(b"\r", 1)
+            c = c.decode().strip()
+            if not c:
+                continue
+            if c.startswith("ST"):
+                FakeSerial.commands.append(c)
+                with self.lock:
+                    self.buf += b"?\r\r>"
+                continue
+            super().write((c + "\r").encode())
 
 
 def _istunto(sarja, nimi):
@@ -244,21 +252,56 @@ def test_suodatus_sovittimessa():
     print("OK suodatus sovittimessa (STM), vanha komento, ei suodatusta ja rikkinäinen suodatus")
 
 
-def test_elm327_hylataan():
+def test_elm327_kaytetaan_kokeellisena():
+    """ELM327-kopio (ei STN-komentoja) tunnistetaan, merkitään kokeelliseksi ja sitä kuunnellaan ELM-komennoilla
+    (maski-suodatin ja ATMA). Laatuseula päättää, kelpaako tiedonsiirto mittaukseen."""
     fake = types.ModuleType("serial")
     fake.Serial = ElmClone
     sys.modules["serial"] = fake
+    FakeSerial.commands = []
     from akveri.sources import ObdLinkSource
-    src = ObdLinkSource("COM7")
+    dec = TeslaDecoder()
+    src = ObdLinkSource("COM7", laitenimi="OBDII")
+    src.start(dec.feed)
+    end = time.time() + 15
+    while time.time() < end and not dec.state.vin:
+        time.sleep(0.1)
+    src.stop()
+    cmds = FakeSerial.commands
+    assert src.info["malli"] == "elm327" and src.info["tuki"] == "kokeellinen" and src.info["perhe"] == "elm", src.info
+    assert "ATMA" in cmds and "STM" not in cmds and "STMA" not in cmds, cmds[-12:]
+    assert not any(c.startswith("STFPA") for c in cmds), "ELM327:lle ei lähetetä STN-suodattimia"
+    assert dec.state.vin, "ELM327:n kautta tulevat viestit tulkitaan"
+    assert src.info["varoitukset"], src.info
+    print("OK ELM327 kokeellisena:", src.info["sovitin"])
+
+
+class Mykka(FakeSerial):
+    """Laite vastaa, mutta ei ELM327- eikä STN-komentoihin (esim. väärä sarjalaite)."""
+    def write(self, data):
+        self.cmd += data
+        while b"\r" in self.cmd:
+            c, self.cmd = self.cmd.split(b"\r", 1)
+            if c.strip():
+                with self.lock:
+                    self.buf += b"OBD READY\r?\r>" if c.strip() == b"ATI" else b"?\r>"
+
+
+def test_vastaamaton_laite_hylataan():
+    fake = types.ModuleType("serial")
+    fake.Serial = Mykka
+    sys.modules["serial"] = fake
+    from akveri.sources import ObdLinkSource
+    src = ObdLinkSource("COM9")
     src.start(lambda *a: None)
     end = time.time() + 10
     while time.time() < end and src.status != "Sovitinta ei tueta":
         time.sleep(0.1)
     st, err = src.status, src.error
     src.stop()
-    assert st == "Sovitinta ei tueta", st
-    assert "ei ole OBDLink" in err and "MX+" in err, err
-    print("OK ELM327 hylätään:", err)
+    assert st == "Sovitinta ei tueta", (st, err)
+    assert "ELM327" in err and "OBDLink EX" in err, err
+    print("OK vastaamaton laite hylätään:", err)
 
 
 def test_bluetooth_portit():
@@ -287,7 +330,8 @@ def test_bluetooth_portit():
     out = {p["laite"]: p for p in sources.list_ports()}
     assert out["COM5"]["todennakoinen"] and out["COM5"]["kuvaus"] == "Bluetooth: OBDLink MX+ 12345", out["COM5"]
     assert "COM6" not in out, "saapuva Bluetooth-portti ei saa näkyä"
-    assert "COM8" not in out, "muu Bluetooth-laite kuin OBDLink ei saa näkyä"
+    assert "COM8" not in out, "muu Bluetooth-laite kuin lukulaite ei saa näkyä"
+    assert out["COM5"]["merkinta"] == "kokeellinen", out["COM5"]
     sources.BT_NAME_LOOKUP = None
     assert out["COM3"]["todennakoinen"]
     print("OK Bluetooth-portit")
@@ -296,5 +340,6 @@ def test_bluetooth_portit():
 if __name__ == "__main__":
     test_suodatus_sovittimessa()
     test_rajattu_liitanta_ja_kartoitus()
-    test_elm327_hylataan()
+    test_elm327_kaytetaan_kokeellisena()
+    test_vastaamaton_laite_hylataan()
     test_bluetooth_portit()

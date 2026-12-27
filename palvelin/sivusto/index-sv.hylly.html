@@ -42,7 +42,7 @@
 <section class="leveys perusteet">
   <div><b>Mätt av bilen</b><span>Resultatet kommer från bilens egna mätningar, inte en uppskattning.</span></div>
   <div><b>Äkta rapport</b><span>Köparen verifierar rapporten med en QR-kod.</span></div>
-  <div><b>Fungerar med mobilen</b><span>Testet görs med en Android-telefon och en OBDLink-adapter.</span></div>
+  <div><b>Fungerar med mobilen</b><span>Testet görs med en Android-telefon och en OBD-läsare.</span></div>
 </section>
 
 <section class="osio" id="miten"><div class="leveys">
@@ -60,7 +60,7 @@
       <h2>Det här behöver du</h2>
       <ul class="lista">
         <li>Android-telefon (Android 10 eller nyare)</li>
-        <li>OBDLink-läsare: MX+, LX, EX eller SX</li>
+        <li>OBD-läsare, OBDLink EX rekommenderas</li>
         <li>För Tesla dessutom en OBD-adapterkabel för modellen. På andra märken ansluts läsaren direkt.</li>
         <li>En elbil, till exempel:</li>
       </ul>
@@ -75,12 +75,12 @@
 
 <section class="osio" id="kaapelit"><div class="leveys">
   <h2>Läsare och kablar</h2>
-  <p class="selite">Batteridata läses från bilens OBD-uttag med en OBDLink-läsare. På de flesta bilar ansluts läsaren direkt. En Tesla behöver dessutom en mellankabel som passar modellen.</p>
+  <p class="selite">Batteridata läses från bilens OBD-uttag med en OBD-läsare. På de flesta bilar ansluts läsaren direkt. En Tesla behöver dessutom en mellankabel som passar modellen.</p>
   <h3 class="valiotsikko">Läsare</h3>
   <div class="ruudukko laitteet">
-    <div class="kortti"><h3>OBDLink MX+ eller LX (Bluetooth)</h3><p>Rekommenderas för telefon. Telefonen kan ligga på laddning under hela testet.</p></div>
-    <div class="kortti"><h3>OBDLink EX eller SX (USB)</h3><p>Ansluts till telefonen med en USB-C-adapter (OTG). Vid långa tester behöver adaptern en laddningsport (PD).</p></div>
-    <div class="kortti ei-kay"><h3>Passar inte</h3><p>Vanliga ELM327-läsare är inte tillräckligt snabba. OBDLink CX stöds inte ännu.</p></div>
+    <div class="kortti"><h3>OBDLink EX (USB), verifierad</h3><p>Rekommenderas. Ansluts till telefonen med en USB-C-adapter (OTG). Vid långa tester behöver adaptern en laddningsport (PD).</p></div>
+    <div class="kortti"><h3>Experimentella</h3><p>Andra OBDLink-modeller (MX+, LX, SX), Vgate vLinker, ELS27 och ELM327-kompatibla läsare. Används på användarens eget ansvar. AKVERI kontrollerar dataöverföringen vid varje test och avbryter testet om uppgifterna inte kommer fram tillförlitligt.</p></div>
+    <div class="kortti ei-kay"><h3>Passar inte</h3><p>Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.</p></div>
   </div>
   <h3 class="valiotsikko">Anslutning till bilen</h3>
   <div class="kytkennat">

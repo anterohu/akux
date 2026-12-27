@@ -308,7 +308,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // ---- Autokohtaiset kokemukset: mihin auto vastasi ja mihin ei, jokaisesta mittauksesta lopputuloksesta riippumatta
   // (valmis, hylätty, keskeytetty, estetty). Ei tunnisteita: valmistenumerosta vain 8 ensimmäistä merkkiä
   // (valmistaja ja mallikoodi), ei tiliä, raporttia eikä tarkkaa aikaa. Rivit satunnaisessa järjestyksessä.
-  const KOKEMUS_TEKSTIT = { alusta: 10, malli_id: 40, merkki: 40, malli: 80, sovitin: 60, mittaustyyppi: 20, tila: 20, versio: 20, liitanta: 40 };
+  const KOKEMUS_TEKSTIT = { alusta: 10, malli_id: 40, merkki: 40, malli: 80, sovitin: 60, mittaustyyppi: 20, tila: 20, versio: 20, liitanta: 40,
+    sovitin_malli: 20, sovitin_tuki: 12, sovitin_perhe: 4, syy: 300 };
   const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty']);
   const KOKEMUS_NIMI = /^[A-Za-z0-9 .:_+\-–()]{1,40}$/;
   function lisaaKokemus(tili, body) {
@@ -318,7 +319,15 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!KOKEMUS_TILAT.has(rivi.tila)) throw new Virhe('Tuntematon mittauksen tila.');
     if (typeof b.vin_alku === 'string' && /^[A-HJ-NPR-Z0-9]{8}$/.test(b.vin_alku)) rivi.vin_alku = b.vin_alku;
     const v = Number(b.vuosimalli); if (Number.isInteger(v) && v >= 1990 && v <= 2100) rivi.vuosimalli = v;
-    for (const k of ['kunto_saatu', 'mittarilukema_autosta', 'vin_autosta']) if (typeof b[k] === 'boolean') rivi[k] = b[k];
+    for (const k of ['kunto_saatu', 'mittarilukema_autosta', 'vin_autosta', 'keskeytetty_sovitin']) if (typeof b[k] === 'boolean') rivi[k] = b[k];
+    // Tiedonsiirron laatu: rivit, rikkinäiset rivit ja puskurin ylivuodot sekä laatuseulan mittarit
+    if (b.laatu && typeof b.laatu === 'object') {
+      const l = {};
+      for (const k of ['rivit', 'roska', 'ylivuodot']) { const n = Number(b.laatu[k]); if (Number.isInteger(n) && n >= 0 && n <= 1e10) l[k] = n; }
+      for (const k of ['hv_hz', 'hv_max_vali_s', 'roska_pct', 'kysely_ok_pct']) { const n = Number(b.laatu[k]); if (Number.isFinite(n) && n >= 0 && n <= 1e6) l[k] = Math.round(n * 100) / 100; }
+      if (['ok', 'heikko', 'odottaa', 'ei_dataa'].includes(b.laatu.tila)) l.tila = b.laatu.tila;
+      rivi.laatu = l;
+    }
     for (const k of ['kennoryhmat_autosta', 'kennoryhmat_mallissa']) { const n = Number(b[k]); if (Number.isInteger(n) && n >= 0 && n <= 1000) rivi[k] = n; }
     const kys = {};
     if (b.kyselyt && typeof b.kyselyt === 'object') {
@@ -492,6 +501,10 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     };
     // Mallin tuki: kokeellinen, kun mallilla ei vielä ole tehty riittävästi mittauksia oikeilla autoilla
     if (y.mallin_tuki === 'kokeellinen' || y.mallin_tuki === 'varmistettu') raportti.mallinTuki = y.mallin_tuki;
+    // Lukulaite, jolla mittaus tehtiin, ja sen tuki (lukitaan ensimmäisessä rekisteröinnissä kuten muut tunnistetiedot)
+    const sov = yksiRivi(puhdista(y.sovitin, 60));
+    if (sov) raportti.sovitin = sov;
+    if (y.sovittimen_tuki === 'kokeellinen' || y.sovittimen_tuki === 'varmistettu') raportti.sovittimenTuki = y.sovittimen_tuki;
     const edellinen = t.raportti;
     if (!edellinen) {
       t.raportti = raportti;
@@ -537,7 +550,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       tyyppi: r.tyyppi, merkki: r.merkki, malli: r.malli, vin: r.vinAlku ? `${r.vinAlku}········${r.vinLoppu}` : '',
       mittarilukema: r.mittarilukema, kuntoPct: r.kuntoPct, kuntoLahde: r.kuntoLahde || '', kapasiteettiKwh: r.kapasiteettiKwh, mitattu: r.mitattu, paattynyt: r.paattynyt,
       raporttinumero: r.raporttinumero, tarkiste: r.tarkiste.slice(0, 16), versio: r.versio, suorittaja: r.suorittaja || '', riippumaton: r.riippumaton,
-      mallinTuki: r.mallinTuki || '',
+      mallinTuki: r.mallinTuki || '', sovitin: r.sovitin || '', sovittimenTuki: r.sovittimenTuki || '',
       // Uudelleen lasketun raportin ensimmäinen tulos näkyy aina: tulosta ei voi muuttaa huomaamatta
       alkuperainen: r.alkuperainen && (r.alkuperainen.kuntoPct !== r.kuntoPct || r.alkuperainen.kapasiteettiKwh !== r.kapasiteettiKwh)
         ? { kuntoPct: r.alkuperainen.kuntoPct, kapasiteettiKwh: r.alkuperainen.kapasiteettiKwh, versio: r.alkuperainen.versio } : null
@@ -762,7 +775,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   async function kasittele(req, res, polku, kysely) {
     try {
-      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso(), varmistetutMallit: Array.isArray(asetukset().varmistetutMallit) ? asetukset().varmistetutMallit : [] });
+      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso(), varmistetutMallit: Array.isArray(asetukset().varmistetutMallit) ? asetukset().varmistetutMallit : [], varmistetutSovittimet: Array.isArray(asetukset().varmistetutSovittimet) ? asetukset().varmistetutSovittimet : [] });
       if (polku === '/api/v1/avain' && req.method === 'GET') return json(res, 200, { algoritmi: 'Ed25519', julkinen: avain.julkinen });
       if (polku === '/api/v1/tuotteet' && req.method === 'GET') return json(res, 200, { tuotteet: tuotteet().map(t => ({ tuote: t.tuote, krediitit: t.krediitit })), hinnat: hinnat() });
       const vm = /^\/api\/v1\/vahvistus\/([A-Za-z0-9-]{10,20})$/.exec(polku);

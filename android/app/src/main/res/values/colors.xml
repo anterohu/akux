@@ -2,4 +2,5 @@
 <resources>
     <color name="tausta">#F3F4F6</color>
     <color name="korostus">#1F4E79</color>
+    <color name="teksti">#1B2430</color>
 </resources>

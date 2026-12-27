@@ -172,8 +172,12 @@ test('testilupa, rekisteröinti ja julkinen tarkistus', async (t) => {
   // Mallin tuki näkyy tarkistussivulla
   const lupa2 = await (async () => { osto(g, 'token-mt', 'akveri_testi_1', a.tili); await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_1', ostotunnus: 'token-mt' } });
     return (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: { alusta: 'android', versio: '2.0.0' } })).d; })();
-  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa2.tunnus, tarkiste: 'ef'.repeat(32), yhteenveto: { ...yv, mallin_tuki: 'kokeellinen' }, versio: '2.0.0' } })).status, 200);
-  assert.equal((await pyynto('/api/v1/vahvistus/' + lupa2.tunnus)).d.mallinTuki, 'kokeellinen');
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa2.tunnus, tarkiste: 'ef'.repeat(32), yhteenveto: { ...yv, mallin_tuki: 'kokeellinen', sovitin: 'Vgate vLinker FS (STN2120 v5.6.19)\n<b>', sovittimen_tuki: 'kokeellinen' }, versio: '2.0.0' } })).status, 200);
+  const v2 = (await pyynto('/api/v1/vahvistus/' + lupa2.tunnus)).d;
+  assert.equal(v2.mallinTuki, 'kokeellinen');
+  // Lukulaite ja sen tuki näkyvät tarkistussivulla (yksirivisenä, ilman merkintöjä)
+  assert.equal(v2.sovittimenTuki, 'kokeellinen');
+  assert.ok(v2.sovitin.startsWith('Vgate vLinker FS (STN2120 v5.6.19)') && !v2.sovitin.includes('\n'), v2.sovitin);
   // Rekisteröityä lupaa ei voi perua
   assert.equal((await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus } })).status, 409);
   assert.equal((await pyynto('/api/v1/vahvistus/AK0000000000')).d.loytyi, false);
@@ -503,6 +507,11 @@ test('vanha sovellusversio ei saa krediittitoimintoja, ja vähimmäisversiota vo
   assert.equal((await put({ varmistetutMallit: 'hy-kona-64, <script>' })).status, 400);
   assert.equal((await put({ varmistetutMallit: 'HY-KONA-64, vw-meb-77,hy-kona-64' })).status, 200);
   assert.deepEqual((await pyynto('/api/v1/tila')).d.varmistetutMallit, ['hy-kona-64', 'vw-meb-77']);
+  // Varmistetut lukulaitteet välittyvät sovelluksille samoin
+  assert.deepEqual((await pyynto('/api/v1/tila')).d.varmistetutSovittimet, []);
+  assert.equal((await put({ varmistetutSovittimet: 'obdlink-mxplus, <x>' })).status, 400);
+  assert.equal((await put({ varmistetutSovittimet: 'OBDLink-MXplus obdlink-lx' })).status, 200);
+  assert.deepEqual((await pyynto('/api/v1/tila')).d.varmistetutSovittimet, ['obdlink-mxplus', 'obdlink-lx']);
   // Vanha versio ei voi luoda tiliä, ostaa eikä aloittaa uutta mittausta
   for (const polku of ['/api/v1/testi/varaa', '/api/v1/osto']) {
     const r = await pyynto(polku, { method: 'POST', auth: tili, body: {} });
@@ -939,7 +948,9 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
     vin_alku: 'WVGZZZE2', vin: 'WVGZZZE2ZMP032376', rekisteri: 'ABC-123', mittaaja: 'Antero', vuosimalli: 2021,
     kunto_saatu: false, mittarilukema_autosta: true, kennoryhmat_autosta: 96,
     kyselyt: { 'BMS 2250CE': { vastauksia: 0, ei_vastausta: 3, kielto: 49, pituus: 0 }, '<script>': { vastauksia: 1 } },
-    viesteja: 138211, hylatyt_viestit: { pituus: 1004, hyppy: 3, katkennut: 0, muu: 'x' }
+    viesteja: 138211, hylatyt_viestit: { pituus: 1004, hyppy: 3, katkennut: 0, muu: 'x' },
+    sovitin_malli: 'elm327', sovitin_tuki: 'kokeellinen', sovitin_perhe: 'elm', keskeytetty_sovitin: false, syy: 'Mittausta ei voi aloittaa.',
+    laatu: { tila: 'heikko', rivit: 5000, roska: 12, ylivuodot: 3, hv_hz: 0.42, kysely_ok_pct: 55, muu: 'x', hv_max_vali_s: -1 }
   };
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: kokemus })).status, 200);
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'muu' } })).status, 400);
@@ -954,6 +965,8 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
   assert.equal(k.kyselyt['BMS 2250CE'].kielto, 49);
   assert.equal(k.kunto_saatu, false);
   assert.equal(k.viesteja, 138211); assert.deepEqual(k.hylatyt_viestit, { pituus: 1004, hyppy: 3, katkennut: 0 });
+  assert.equal(k.sovitin_malli, 'elm327'); assert.equal(k.sovitin_tuki, 'kokeellinen'); assert.equal(k.keskeytetty_sovitin, false);
+  assert.deepEqual(k.laatu, { rivit: 5000, roska: 12, ylivuodot: 3, hv_hz: 0.42, kysely_ok_pct: 55, tila: 'heikko' });
   assert.match(k.kuukausi, /^\d{4}-\d{2}$/);
 });
 

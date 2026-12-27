@@ -22,7 +22,7 @@
 
 <section class="leveys"><article class="proosa">
 <h1>Så mäter AKVERI</h1>
-<p>AKVERI läser drivbatteriets uppgifter från bilens batterihanteringssystem via diagnosuttaget med en OBDLink-adapter och beräknar batteriets hälsa och kapacitet utifrån dem. Mätningen följer samma principer som etablerade batteritester i branschen: energin som laddas in i eller tas ut ur batteriet mäts från batteriets egen spänning och ström, och resultatet jämförs med batteriets ursprungliga kapacitet. AKVERI använder inga egna sensorer och ändrar inte de värden som bilen rapporterar.</p>
+<p>AKVERI läser drivbatteriets uppgifter från bilens batterihanteringssystem via diagnosuttaget med en OBD-läsare och beräknar batteriets hälsa och kapacitet utifrån dem. Mätningen följer samma principer som etablerade batteritester i branschen: energin som laddas in i eller tas ut ur batteriet mäts från batteriets egen spänning och ström, och resultatet jämförs med batteriets ursprungliga kapacitet. AKVERI använder inga egna sensorer och ändrar inte de värden som bilen rapporterar.</p>
 <h2>Tester</h2>
 <ul>
 <li><b>Kapacitetstestet</b> är det noggrannaste testet. Batteriet laddas från nästan tomt till fullt, och energin mäts under hela laddningen. Testet tar vanligen 8–14 timmar.</li>
@@ -47,15 +47,18 @@
 <h3>Vilket test ska jag välja?</h3>
 <p>Vid bilköp eller för att verifiera batteriets hälsa ett kapacitetstest eller ett fullständigt batteritest. Körtestet passar när ingen laddningsplats finns. Snabbkontrollen passar för en snabb koll, men den anger bara batterihanteringssystemets uppskattning.</p>
 <h3>Behövs en dator?</h3>
-<p>Nej. Testet kan utföras med en Android-telefon och en OBDLink-adapter.</p>
+<p>Nej. Testet kan utföras med en Android-telefon och en OBD-läsare.</p>
 <h3>Vilka adaptrar stöds?</h3>
-<p>OBDLink EX (USB) samt OBDLink MX+ och LX (Bluetooth). Billiga ELM327-adaptrar och OBDLink CX, som använder Bluetooth Low Energy, stöds inte.</p>
+<p>Den verifierade läsaren är OBDLink EX (USB), och den rekommenderar vi. Andra OBDLink-modeller (MX+, LX, SX och MX), Vgate vLinker-modeller, ELS27 och ELM327-kompatibla läsare är experimentella och används på användarens eget ansvar. Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.</p>
+<h3>Hur upptäcks en svag läsare?</h3>
+<p>AKVERI identifierar läsaren utifrån dess egna svar och kontrollerar vid varje test före starten och under hela testet att batteriuppgifterna kommer fram tillförlitligt. Vid svag dataöverföring startas testet inte, och om dataöverföringen försämras under testet avbryts testet innan resultatet förvrängs. Då görs ingen rapport och testet debiteras inte. I rapporten och på kontrollsidan anges vilken läsare som användes.</p>
 <h3>Kan ett test pausas?</h3>
 <p>Långa tester kan sparas och fortsättas senare. På bilar som inte rapporterar livstidsräknare för energi (Nissan Leaf och MG) kan ett kapacitetstest inte sparas för ett uppehåll under laddningen.</p>
 <h3>Vilka uppgifter sparas?</h3>
 <p>Uppgifterna i en registrerad rapport sparas så att rapporten kan kontrolleras. Anonyma data utan chassinummer, registreringsnummer och namn sparas för utvecklingen. Mer information finns i <a href="/sv/dataskydd">dataskyddsbeskrivningen</a>.</p>
 <h2>Ändringar</h2>
 <ul>
+<li><b>1.0.12:</b> OBD-läsare identifieras utifrån sina egna svar, och andra läsare än den verifierade kan användas experimentellt. Dataöverföringens kvalitet kontrolleras vid varje test före starten och under hela testet. Läsaren visas i rapporten och på kontrollsidan. Ett valbart ljust eller mörkt tema i appen.</li>
 <li><b>1.0.11:</b> Identifieringsuppgifterna i en registrerad rapport låses, och det första resultatet för en omräknad rapport visas på kontrollsidan. Modellstödet visas i appen, i rapporten och på kontrollsidan. Uppdateringsfråga och en påminnelse om telefonens batterisparläge vid långa tester. Valet privat användning sparas nu.</li>
 <li><b>1.0.10:</b> Noggrannare hantering av avbrott och uppehåll i kapacitetstestet och striktare sammanslagning av två motstridiga resultat.</li>
 <li><b>1.0.9:</b> Rapporten och kontrollsidan anger om hälsan är uppmätt eller batterihanteringssystemets uppskattning. Inbromsning under körning startar inte längre laddningsfasen.</li>

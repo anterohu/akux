@@ -17,8 +17,8 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * Sarjayhteys OBDLink-sovittimeen Android-laitteessa: USB (OBDLink EX, SX) tai
- * Bluetooth (OBDLink MX+, LX). Pythonin mittauskoodi kutsuu näitä metodeja samaan
+ * Sarjayhteys lukulaitteeseen Android-laitteessa: USB (OBDLink EX, SX, vLinker FS USB, ELM327-yhteensopivat)
+ * tai Bluetooth (OBDLink MX+, LX, vLinker ja muut klassista Bluetoothia käyttävät). Pythonin mittauskoodi kutsuu näitä metodeja samaan
  * tapaan kuin pyserial-kirjastoa.
  */
 class UsbBridge(private val context: Context) {
@@ -68,7 +68,7 @@ class UsbBridge(private val context: Context) {
             adapter.bondedDevices.firstOrNull { it.address == address }
         } catch (_: SecurityException) {
             throw IOException("Salli AKVERIlle lähellä olevien laitteiden käyttö puhelimen asetuksista (Sovellukset > AKVERI > Luvat).")
-        } ?: throw IOException("Sovitinta ei löydy. Muodosta pari OBDLinkin kanssa puhelimen Bluetooth-asetuksista.")
+        } ?: throw IOException("Lukulaitetta ei löydy. Muodosta pari lukulaitteen kanssa puhelimen Bluetooth-asetuksista.")
         val spp = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         val sock = try {
             adapter.cancelDiscovery()
@@ -106,7 +106,7 @@ class UsbBridge(private val context: Context) {
                 return
             }
             val all = drivers()
-            if (all.isEmpty()) throw IOException("Sovitinta ei löydy. Kytke OBDLink puhelimeen USB-C-sovittimella.")
+            if (all.isEmpty()) throw IOException("Lukulaitetta ei löydy. Kytke lukulaite puhelimeen USB-C-sovittimella.")
             val driver = all.firstOrNull { name.endsWith("%04X:%04X".format(it.device.vendorId, it.device.productId)) }
                 ?: all.first()
             if (!usb.hasPermission(driver.device)) {

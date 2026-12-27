@@ -206,6 +206,8 @@
       <label for="ve-uusin">Uusin versio (valinnainen)</label><input id="ve-uusin" placeholder="1.0.0" maxlength="11">
       <label for="ve-mallit">Oikeilla autoilla varmistetut mallit</label><textarea id="ve-mallit" rows="3" placeholder="hy-kona-64, vw-meb-77"></textarea>
       <p class="paivays">Mallin tuki näkyy sovelluksessa, raportissa ja tarkistussivulla kokeellisena, kunnes mallilla on tehty riittävästi onnistuneita mittauksia oikeilla autoilla. Kun malli on varmistettu kehitysaineistosta, lisää sen mallitunnus tähän (pilkulla erotettuna). Muutos tulee voimaan sovelluksissa ilman uutta versiota. Mallitunnukset näkyvät kehitysaineiston hakemistossa.</p>
+      <label for="ve-sovittimet">Oikeilla autoilla varmistetut lukulaitteet</label><textarea id="ve-sovittimet" rows="2" placeholder="obdlink-mxplus, obdlink-lx"></textarea>
+      <p class="paivays">OBDLink EX on aina varmistettu. Muut lukulaitteet näkyvät kokeellisina, kunnes niillä on tehty riittävästi onnistuneita mittauksia oikeilla autoilla (ks. Lukulaitteet-taulukko kokemuksissa). Tunnukset: obdlink-mxplus, obdlink-mx, obdlink-lx, obdlink-sx, vlinker-fs, vlinker-mc, vlinker-fd, vlinker-ms, vlinker-bm, els27, elm327.</p>
       <p><button class="nappi" type="submit">Tallenna versiot</button></p>
     </form>
     <form class="kortti" id="asiakirjalomake">
@@ -264,6 +266,9 @@
       <p class="paivays">Jokaisesta mittauksesta tallennetaan, mihin tietoihin auto vastasi ja mihin ei, myös keskeytetyistä, hylätyistä ja estetyistä mittauksista. Valmistenumerosta tallennetaan vain 8 ensimmäistä merkkiä (valmistaja ja mallikoodi). Rivillä ei ole tiliä, raporttia eikä tarkkaa aikaa. Lataa aineisto JSON-tiedostona, kun haluat selvittää yhteensopivuutta tarkemmin.</p>
       <p class="paivays" id="kokemus-maara"></p>
       <div class="taulukko"><table id="kokemustaulu"></table></div>
+      <h3>Lukulaitteet</h3>
+      <p class="paivays">Mittaukset lukulaitteittain ja merkeittäin: lopputulokset, laatuseulan estämät ja keskeyttämät mittaukset sekä tiedonsiirron laatu (akun virtatietojen taajuus, puskurin ylivuodot ja rikkinäiset rivit).</p>
+      <div class="taulukko"><table id="sovitintaulu"></table></div>
       <p><button class="nappi pieni" type="button" id="kokemus-lataa">Lataa JSON-tiedostona</button></p>
     </div>
     <div class="kortti">

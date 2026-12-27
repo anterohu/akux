@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.11 · **Päivitetty:** 27.12.2026
+**Versio:** 1.0.12 · **Päivitetty:** 27.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -48,7 +48,41 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 
 ---
 
-## 3. Löydökset ja korjaukset (1.0.11)
+## 3. Lukulaitteet ja tiedonsiirron laatuseula (1.0.12)
+
+**Tunnistus.** Lukulaite tunnistetaan sen omista vastauksista (ATI, AT@1, STI, STDI) ja siitä, hyväksyykö se STN-suodattimen. Bluetooth-nimi on vain vihje: jos nimi lupaa OBDLinkin mutta laite vastaa kuin ELM327, käyttäjää varoitetaan mahdollisesta väärennöksestä. Laitteet, jotka eivät vastaa ELM327- eikä STN-komentoihin, hylätään.
+
+| Lukulaite | Perhe | Tuki |
+|---|---|---|
+| OBDLink EX (USB) | STN | Varmistettu (14 mittausta oikeilla autoilla) |
+| OBDLink MX+, MX, LX (Bluetooth), SX (USB) | STN | Kokeellinen |
+| Vgate vLinker FS, MC, FD, MS, BM | STN-yhteensopiva | Kokeellinen |
+| Muu STN-yhteensopiva | STN | Kokeellinen |
+| ELS27 | ELM | Kokeellinen |
+| ELM327-yhteensopivat ja kopiot | ELM | Kokeellinen, varoitus |
+| Pelkkä Bluetooth Low Energy (esim. OBDLink CX), Wi-Fi | – | Ei tueta |
+
+Hallinnassa voi merkitä lukulaitteen varmistetuksi (Oikeilla autoilla varmistetut lukulaitteet), kun kehitysaineiston Lukulaitteet-taulukossa on riittävästi onnistuneita mittauksia. Muutos tulee voimaan ilman uutta versiota. Varmistetulla lukulaitteella ei näytetä vastuuhuomautusta. Kokeellisella näytetään vastuuhuomautus yhteyskortissa ja mittausta aloitettaessa, ja tuki kerrotaan raportissa ja tarkistussivulla.
+
+**Bluetooth-lista.** Sovitinlistalla näkyvät vain lukulaitteiksi tunnistettavat nimet (OBD, ELM, ELS27, vLinker, Vgate, iCar, Veepeak, Konnwei, Viecar). Kuulokkeet, auto ja muut paritetut laitteet eivät näy. Android-sovelluksen USB-suodatin kattaa FTDI-, CH340-, CP210x- ja PL2303-piirit.
+
+**Laatuseula.** Seula on käytössä kaikilla lukulaitteilla, myös varmistetuilla, jokaisessa mittauksessa:
+- Mittausta ei aloiteta eikä jatketa, ellei tiedonsiirto ole kunnossa (akun virtatietojen taajuus ja aukot, pakolliset tiedot, puskurin ylivuodot, rikkinäiset rivit, kyselyiden onnistumisosuus). Krediittejä ei veloiteta.
+- Mittauksen aikana sovittimesta johtuva heikkous, joka jatkuu 45 sekuntia, keskeyttää mittauksen. Tulosta ei hyväksytä (järkevyystarkistus), raporttia ei rekisteröidä, ja krediitit palautetaan.
+- Auton lepo tai katko (ei tietoja lainkaan) ei keskeytä: sen hoitaa mittauksen oma katkojen käsittely.
+- Kyselyihin vastaavilla merkeillä harvat vastaukset voivat johtua autosta. Ne estävät aloituksen mutta eivät keskeytä käynnissä olevaa mittausta, koska energialaskurit siltaavat aukot.
+
+**Rajat on tarkistettu oikeilla mittauksilla.** Seula ajettiin kaikkien saatavilla olevien oikeiden OBDLink EX -mittausten raakadatalle (Tesla Model 3 ja Hyundai Ioniq, mukana kaksi lähes neljän vuorokauden mittausta): seula ei olisi keskeyttänyt yhtäkään mittausta, ja aloitus olisi ollut sallittu yli 99 %:ssa ajasta. Teslan virtaviesti tuli EX:llä 3–5 kertaa sekunnissa, joten raja on 1 kertaa sekunnissa ja yksittäinen enintään noin 7 sekunnin aukko sallitaan.
+
+**Testit.** Tunnistus 14 lukulaitetyypillä, Bluetooth-nimet, laatuseula ristiin kuudella alustalla (m3, sx, hkmc, leaf, meb, mg) ja seitsemällä lukulaiteprofiililla (varmistettu, hyvä kopio, harva, ylivuoto, rikkinäiset rivit, katkeileva, osittain vastaava), auton lepo, väylän kartoitus, aloituksen esto ilman krediittien varausta, mittauksen keskeytys ja raportin lukulaiterivi kolmella kielellä (tests/test_sovittimet.py). Sovittimen keskustelu ELM327-kopion ja vastaamattoman laitteen kanssa (tests/test_obdlink.py).
+
+**Kehitysaineisto.** Jokaisesta oikean auton mittauksesta (myös estetystä ja keskeytetystä) tallennetaan lukulaitteen malli, tuki ja perhe, laatuseulan tila ja mittarit sekä estämisen tai keskeytyksen syy. Hallinnan Lukulaitteet-taulukko kokoaa ne lukulaitteittain ja merkeittäin.
+
+## 3 b. Vaalea ja tumma tila (1.0.12)
+
+Asetuksissa voi valita teeman: Järjestelmän mukaan, Vaalea tai Tumma. Löydös: Android-sovellus oli aina vaalea, koska WebView välittää sivulle tumman tilan vain sovelluksen teeman mukaan, ja teema oli aina vaalea. Korjattu: sovelluksella on tumma teema puhelimen tummaa tilaa varten, puhelin kertoo tilan sivulle myös sovelluksen ollessa auki, ja tila- ja navigointipalkki seuraavat valittua teemaa. Kaikki näkymät tarkistettiin automaattisesti kolmella kielellä, kahdella näytön leveydellä ja molemmissa tiloissa: tekstien kontrasti (WCAG AA) ja kääntämättömät tekstit. Vaalean tilan himmeän tekstin väriä tummennettiin, koska kontrasti jäi niukasti alle vaatimuksen.
+
+## 3 c. Löydökset ja korjaukset (1.0.11)
 
 | # | Vakavuus | Löydös | Korjaus | Testi |
 |---|---|---|---|---|
@@ -84,7 +118,7 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 - Muut merkit kuin Tesla vastaavat vain, kun auto on päällä tai latautuu. AKVERI ei herätä autoa itse, vaan ilmoittaa, jos autosta ei saada tietoja viiteen minuuttiin.
 - Nissan Leaf ja MG eivät ilmoita elinkaaren energialaskureita: kapasiteettimittauksen latausta ei voi keskeyttää tauolle.
 - MG:ssä itsepurkaustestiä ei voi tehdä, koska yksittäisten kennojen jännitteitä ei ilmoiteta.
-- Tuetut sovittimet: OBDLink EX (USB), MX+ ja LX (Bluetooth). ELM327-sovittimia ja OBDLink CX:ää ei tueta.
+- Varmistettu lukulaite on OBDLink EX. Muut lukulaitteet ovat kokeellisia, ja niiden käyttö on käyttäjän vastuulla. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä (esim. OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta. Halvat ELM327-kopiot eivät yleensä läpäise laatuseulaa Teslassa.
 - Uusien mittausten aloittaminen ja raportin rekisteröinti vaativat verkkoyhteyden.
 - Puhelimen valmistajan virransäästö voi pysäyttää pitkän mittauksen, jos AKVERIa ei ole vapautettu siitä.
 - PDF-tiedostoa voi muokata. Tarkistussivu on raportin luotettava lähde.
@@ -98,6 +132,8 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | Kokeellisen mallin tulos poikkeaa todellisesta. | Kokeellisuus kerrotaan kaikkialla. Järkevyystarkistus hylkää mahdottomat tulokset. Kehitysaineisto ja palaute tuloksesta paljastavat poikkeamat. Malli merkitään varmistetuksi vasta oikeiden mittausten jälkeen. |
 | Valmistajan ohjelmistopäivitys muuttaa auton viestejä. | Autokohtaiset kokemukset (mihin tietoihin auto vastasi) kerätään palvelimelle jokaisesta mittauksesta. Puuttuvat tiedot estävät mittauksen aloituksen ennen krediitin veloitusta. |
 | Tulokset laskee sovellus. Palvelin ei laske niitä raakadatasta. | Raportti on sidottu tiliin, testilupaan, mittaustyyppiin ja raakadatan tarkisteeseen. Palvelin tarkistaa tuloksen järkevyyden ja kunnon lähteen. Tunnistetiedot lukitaan, ja muutokset näkyvät tarkistussivulla. Epäilyttävä raportti voidaan mitätöidä hallinnasta, ja väärinkäytösvalvonta ilmoittaa ristiriidoista. |
+| Heikko tai väärennetty lukulaite vääristää tuloksen. | Laatuseula jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan. Heikolla datalla mittausta ei aloiteta, ja heikkenevä mittaus keskeytetään ennen tuloksen tekemistä. Lukulaite ja sen tuki näkyvät raportissa ja tarkistussivulla. |
+| Kokeellinen lukulaite vahingoittaa autoa (esim. viallinen Konnwei KW902 -erä). | Käyttö on käyttäjän vastuulla (käyttöehdot ja vastuuhuomautus). Ohjeissa varoitetaan tunnetusta viallisesta erästä. AKVERI ei lähetä autolle muuta kuin lukukyselyitä. |
 | akveri.fi ei vastaa. | Käytettävyysvalvonta ja palvelimen automaattiset varmuuskopiot. Valmis mittaus rekisteröidään, kun yhteys palaa. |
 | Ajastettu valvonta pysähtyy. | GitHub keskeyttää ajastetut ajot, jos repossa ei ole muutoksia 60 päivään. Ajon voi käynnistää uudelleen Actions-välilehdeltä. |
 
@@ -109,6 +145,8 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 - **Julkaisut:** uusi versio julkaistaan Google Playssa vaiheittain, esimerkiksi ensin 20 %:lle käyttäjistä. Play Consolen Android vitals -näkymä käydään läpi jokaisen julkaisun jälkeen.
 - **Kauppiastiedot:** kun AKVERI julkaistaan Y-tunnuksella, Google Play näyttää kauppiaan osoitteen ja puhelinnumeron julkisesti.
 - **Juristi:** käyttöehdot ja vastuunrajaus tarkistetaan ennen maksullisen myynnin alkua.
+- **Bluetooth-lukulaitteet oikealla autolla:** OBDLink MX+ tai LX mitataan oikeilla autoilla. Kun tuloksia on riittävästi, lukulaite merkitään hallinnassa varmistetuksi.
+- **Käyttöehdot:** jos käyttöehtoja on muokattu hallinnassa, lukulaitekohta lisätään sinne samoin kuin oletustekstiin (kohta 5).
 - **Toistettavuus:** saman auton toistomittausten tulokset seurataan kehitysaineistosta.
 
 ---

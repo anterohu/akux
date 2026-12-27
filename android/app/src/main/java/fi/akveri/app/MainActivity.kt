@@ -37,6 +37,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import android.content.res.Configuration
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
@@ -196,14 +198,14 @@ class MainActivity : ComponentActivity() {
             text = "AKVERI"
             textSize = 24f
             letterSpacing = 0.14f
-            setTextColor(Color.parseColor("#1B2430"))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.teksti))
             gravity = Gravity.CENTER
             setPadding(0, (14 * dp).toInt(), 0, 0)
         }
         splash = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#F3F4F6"))
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.tausta))
             addView(ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_launcher) },
                 LinearLayout.LayoutParams((96 * dp).toInt(), (96 * dp).toInt()))
             addView(splashText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -212,7 +214,8 @@ class MainActivity : ComponentActivity() {
         root.addView(splash, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // Android 15+ piirtää sovelluksen tila- ja navigointipalkin alle (edge-to-edge). Sisältö siirretään palkkien,
         // kameran loven ja näppäimistön ulkopuolelle, jotta mitään ei jää piiloon.
-        root.setBackgroundColor(Color.parseColor("#F3F4F6"))
+        root.setBackgroundColor(ContextCompat.getColor(this, R.color.tausta))
+        juuri = root
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val b = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
@@ -354,7 +357,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var juuri: FrameLayout? = null
+
+    /** Puhelimen tumma tila (järjestelmän asetus), riippumatta sovelluksen teemasta. */
+    private fun jarjestelmaOnTumma(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    /** Tila- ja navigointipalkin sekä taustan värit sivun teeman mukaan (vaalea tai tumma). */
+    private fun asetaPalkit(tumma: Boolean) {
+        val tausta = Color.parseColor(if (tumma) "#12161C" else "#F3F4F6")
+        juuri?.setBackgroundColor(tausta)
+        if (::web.isInitialized) web.setBackgroundColor(Color.parseColor(if (tumma) "#12161C" else "#EEF3F9"))
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.isAppearanceLightStatusBars = !tumma
+        c.isAppearanceLightNavigationBars = !tumma
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Puhelimen tumma tila vaihtui sovelluksen ollessa auki: sivu päivittää teemansa (Järjestelmän mukaan).
+        if (::web.isInitialized) web.evaluateJavascript("window.akveriJarjestelmanTeemaMuuttui && window.akveriJarjestelmanTeemaMuuttui()", null)
+    }
+
     inner class Bridge {
+        /** Onko puhelimessa tumma tila päällä. */
+        @JavascriptInterface
+        fun jarjestelmaTumma(): Boolean = jarjestelmaOnTumma()
+
+        /** Sivu kertoo käytössä olevan teeman: palkit ja tausta samaan sävyyn. */
+        @JavascriptInterface
+        fun asetaTeema(tumma: Boolean) {
+            runOnUiThread { asetaPalkit(tumma) }
+        }
+
         @JavascriptInterface
         fun close() {
             runOnUiThread { finishAndRemoveTask() }

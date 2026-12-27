@@ -3,6 +3,24 @@
    Käyttöliittymä kirjoitetaan suomeksi. Kun kieli on englanti tai ruotsi, jokainen näkyvä teksti (myös palvelimen viestit)
    käännetään samalla sanastolla kuin raportit (akveri/data/kielet/*.json). {} sanastossa = vaihtuva osa, esim. luku.
    Käännös tehdään sivulle lisätyille tekstisolmuille sekä title-, placeholder-, aria-label- ja valintalistan ryhmien label-määreille. */
+/* Teema: "jarjestelma" (oletus), "vaalea" tai "tumma". Androidissa järjestelmän tila kysytään sovellukselta, koska
+   WebView ei aina välitä sitä sivulle. Tumma tai vaalea asetetaan html-elementin data-teema-määreeseen ennen piirtoa. */
+const TEEMA_MQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function teemaValinta() { try { return localStorage.getItem("akveri-teema") || "jarjestelma"; } catch (e) { return "jarjestelma"; } }
+function jarjestelmaTumma() {
+  try { if (window.AkveriAndroid && window.AkveriAndroid.jarjestelmaTumma) return !!window.AkveriAndroid.jarjestelmaTumma(); } catch (e) { /* vanha sovellus */ }
+  return !!(TEEMA_MQ && TEEMA_MQ.matches);
+}
+function asetaTeema(valinta) {
+  if (valinta) { try { localStorage.setItem("akveri-teema", valinta); } catch (e) { /* */ } }
+  const v = valinta || teemaValinta();
+  const tumma = v === "tumma" || (v !== "vaalea" && jarjestelmaTumma());
+  document.documentElement.dataset.teema = tumma ? "tumma" : "vaalea";
+  try { if (window.AkveriAndroid && window.AkveriAndroid.asetaTeema) window.AkveriAndroid.asetaTeema(tumma); } catch (e) { /* vanha sovellus */ }
+}
+asetaTeema();
+if (TEEMA_MQ && TEEMA_MQ.addEventListener) TEEMA_MQ.addEventListener("change", () => asetaTeema());
+window.akveriJarjestelmanTeemaMuuttui = () => asetaTeema();   // Android kutsuu, kun puhelimen tila vaihtuu
 const KIELI = (() => { try { return localStorage.getItem("akveri-kieli") || "fi"; } catch (e) { return "fi"; } })();
 const LOKAALI = { fi: "fi-FI", en: "en-GB", sv: "sv-FI" }[KIELI] || "fi-FI";
 let SANASTO = {}, KUVIOT = [];

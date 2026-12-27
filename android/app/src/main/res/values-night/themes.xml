@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tumma tila: WebView välittää sivulle tumman tilan teeman isLightTheme-määreen mukaan -->
+    <style name="Theme.Akveri" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#12161C</item>
+        <item name="android:navigationBarColor">#12161C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/tausta</item>
+    </style>
+</resources>

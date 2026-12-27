@@ -17,11 +17,11 @@
       eiLoydy: 'Raporttia ei löydy',
       eiLoydyTeksti: 'Tunnuksella {} ei ole rekisteröityä mittausta. Tarkista tunnus raportin ensimmäiseltä sivulta. Jos tunnus on oikein, raporttia ei ole tehty AKVERIlla tai sitä on muutettu.',
       syy: 'Syy: ', klo: ' klo ', kunto: 'Akun kunto', kuntoMitattu: 'Akun kunto, mitattu', kuntoArvio: 'Akun kunto, akunhallinnan arvio (ei mitattu)', kapasiteetti: 'Kapasiteetti',
-      kentat: ['Raportin tunnus', 'Mittaus aloitettu', 'Mittaus', 'Auto', 'Valmistenumero', 'Mittarilukema', 'Mitattu', 'Mittaus päättyi', 'Raportin numero', 'Mittaajan riippumattomuus', 'Raakadatan tarkiste', 'Rekisteröity', 'Laskettu uudelleen', 'AKVERI-versio', 'Mittauksen suorittaja'],
+      kentat: ['Raportin tunnus', 'Mittaus aloitettu', 'Mittaus', 'Auto', 'Valmistenumero', 'Mittarilukema', 'Mitattu', 'Mittaus päättyi', 'Raportin numero', 'Mittaajan riippumattomuus', 'Raakadatan tarkiste', 'Rekisteröity', 'Laskettu uudelleen', 'AKVERI-versio', 'Mittauksen suorittaja', 'Lukulaite'],
       riippumaton: 'Riippumaton mittaaja', sidoksissa: 'Mittaaja on kaupan osapuoli tai sidoksissa siihen',
       haetaan: 'Haetaan…', eiOnnistu: 'Tarkistus ei onnistunut.', verkko: 'Tarkistus ei onnistunut. Tarkista verkkoyhteys ja yritä uudelleen.',
       vinMuoto: 'Valmistenumerossa on 17 merkkiä (ei kirjaimia I, O eikä Q).', vinOk: 'Valmistenumero täsmää: raportti on tehty tästä autosta.',
-      vinEi: 'Valmistenumero ei täsmää. Raportti ei koske tätä autoa.', vinVirhe: 'Vertailu ei onnistunut.', alkuperainen: 'Ensimmäinen tulos', alkuperainenTeksti: 'Raportti on laskettu uudelleen uudemmalla AKVERI-versiolla samasta mittausdatasta. Rekisteröinnin yhteydessä tallennettu ensimmäinen tulos: {}.', kokeellinen: 'Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Tulos on laskettu samalla menetelmällä kuin muillakin malleilla, mutta poikkeamat ovat mahdollisia.', pdf: 'Vertaa raportin lukuja tähän sivuun. PDF-tiedostoa voi muokata, mutta tämän sivun tietoja ei. Jos luvut eroavat, luota tähän sivuun.', tyypit: {}
+      vinEi: 'Valmistenumero ei täsmää. Raportti ei koske tätä autoa.', vinVirhe: 'Vertailu ei onnistunut.', alkuperainen: 'Ensimmäinen tulos', alkuperainenTeksti: 'Raportti on laskettu uudelleen uudemmalla AKVERI-versiolla samasta mittausdatasta. Rekisteröinnin yhteydessä tallennettu ensimmäinen tulos: {}.', kokeellinen: 'Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Tulos on laskettu samalla menetelmällä kuin muillakin malleilla, mutta poikkeamat ovat mahdollisia.', sovitinKokeellinen: 'Mittaus on tehty kokeellisella lukulaitteella: sillä ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. AKVERI tarkisti tiedonsiirron ennen mittausta ja koko mittauksen ajan. Jos tiedot eivät olisi tulleet luotettavasti, mittaus olisi keskeytetty eikä raporttia olisi tehty.', pdf: 'Vertaa raportin lukuja tähän sivuun. PDF-tiedostoa voi muokata, mutta tämän sivun tietoja ei. Jos luvut eroavat, luota tähän sivuun.', tyypit: {}
     },
     en: {
       tilat: {
@@ -35,11 +35,11 @@
       eiLoydy: 'Report not found',
       eiLoydyTeksti: 'No test is registered with the ID {}. Check the ID on the first page of the report. If the ID is correct, the report was not made with AKVERI or it has been altered.',
       syy: 'Reason: ', klo: ' ', kunto: 'Battery health', kuntoMitattu: 'Battery health, measured', kuntoArvio: 'Battery health, battery management estimate (not measured)', kapasiteetti: 'Capacity',
-      kentat: ['Report ID', 'Test started', 'Test', 'Car', 'VIN', 'Odometer', 'Tested', 'Test ended', 'Report number', 'Independence of the tester', 'Raw data checksum', 'Registered', 'Recalculated', 'AKVERI version', 'Test carried out by'],
+      kentat: ['Report ID', 'Test started', 'Test', 'Car', 'VIN', 'Odometer', 'Tested', 'Test ended', 'Report number', 'Independence of the tester', 'Raw data checksum', 'Registered', 'Recalculated', 'AKVERI version', 'Test carried out by', 'OBD reader'],
       riippumaton: 'Independent tester', sidoksissa: 'The tester is a party to the sale or connected to it',
       haetaan: 'Checking…', eiOnnistu: 'The check failed.', verkko: 'The check failed. Check your network connection and try again.',
       vinMuoto: 'A VIN has 17 characters (no letters I, O or Q).', vinOk: 'The VIN matches: the report was made for this car.',
-      vinEi: 'The VIN does not match. The report does not concern this car.', vinVirhe: 'The comparison failed.', alkuperainen: 'First result', alkuperainenTeksti: 'The report has been recalculated with a newer AKVERI version from the same test data. The first result saved at registration: {}.', kokeellinen: 'Support for this car model is experimental: not enough tests have yet been made on real cars of this model. The result was calculated with the same method as for other models, but deviations are possible.', pdf: 'Compare the figures in the report with this page. A PDF file can be edited, but the details on this page cannot. If the figures differ, rely on this page.',
+      vinEi: 'The VIN does not match. The report does not concern this car.', vinVirhe: 'The comparison failed.', alkuperainen: 'First result', alkuperainenTeksti: 'The report has been recalculated with a newer AKVERI version from the same test data. The first result saved at registration: {}.', kokeellinen: 'Support for this car model is experimental: not enough tests have yet been made on real cars of this model. The result was calculated with the same method as for other models, but deviations are possible.', sovitinKokeellinen: 'The test was carried out with an experimental OBD reader: not enough tests have yet been made with it on real cars. AKVERI checked the data transfer before the test and throughout it. Had the data not come through reliably, the test would have been stopped and no report made.', pdf: 'Compare the figures in the report with this page. A PDF file can be edited, but the details on this page cannot. If the figures differ, rely on this page.',
       tyypit: { 'Pikatarkastus': 'Quick check', 'Kapasiteettimittaus': 'Capacity test', 'Täysi akkutesti': 'Full battery test', 'Ajotesti': 'Driving test', 'Pika-ajotesti': 'Quick driving test', 'Kuormitustesti': 'Load test', 'Pikalataustesti': 'Fast charging test', 'Itsepurkaustesti': 'Self-discharge test' }
     },
     sv: {
@@ -54,11 +54,11 @@
       eiLoydy: 'Rapporten hittades inte',
       eiLoydyTeksti: 'Det finns inget registrerat test med koden {}. Kontrollera koden på rapportens första sida. Om koden är rätt har rapporten inte gjorts med AKVERI eller så har den ändrats.',
       syy: 'Orsak: ', klo: ' kl. ', kunto: 'Batterihälsa', kuntoMitattu: 'Batterihälsa, uppmätt', kuntoArvio: 'Batterihälsa, batterihanteringssystemets uppskattning (inte uppmätt)', kapasiteetti: 'Kapacitet',
-      kentat: ['Rapportkod', 'Testet startades', 'Test', 'Bil', 'Chassinummer', 'Mätarställning', 'Testat', 'Testet avslutades', 'Rapportnummer', 'Testarens oberoende', 'Kontrollsumma för rådata', 'Registrerad', 'Omräknad', 'AKVERI-version', 'Testet utfört av'],
+      kentat: ['Rapportkod', 'Testet startades', 'Test', 'Bil', 'Chassinummer', 'Mätarställning', 'Testat', 'Testet avslutades', 'Rapportnummer', 'Testarens oberoende', 'Kontrollsumma för rådata', 'Registrerad', 'Omräknad', 'AKVERI-version', 'Testet utfört av', 'OBD-läsare'],
       riippumaton: 'Oberoende testare', sidoksissa: 'Testaren är part i affären eller har anknytning till den',
       haetaan: 'Hämtar…', eiOnnistu: 'Kontrollen misslyckades.', verkko: 'Kontrollen misslyckades. Kontrollera nätverksanslutningen och försök igen.',
       vinMuoto: 'Ett chassinummer har 17 tecken (inte bokstäverna I, O eller Q).', vinOk: 'Chassinumret stämmer: rapporten gäller den här bilen.',
-      vinEi: 'Chassinumret stämmer inte. Rapporten gäller inte den här bilen.', vinVirhe: 'Jämförelsen misslyckades.', alkuperainen: 'Första resultatet', alkuperainenTeksti: 'Rapporten har räknats om med en nyare AKVERI-version från samma mätdata. Det första resultatet som sparades vid registreringen: {}.', kokeellinen: 'Stödet för den här bilmodellen är experimentellt: det har ännu inte gjorts tillräckligt många tester på riktiga bilar av modellen. Resultatet har beräknats med samma metod som för andra modeller, men avvikelser är möjliga.', pdf: 'Jämför siffrorna i rapporten med den här sidan. En PDF-fil kan redigeras, men uppgifterna på den här sidan kan inte ändras. Om siffrorna skiljer sig åt, lita på den här sidan.',
+      vinEi: 'Chassinumret stämmer inte. Rapporten gäller inte den här bilen.', vinVirhe: 'Jämförelsen misslyckades.', alkuperainen: 'Första resultatet', alkuperainenTeksti: 'Rapporten har räknats om med en nyare AKVERI-version från samma mätdata. Det första resultatet som sparades vid registreringen: {}.', kokeellinen: 'Stödet för den här bilmodellen är experimentellt: det har ännu inte gjorts tillräckligt många tester på riktiga bilar av modellen. Resultatet har beräknats med samma metod som för andra modeller, men avvikelser är möjliga.', sovitinKokeellinen: 'Testet har gjorts med en experimentell OBD-läsare: det har ännu inte gjorts tillräckligt många tester med den på riktiga bilar. AKVERI kontrollerade dataöverföringen före testet och under hela testet. Om uppgifterna inte hade kommit fram tillförlitligt skulle testet ha avbrutits och ingen rapport ha gjorts.', pdf: 'Jämför siffrorna i rapporten med den här sidan. En PDF-fil kan redigeras, men uppgifterna på den här sidan kan inte ändras. Om siffrorna skiljer sig åt, lita på den här sidan.',
       tyypit: { 'Pikatarkastus': 'Snabbkontroll', 'Kapasiteettimittaus': 'Kapacitetstest', 'Täysi akkutesti': 'Fullständigt batteritest', 'Ajotesti': 'Körtest', 'Pika-ajotesti': 'Snabbt körtest', 'Kuormitustesti': 'Belastningstest', 'Pikalataustesti': 'Snabbladdningstest', 'Itsepurkaustesti': 'Självurladdningstest' }
     }
   };
@@ -101,7 +101,7 @@
     [[K[0], d.tunnus, 1], [K[2], S.tyypit[d.tyyppi] || d.tyyppi], [K[3], [d.merkki, d.malli].filter(Boolean).join(' ')], [K[4], d.vin],
      [K[5], d.mittarilukema !== null && d.mittarilukema !== undefined ? luku(d.mittarilukema, 0) + ' km' : ''],
      [K[6], aika(d.mitattu)], [K[7], aika(d.paattynyt)], [K[8], d.raporttinumero],
-     [K[14], d.suorittaja],
+     [K[14], d.suorittaja], [K[15], d.sovitin],
      [K[9], d.riippumaton === true ? S.riippumaton : d.riippumaton === false ? S.sidoksissa : ''],
      [K[10], d.tarkiste, 1], [K[11], aika(d.rekisteroity)], [K[12], d.paivitetty ? aika(d.paivitetty) : ''], [K[13], d.versio]
     ].forEach(function (r) { if (!r[1]) return; dl.appendChild(el('dt', r[0])); var dd = el('dd', r[1]); if (r[2]) dd.className = 'tunnus'; dl.appendChild(dd); });
@@ -114,6 +114,7 @@
       tulos.appendChild(el('p', S.alkuperainenTeksti.replace('{}', ak.join(', ')), 'huomio'));
     }
     if (d.mallinTuki === 'kokeellinen') tulos.appendChild(el('p', S.kokeellinen, 'huomio'));
+    if (d.sovittimenTuki === 'kokeellinen') tulos.appendChild(el('p', S.sovitinKokeellinen, 'huomio'));
     tulos.appendChild(el('p', S.pdf, 'huomio'));
     if (d.vin) vinlomake.classList.remove('piilossa');
   }

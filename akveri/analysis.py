@@ -374,6 +374,10 @@ def uskottavuus(r: dict | None) -> list[str]:
     """Palauttaa syyt, joiden vuoksi mittauksen tulos ei ole uskottava. Tyhjä lista, kun tulos on uskottava."""
     if not r:
         return []
+    if ((r.get("meta") or {}).get("merkinnat") or {}).get("keskeytetty_sovitin"):
+        # Lukulaitteen tiedonsiirto heikkeni mittauksen aikana: tulosta ei käytetä, ja krediitit palautetaan.
+        from .laatu import KESKEYTYS_SYY  # noqa: PLC0415
+        return [KESKEYTYS_SYY]
     if r.get("virhe") and not r.get("yhteenveto"):
         # Laskenta epäonnistui: tyhjää raporttia ei rekisteröidä, ja krediitit palautetaan.
         return ["Mittauksen tulosta ei voitu laskea. Lähetä mittauksesta ongelmailmoitus, jotta vika voidaan korjata."]

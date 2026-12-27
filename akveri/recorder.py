@@ -1161,6 +1161,32 @@ class Recorder:
             halyta("Ajotesti päätettiin", syy)
         self._finish(t)
 
+    def keskeyta_sovitin(self, arvio: dict):
+        """Lukulaitteen tiedonsiirto on heikentynyt pysyvästi (laatu.py): mittaus päätetään heti, ettei heikko data
+        vääristä tulosta. Tulosta ei tehdä raportiksi, ja krediitit palautetaan (analysis.uskottavuus)."""
+        from .laatu import KESKEYTYS_SYY  # noqa: PLC0415
+        with self.lock:
+            if not self.active or self.finishing or "keskeytetty_sovitin" in self.marks:
+                return
+            src = self.app.source
+            t = self.last_hv[0] if self.last_hv else (src.now() if src else time.time())
+            syy = (arvio or {}).get("syy") or ""
+            self.marks["keskeytetty_sovitin"] = {"syy": syy, "mittarit": dict((arvio or {}).get("mittarit") or {}),
+                                                 "sovitin": dict(getattr(src, "info", None) or {})}
+            self._event(t, KESKEYTYS_SYY + (" " + syy if syy else ""))
+            hylly = True
+            try:
+                hylly = self.app.krediitit.hylly(self.app.storage.test(self.test_id))
+            except Exception:  # noqa: BLE001
+                pass
+            ohje = " Tarkista lukulaitteen kiinnitys tai käytä luotettavampaa lukulaitetta, ja tee mittaus uudelleen."
+            self.app.notify("ongelmat", "Mittaus keskeytettiin",
+                            KESKEYTYS_SYY + ohje + ("" if hylly else " Krediitit palautetaan."))
+            halyta = getattr(self.app, "halyta", None)
+            if halyta:
+                halyta("Mittaus keskeytettiin", KESKEYTYS_SYY)
+            self._finish(t)
+
     def lahtovaraus_min(self, vehicle_id=None) -> float | None:
         """Pienin lähtövaraus (näytön %), jolla ajotesti voi täyttää raportin tarkkuusvaatimuksen."""
         from .analysis import TARKKUUSRAJA_PCT  # noqa: PLC0415
@@ -1630,7 +1656,7 @@ class Recorder:
                 self._finish(time.time())
 
     def _finish(self, t):
-        if self._mittarilukema_puuttuu():
+        if self._mittarilukema_puuttuu() and "keskeytetty_sovitin" not in self.marks:
             # Auto ei ilmoittanut mittarilukemaa: se kysytään ennen raportin tekemistä.
             self.odo_kysytty = True
             self.vaihe = "mittarilukema"
@@ -1676,7 +1702,7 @@ class Recorder:
         self.app.storage.update_test(tid, tila="valmis", paattynyt=t, tarkiste=self._raw_digest())
         meta = {"merkinnat": self.marks, "aukot": self.gaps, "huomiot": self.notes,
                 "t_alku": self.t_start, "t_loppu": t, "lahde": self.app.source.name if self.app.source else None,
-                "sovitin": (self.app.source.info if self.app.source else {}),
+                "sovitin": self._sovitintiedot(),
                 "kuorma": {"kennot": {str(k): v for k, v in self.bricks_reg.items()}, "pakka": self.pack_reg,
                            "p_max_kw": self.p_max_kw,
                            "p_min_kw": self.p_min_kw, "v_min": self.v_min_load, "tapahtumat": self.load_events,
@@ -1702,6 +1728,21 @@ class Recorder:
                     traceback.print_exc()
         self.test_id = None
         self.finishing = False
+
+    def _sovitintiedot(self) -> dict:
+        """Lukulaite ja tiedonsiirron laatu mittauksen lopussa (raportti, kehitysaineisto)."""
+        src = self.app.source
+        if not src:
+            return {}
+        d = dict(src.info or {})
+        lt = getattr(src, "laatutilasto", None)
+        if lt:
+            d["laatutilasto"] = dict(lt)
+        vahti = getattr(self.app, "laatu", None)
+        if vahti is not None and not src.simulated:
+            v = vahti.viimeisin or {}
+            d["laatu"] = {"tila": v.get("tila"), "mittarit": dict(v.get("mittarit") or {})}
+        return d
 
     # ------------------------------------------------------------------
     def progress(self) -> dict | None:

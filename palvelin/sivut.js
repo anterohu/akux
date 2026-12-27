@@ -144,7 +144,7 @@ const TEKSTIT = {
       otsikko: 'Menetelmä ja usein kysytyt – AKVERI', kuvaus: 'Näin AKVERI mittaa sähköauton ajoakun kunnon, kuinka tarkkoja tulokset ovat ja mitkä ovat mittausten rajoitukset.',
       sisalto: `<section class="leveys"><article class="proosa">
 <h1>Näin AKVERI mittaa</h1>
-<p>AKVERI lukee ajoakun tiedot auton akunhallinnasta diagnostiikkaliitännän kautta OBDLink-sovittimella ja laskee niistä akun kunnon ja kapasiteetin. Mittaus tehdään samoilla periaatteilla kuin alan vakiintuneissa akkutesteissä: akkuun ladattu tai siitä otettu energia mitataan akun omasta jännitteestä ja virrasta, ja tulosta verrataan akun alkuperäiseen kapasiteettiin. AKVERI ei käytä omia antureita eikä muuta auton ilmoittamia arvoja.</p>
+<p>AKVERI lukee ajoakun tiedot auton akunhallinnasta diagnostiikkaliitännän kautta lukulaitteella ja laskee niistä akun kunnon ja kapasiteetin. Mittaus tehdään samoilla periaatteilla kuin alan vakiintuneissa akkutesteissä: akkuun ladattu tai siitä otettu energia mitataan akun omasta jännitteestä ja virrasta, ja tulosta verrataan akun alkuperäiseen kapasiteettiin. AKVERI ei käytä omia antureita eikä muuta auton ilmoittamia arvoja.</p>
 <h2>Mittaukset</h2>
 <ul>
 <li><b>Kapasiteettimittaus</b> on tarkin mittaus. Akku ladataan lähes tyhjästä täyteen, ja energia mitataan koko latauksen ajan. Mittaus kestää yleensä 8–14 tuntia.</li>
@@ -169,15 +169,18 @@ const TEKSTIT = {
 <h3>Mikä mittaus kannattaa valita?</h3>
 <p>Auton kauppaan tai kunnon todentamiseen kapasiteettimittaus tai täysi akkutesti. Ajotesti on hyvä, kun latauspaikkaa ei ole käytettävissä. Pikatarkastus sopii nopeaan tarkistukseen, mutta se kertoo vain akunhallinnan arvion.</p>
 <h3>Tarvitaanko tietokone?</h3>
-<p>Ei. Mittauksen voi tehdä Android-puhelimella ja OBDLink-sovittimella.</p>
-<h3>Mitä sovittimia tuetaan?</h3>
-<p>OBDLink EX (USB) sekä OBDLink MX+ ja LX (Bluetooth). Halpoja ELM327-sovittimia ja Bluetooth Low Energy -yhteyttä käyttävää OBDLink CX:ää ei tueta.</p>
+<p>Ei. Mittauksen voi tehdä Android-puhelimella ja lukulaitteella.</p>
+<h3>Mitä lukulaitteita tuetaan?</h3>
+<p>Varmistettu lukulaite on OBDLink EX (USB), ja sitä suosittelemme. Muut OBDLink-mallit (MX+, LX, SX ja MX), Vgate vLinker -mallit, ELS27 ja ELM327-yhteensopivat lukulaitteet ovat kokeellisia, ja niiden käyttö on käyttäjän vastuulla. Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä lukulaitteita (esimerkiksi OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta.</p>
+<h3>Miten heikko lukulaite huomataan?</h3>
+<p>AKVERI tunnistaa lukulaitteen sen omista vastauksista ja tarkistaa jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan, että akun tiedot tulevat luotettavasti. Heikolla tiedonsiirrolla mittausta ei aloiteta, ja jos tiedonsiirto heikkenee mittauksen aikana, mittaus keskeytetään ennen kuin tulos vääristyy. Silloin raporttia ei tehdä, eikä mittauksesta veloiteta. Raportissa ja tarkistussivulla kerrotaan, millä lukulaitteella mittaus tehtiin.</p>
 <h3>Voiko mittauksen keskeyttää?</h3>
 <p>Pitkät mittaukset voi tallentaa ja jatkaa myöhemmin. Autoissa, jotka eivät ilmoita elinkaaren energialaskureita (Nissan Leaf ja MG), kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana.</p>
 <h3>Mitä tietoja tallennetaan?</h3>
 <p>Rekisteröidyn raportin tiedot tallennetaan, jotta raportin voi tarkistaa. Kehitykseen tallennetaan anonyymia aineistoa ilman valmistenumeroa, rekisterinumeroa ja nimiä. Tarkemmat tiedot ovat <a href="TIETOSUOJA">tietosuojaselosteessa</a>.</p>
 <h2>Muutokset</h2>
 <ul>
+<li><b>1.0.12:</b> Lukulaitteet tunnistetaan niiden omista vastauksista, ja muut kuin varmistetut lukulaitteet voi ottaa kokeellisesti käyttöön. Tiedonsiirron laatu tarkistetaan jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan. Lukulaite näkyy raportissa ja tarkistussivulla. Sovellukseen valittava vaalea tai tumma tila.</li>
 <li><b>1.0.11:</b> Rekisteröidyn raportin tunnistetiedot lukitaan, ja uudelleen lasketun raportin ensimmäinen tulos näkyy tarkistussivulla. Mallien tuki näytetään sovelluksessa, raportissa ja tarkistussivulla. Päivityskysely ja muistutus puhelimen virransäästöstä pitkissä mittauksissa. Yksityisen käytön valinta säilyy asetuksissa.</li>
 <li><b>1.0.10:</b> Katkojen ja taukojen käsittely kapasiteettimittauksessa tarkentui, ja kahden ristiriitaisen tuloksen yhdistäminen tiukentui.</li>
 <li><b>1.0.9:</b> Raportti ja tarkistussivu kertovat, onko kunto mitattu vai akunhallinnan arvio. Ajon jarrutus ei enää aloita latausvaihetta.</li>
@@ -188,7 +191,7 @@ const TEKSTIT = {
       otsikko: 'Method and FAQ – AKVERI', kuvaus: 'How AKVERI measures the condition of an electric car’s traction battery, how accurate the results are and what the limitations are.',
       sisalto: `<section class="leveys"><article class="proosa">
 <h1>How AKVERI measures</h1>
-<p>AKVERI reads traction battery data from the car’s battery management system through the diagnostic port using an OBDLink adapter and calculates the battery’s health and capacity from it. The measurement follows the same principles as established battery tests in the industry: the energy charged into or taken from the battery is measured from the battery’s own voltage and current, and the result is compared with the battery’s original capacity. AKVERI uses no sensors of its own and does not alter the values reported by the car.</p>
+<p>AKVERI reads traction battery data from the car’s battery management system through the diagnostic port using an OBD reader and calculates the battery’s health and capacity from it. The measurement follows the same principles as established battery tests in the industry: the energy charged into or taken from the battery is measured from the battery’s own voltage and current, and the result is compared with the battery’s original capacity. AKVERI uses no sensors of its own and does not alter the values reported by the car.</p>
 <h2>Tests</h2>
 <ul>
 <li><b>The capacity test</b> is the most accurate test. The battery is charged from nearly empty to full, and the energy is measured throughout the charge. The test usually takes 8–14 hours.</li>
@@ -213,15 +216,18 @@ const TEKSTIT = {
 <h3>Which test should I choose?</h3>
 <p>For a car sale or to verify battery health, a capacity test or a full battery test. The driving test is a good option when no charging point is available. The quick check is suitable for a quick look, but it only reports the battery management system’s estimate.</p>
 <h3>Do I need a computer?</h3>
-<p>No. The test can be carried out with an Android phone and an OBDLink adapter.</p>
+<p>No. The test can be carried out with an Android phone and an OBD reader.</p>
 <h3>Which adapters are supported?</h3>
-<p>OBDLink EX (USB) and OBDLink MX+ and LX (Bluetooth). Low-cost ELM327 adapters and the OBDLink CX, which uses Bluetooth Low Energy, are not supported.</p>
+<p>The verified reader is the OBDLink EX (USB), and it is the one we recommend. Other OBDLink models (MX+, LX, SX and MX), Vgate vLinker models, the ELS27 and ELM327-compatible readers are experimental, and they are used at the user’s own responsibility. Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Readers that only use Bluetooth Low Energy (for example the OBDLink CX) and Wi-Fi readers are not supported.</p>
+<h3>How is a weak reader detected?</h3>
+<p>AKVERI identifies the reader from its own responses and, in every test, checks before the start and throughout the test that the battery data comes through reliably. With weak data transfer the test is not started, and if the data transfer weakens during the test, the test is stopped before the result is distorted. In that case no report is made and the test is not charged. The report and the verification page show which reader was used.</p>
 <h3>Can a test be paused?</h3>
 <p>Long tests can be saved and continued later. On cars that do not report lifetime energy counters (Nissan Leaf and MG), a capacity test cannot be saved for a break during charging.</p>
 <h3>What data is stored?</h3>
 <p>The details of a registered report are stored so that the report can be verified. Anonymous data without the VIN, registration number or names is stored for development. Further information is in the <a href="TIETOSUOJA">privacy policy</a>.</p>
 <h2>Changes</h2>
 <ul>
+<li><b>1.0.12:</b> OBD readers are identified from their own responses, and readers other than the verified one can be used on an experimental basis. The quality of the data transfer is checked in every test before the start and throughout the test. The reader is shown in the report and on the verification page. A selectable light or dark theme in the app.</li>
 <li><b>1.0.11:</b> The identifying details of a registered report are locked, and the first result of a recalculated report is shown on the verification page. Model support is shown in the app, in the report and on the verification page. Update prompt and a reminder about the phone’s battery saver for long tests. The private use setting is now kept.</li>
 <li><b>1.0.10:</b> More accurate handling of gaps and breaks in the capacity test, and stricter combining of two conflicting results.</li>
 <li><b>1.0.9:</b> The report and the verification page state whether the health was measured or is the battery management system’s estimate. Braking while driving no longer starts the charging phase.</li>
@@ -232,7 +238,7 @@ const TEKSTIT = {
       otsikko: 'Metod och vanliga frågor – AKVERI', kuvaus: 'Så mäter AKVERI skicket på en elbils drivbatteri, hur noggranna resultaten är och vilka begränsningarna är.',
       sisalto: `<section class="leveys"><article class="proosa">
 <h1>Så mäter AKVERI</h1>
-<p>AKVERI läser drivbatteriets uppgifter från bilens batterihanteringssystem via diagnosuttaget med en OBDLink-adapter och beräknar batteriets hälsa och kapacitet utifrån dem. Mätningen följer samma principer som etablerade batteritester i branschen: energin som laddas in i eller tas ut ur batteriet mäts från batteriets egen spänning och ström, och resultatet jämförs med batteriets ursprungliga kapacitet. AKVERI använder inga egna sensorer och ändrar inte de värden som bilen rapporterar.</p>
+<p>AKVERI läser drivbatteriets uppgifter från bilens batterihanteringssystem via diagnosuttaget med en OBD-läsare och beräknar batteriets hälsa och kapacitet utifrån dem. Mätningen följer samma principer som etablerade batteritester i branschen: energin som laddas in i eller tas ut ur batteriet mäts från batteriets egen spänning och ström, och resultatet jämförs med batteriets ursprungliga kapacitet. AKVERI använder inga egna sensorer och ändrar inte de värden som bilen rapporterar.</p>
 <h2>Tester</h2>
 <ul>
 <li><b>Kapacitetstestet</b> är det noggrannaste testet. Batteriet laddas från nästan tomt till fullt, och energin mäts under hela laddningen. Testet tar vanligen 8–14 timmar.</li>
@@ -257,15 +263,18 @@ const TEKSTIT = {
 <h3>Vilket test ska jag välja?</h3>
 <p>Vid bilköp eller för att verifiera batteriets hälsa ett kapacitetstest eller ett fullständigt batteritest. Körtestet passar när ingen laddningsplats finns. Snabbkontrollen passar för en snabb koll, men den anger bara batterihanteringssystemets uppskattning.</p>
 <h3>Behövs en dator?</h3>
-<p>Nej. Testet kan utföras med en Android-telefon och en OBDLink-adapter.</p>
+<p>Nej. Testet kan utföras med en Android-telefon och en OBD-läsare.</p>
 <h3>Vilka adaptrar stöds?</h3>
-<p>OBDLink EX (USB) samt OBDLink MX+ och LX (Bluetooth). Billiga ELM327-adaptrar och OBDLink CX, som använder Bluetooth Low Energy, stöds inte.</p>
+<p>Den verifierade läsaren är OBDLink EX (USB), och den rekommenderar vi. Andra OBDLink-modeller (MX+, LX, SX och MX), Vgate vLinker-modeller, ELS27 och ELM327-kompatibla läsare är experimentella och används på användarens eget ansvar. Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.</p>
+<h3>Hur upptäcks en svag läsare?</h3>
+<p>AKVERI identifierar läsaren utifrån dess egna svar och kontrollerar vid varje test före starten och under hela testet att batteriuppgifterna kommer fram tillförlitligt. Vid svag dataöverföring startas testet inte, och om dataöverföringen försämras under testet avbryts testet innan resultatet förvrängs. Då görs ingen rapport och testet debiteras inte. I rapporten och på kontrollsidan anges vilken läsare som användes.</p>
 <h3>Kan ett test pausas?</h3>
 <p>Långa tester kan sparas och fortsättas senare. På bilar som inte rapporterar livstidsräknare för energi (Nissan Leaf och MG) kan ett kapacitetstest inte sparas för ett uppehåll under laddningen.</p>
 <h3>Vilka uppgifter sparas?</h3>
 <p>Uppgifterna i en registrerad rapport sparas så att rapporten kan kontrolleras. Anonyma data utan chassinummer, registreringsnummer och namn sparas för utvecklingen. Mer information finns i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>.</p>
 <h2>Ändringar</h2>
 <ul>
+<li><b>1.0.12:</b> OBD-läsare identifieras utifrån sina egna svar, och andra läsare än den verifierade kan användas experimentellt. Dataöverföringens kvalitet kontrolleras vid varje test före starten och under hela testet. Läsaren visas i rapporten och på kontrollsidan. Ett valbart ljust eller mörkt tema i appen.</li>
 <li><b>1.0.11:</b> Identifieringsuppgifterna i en registrerad rapport låses, och det första resultatet för en omräknad rapport visas på kontrollsidan. Modellstödet visas i appen, i rapporten och på kontrollsidan. Uppdateringsfråga och en påminnelse om telefonens batterisparläge vid långa tester. Valet privat användning sparas nu.</li>
 <li><b>1.0.10:</b> Noggrannare hantering av avbrott och uppehåll i kapacitetstestet och striktare sammanslagning av två motstridiga resultat.</li>
 <li><b>1.0.9:</b> Rapporten och kontrollsidan anger om hälsan är uppmätt eller batterihanteringssystemets uppskattning. Inbromsning under körning startar inte längre laddningsfasen.</li>
@@ -289,9 +298,10 @@ const TEKSTIT = {
 <li>Krediitit ovat tilikohtaisia eikä niitä vaihdeta rahaksi. Google Playssa peruttu tai hyvitetty osto vähentää vastaavat krediitit.</li>
 </ul>
 <h2>4. Raportin tarkistus</h2>
-<p>Raportti rekisteröidään palveluun mittauksen päätyttyä. Tarkistussivulla näkyvät raportin tunnus, mittauksen tyyppi, auton merkki ja malli, valmistenumeron alku ja loppu, mittarilukema, mittauksen suorittaja ja keskeiset tulokset. Raportin voi mitätöidä, jos sen todetaan perustuvan virheelliseen mittaukseen tai jos sovellusta on käytetty näiden ehtojen vastaisesti.</p>
+<p>Raportti rekisteröidään palveluun mittauksen päätyttyä. Tarkistussivulla näkyvät raportin tunnus, mittauksen tyyppi, auton merkki ja malli, valmistenumeron alku ja loppu, mittarilukema, mittauksen suorittaja, lukulaite ja keskeiset tulokset. Raportin voi mitätöidä, jos sen todetaan perustuvan virheelliseen mittaukseen tai jos sovellusta on käytetty näiden ehtojen vastaisesti.</p>
 <h2>5. Tulosten luonne ja vastuunrajoitus</h2>
 <p>Raportin tulokset luetaan auton akunhallinnasta, ja AKVERI laskee ja varmentaa ne; mittauksen suorittaja ei voi muuttaa tuloksia. Raportti kuvaa akun tilaa mittaushetkellä, ja sen tarkkuus on ilmoitettu raportissa. Raportti ei ole takuu akun tai ajoneuvon kunnosta eikä niiden kestosta. Palveluntarjoaja ei vastaa mittauksen suorittamisesta, auton käsittelystä mittauksen aikana eikä tuloksiin perustuvista päätöksistä. Vastuu rajoittuu kaikissa tapauksissa kyseisestä mittauksesta maksettuun hintaan, ellei pakottava lainsäädäntö muuta edellytä.</p>
+<p><b>Lukulaite.</b> Mittaukseen tarvitaan auton diagnostiikkaliitäntään kytkettävä lukulaite, jonka käyttäjä hankkii itse. Varmistetut lukulaitteet on lueteltu sovelluksen ohjeissa. Muut lukulaitteet ovat kokeellisia, ja niiden käyttö on käyttäjän vastuulla: palveluntarjoaja ei vastaa lukulaitteen sopivuudesta, kunnosta eikä lukulaitteen autolle tai muulle omaisuudelle aiheuttamista vahingoista. Halvat ja väärennetyt lukulaitteet voivat toimia virheellisesti tai häiritä auton tiedonsiirtoa. Sovellus tarkistaa jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan, että tiedot tulevat autosta luotettavasti. Jos eivät tule, mittausta ei aloiteta, tai mittaus keskeytetään ennen kuin tulos vääristyy, eikä raporttia tehdä. Silloin krediittejä ei veloiteta, tai ne palautetaan.</p>
 <h2>6. Mittausaineisto ja auton omistajan lupa</h2>
 <p>Sovellus tallentaa mittauksista anonyymia aineistoa ohjelmiston kehittämiseen <a href="TIETOSUOJA">tietosuojaselosteessa</a> kuvatulla tavalla. Mittaustiedostojen lähettäminen kehitykseen on vapaaehtoista ja perustuu erilliseen suostumukseen, jonka voi perua milloin tahansa. Jos mittaat muun kuin oman autosi, vastaat siitä, että sinulla on auton omistajan tai haltijan lupa mittaukseen ja tietojen tallentamiseen raporttiin. Ehdot hyväksytään sovelluksessa ennen käyttöä.</p>
 <h2>7. Kielletty käyttö</h2>
@@ -318,9 +328,10 @@ const TEKSTIT = {
 <li>Credits belong to the account and cannot be exchanged for money. A purchase cancelled or refunded on Google Play removes the corresponding credits.</li>
 </ul>
 <h2>4. Report verification</h2>
-<p>A report is registered with the service when the test ends. The verification page shows the report ID, the test type, the car's make and model, the beginning and end of the VIN, the odometer reading, who carried out the test and the main results. A report may be invalidated if it is found to be based on a faulty test or if the app has been used in breach of these terms.</p>
+<p>A report is registered with the service when the test ends. The verification page shows the report ID, the test type, the car's make and model, the beginning and end of the VIN, the odometer reading, who carried out the test, the OBD reader and the main results. A report may be invalidated if it is found to be based on a faulty test or if the app has been used in breach of these terms.</p>
 <h2>5. Nature of the results and limitation of liability</h2>
 <p>The results in the report are read from the car's battery management system and calculated and verified by AKVERI; the person who carries out the test cannot change them. The report describes the condition of the battery at the time of the test, and its accuracy is stated in the report. The report is not a guarantee of the condition or durability of the battery or the vehicle. The service provider is not responsible for how the test is carried out, for the handling of the car during the test or for decisions based on the results. In all cases, liability is limited to the price paid for the test in question, unless mandatory law requires otherwise.</p>
+<p><b>OBD reader.</b> A test requires an OBD reader connected to the car's diagnostic port, which the user obtains. The verified readers are listed in the app's instructions. Other readers are experimental, and they are used at the user's own responsibility: the service provider is not responsible for the suitability or condition of the reader, or for any damage the reader causes to the car or other property. Low-cost and counterfeit readers may work incorrectly or interfere with the car's data traffic. In every test, the app checks before the start and throughout the test that data comes through from the car reliably. If it does not, the test is not started, or it is stopped before the result is distorted, and no report is made. In that case no credits are charged, or they are refunded.</p>
 <h2>6. Test data and the car owner's permission</h2>
 <p>The app stores anonymous data from tests for developing the software as described in the <a href="TIETOSUOJA">privacy policy</a>. Sending measurement files for development is voluntary and based on separate consent, which can be withdrawn at any time. If you test a car other than your own, you are responsible for having the permission of the car's owner or keeper for the test and for storing the data in the report. The terms are accepted in the app before use.</p>
 <h2>7. Prohibited use</h2>
@@ -347,9 +358,10 @@ const TEKSTIT = {
 <li>Krediterna hör till kontot och kan inte växlas till pengar. Ett köp som har annullerats eller återbetalats i Google Play drar av motsvarande krediter.</li>
 </ul>
 <h2>4. Kontroll av rapporter</h2>
-<p>Rapporten registreras i tjänsten när testet har avslutats. På kontrollsidan visas rapportens kod, testtypen, bilens märke och modell, chassinumrets början och slut, mätarställningen, vem som utförde testet och de viktigaste resultaten. En rapport kan ogiltigförklaras om den visar sig bygga på ett felaktigt test eller om appen har använts i strid med dessa villkor.</p>
+<p>Rapporten registreras i tjänsten när testet har avslutats. På kontrollsidan visas rapportens kod, testtypen, bilens märke och modell, chassinumrets början och slut, mätarställningen, vem som utförde testet, OBD-läsaren och de viktigaste resultaten. En rapport kan ogiltigförklaras om den visar sig bygga på ett felaktigt test eller om appen har använts i strid med dessa villkor.</p>
 <h2>5. Resultatens karaktär och ansvarsbegränsning</h2>
 <p>Rapportens resultat läses från bilens batterihanteringssystem och beräknas och verifieras av AKVERI; den som utför testet kan inte ändra dem. Rapporten beskriver batteriets skick vid testtillfället, och dess noggrannhet anges i rapporten. Rapporten är ingen garanti för batteriets eller fordonets skick eller hållbarhet. Tjänsteleverantören ansvarar inte för hur testet utförs, för hanteringen av bilen under testet eller för beslut som grundar sig på resultaten. Ansvaret är i alla fall begränsat till det pris som betalats för testet i fråga, om inte tvingande lagstiftning kräver annat.</p>
+<p><b>OBD-läsare.</b> Testet kräver en OBD-läsare som ansluts till bilens diagnosuttag och som användaren själv skaffar. De verifierade läsarna finns i appens anvisningar. Andra läsare är experimentella och används på användarens eget ansvar: tjänsteleverantören ansvarar inte för läsarens lämplighet eller skick eller för skador som läsaren orsakar bilen eller annan egendom. Billiga och förfalskade läsare kan fungera felaktigt eller störa bilens dataöverföring. Vid varje test kontrollerar appen före starten och under hela testet att uppgifterna kommer fram tillförlitligt från bilen. Om de inte gör det startas testet inte, eller så avbryts det innan resultatet förvrängs, och ingen rapport görs. Då debiteras inga krediter, eller så återbetalas de.</p>
 <h2>6. Mätdata och bilägarens tillstånd</h2>
 <p>Appen sparar anonyma uppgifter från testerna för utveckling av programvaran på det sätt som beskrivs i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>. Att skicka mätfiler för utveckling är frivilligt och grundar sig på ett separat samtycke som kan återkallas när som helst. Om du testar någon annans bil än din egen ansvarar du för att du har tillstånd av bilens ägare eller innehavare till testet och till att uppgifterna sparas i rapporten. Villkoren godkänns i appen före användning.</p>
 <h2>7. Förbjuden användning</h2>
@@ -467,15 +479,18 @@ const HYLLY = {
     fi: [['3. Krediitit ja maksaminen', null], [' Vastuu rajoittuu kaikissa tapauksissa kyseisestä mittauksesta maksettuun hintaan, ellei pakottava lainsäädäntö muuta edellytä.',
         ' Palveluntarjoaja ei vastaa välillisistä vahingoista, kuten ajoneuvokaupasta tai kaupan purkamisesta aiheutuvista menetyksistä. Muista vahingoista palveluntarjoaja vastaa vain, jos ne on aiheutettu tahallisesti tai törkeällä huolimattomuudella, ellei pakottava lainsäädäntö muuta edellytä.'],
       ['kierretään krediittien veloitus tai raportin tarkistus', 'kierretään raportin tarkistus'],
-      [' Digitaalisen sisällön toimitus alkaa heti oston jälkeen, kun asiakas on ostaessaan antanut siihen suostumuksensa.', '']],
+      [' Digitaalisen sisällön toimitus alkaa heti oston jälkeen, kun asiakas on ostaessaan antanut siihen suostumuksensa.', ''],
+      [' Silloin krediittejä ei veloiteta, tai ne palautetaan.', '']],
     en: [['3. Credits and payment', null], [' In all cases, liability is limited to the price paid for the test in question, unless mandatory law requires otherwise.',
         ' The service provider is not liable for indirect damage, such as losses arising from a vehicle sale or the cancellation of a sale. The service provider is liable for other damage only if it was caused intentionally or through gross negligence, unless mandatory law requires otherwise.'],
       ['circumvents the charging of credits or the verification of reports', 'circumvents the verification of reports'],
-      [' Delivery of digital content begins immediately after purchase when the customer has given consent to this at the time of purchase.', '']],
+      [' Delivery of digital content begins immediately after purchase when the customer has given consent to this at the time of purchase.', ''],
+      [' In that case no credits are charged, or they are refunded.', '']],
     sv: [['3. Krediter och betalning', null], [' Ansvaret är i alla fall begränsat till det pris som betalats för testet i fråga, om inte tvingande lagstiftning kräver annat.',
         ' Tjänsteleverantören ansvarar inte för indirekta skador, såsom förluster till följd av ett fordonsköp eller hävning av köpet. För andra skador ansvarar tjänsteleverantören endast om de har orsakats uppsåtligen eller av grov oaktsamhet, om inte tvingande lagstiftning kräver annat.'],
       ['kringgår debiteringen av krediter eller kontrollen av rapporter', 'kringgår kontrollen av rapporter'],
-      [' Leveransen av digitalt innehåll börjar direkt efter köpet, när kunden har gett sitt samtycke till det vid köpet.', '']]
+      [' Leveransen av digitalt innehåll börjar direkt efter köpet, när kunden har gett sitt samtycke till det vid köpet.', ''],
+      [' Då debiteras inga krediter, eller så återbetalas de.', '']]
   },
   tietosuoja: {
     fi: [[/<li><b>Ostot:<\/b>[^\n]*<\/li>\n/, ''], [', krediittien kirjanpitoon (lakisääteinen velvoite ja sopimus)', ''],
@@ -512,7 +527,7 @@ function hyllyksi(nimi, kieli, teksti) {
 
 // Oletustekstien voimaantulopäivä. Päivitä, kun käyttöehtojen tai tietosuojaselosteen sisältö muuttuu.
 // Hallinnassa muokatulle tekstille näytetään sen tallennuspäivä (sivusto.js).
-const VOIMASSA = { fi: 'Voimassa 25.12.2026 alkaen.', en: 'Effective from 25 December 2026.', sv: 'Gäller från och med den 25 december 2026.' };
+const VOIMASSA = { fi: 'Voimassa 27.12.2026 alkaen.', en: 'Effective from 27 December 2026.', sv: 'Gäller från och med den 27 december 2026.' };
 const SIVUT = ['tarkista', 'yhteystiedot', 'menetelma', 'ehdot', 'tietosuoja'];
 const TIEDOSTO = (sivu, kieli) => kieli === 'fi' ? `${sivu}.html` : `${sivu}-${kieli}.html`;
 

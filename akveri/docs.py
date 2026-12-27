@@ -28,8 +28,8 @@ OHJE = [
                   "aloitettaessa, ja kokeellisesta tuesta kerrotaan raportissa ja tarkistussivulla."),
             ("ol", [
                 "Avaa <b>Asetukset</b> ja valitse käyttötapa. Yksityisessä käytössä raporttiin tulee nimesi, yrityksellä yrityksen tiedot ja logo.",
-                ("Kytke OBDLink-sovitin auton diagnostiikkaliittimeen ja USB-kaapelilla tietokoneeseen. Bluetooth-mallit (MX+ ja LX) paritetaan ensin Windowsin Bluetooth-asetuksista.", PC),
-                ("Kytke OBDLink-sovitin auton diagnostiikkaliittimeen. USB-mallin (EX) kanssa tarvitaan USB-C-sovitin (OTG). Bluetooth-mallit (MX+ ja LX) paritetaan ensin puhelimen Bluetooth-asetuksista.", AND),
+                ("Kytke lukulaite auton diagnostiikkaliittimeen ja USB-kaapelilla tietokoneeseen. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista.", PC),
+                ("Kytke lukulaite auton diagnostiikkaliittimeen. USB-lukulaitteen (esimerkiksi OBDLink EX) kanssa tarvitaan USB-C-sovitin (OTG). Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista.", AND),
                 "Herätä auto ja paina <b>Yleiskuva</b>-sivulla <b>Yhdistä autoon</b>.",
                 "Lisää auto. Ohjelma lukee valmistenumeron autosta ja tunnistaa mallin.",
                 "Tee autolle pikatarkastus. Sen jälkeen voit tehdä kapasiteettimittauksen.",
@@ -40,20 +40,31 @@ OHJE = [
     {
         "id": "yhdistaminen", "otsikko": "Yhdistäminen autoon",
         "osat": [
-            ("p", "Akun tiedot luetaan auton OBD-liitännästä OBDLink-sovittimella. Useimmissa merkeissä sovitin kytketään "
+            ("p", "Akun tiedot luetaan auton OBD-liitännästä lukulaitteella. Useimmissa merkeissä lukulaite kytketään "
                   "suoraan kuljettajan jalkatilan OBD-liitäntään. Teslassa tarvitaan lisäksi mallille sopiva "
                   "OBD-välikaapeli (haaroituskaapeli). Auton sivun kohta <b>Kytkentä autoon</b> kertoo juuri sen auton liittimen."),
             ("ul", [
-                "<b>Tuetut sovittimet:</b> OBDLink EX ja SX (USB) sekä OBDLink MX+ ja LX (Bluetooth). AKVERI käyttää "
-                "OBDLinkin suodatusta, jolla vain akun tiedot välitetään. Tavalliset ELM327-sovittimet eivät pysy "
-                "auton väylän liikenteen perässä, joten AKVERI ei hyväksy niitä.",
-                ("<b>Bluetooth:</b> kytke sovitin autoon ja herätä auto. Paina MX+:n painiketta ja muodosta pari "
-                 "Windowsin Bluetooth-asetuksista. Sen jälkeen sovitin näkyy AKVERIn sovitinlistassa merkinnällä "
-                 "Bluetooth. Listalla näkyvät vain OBDLink-sovittimet, eivät muut paritetut laitteet.", PC),
-                ("<b>Bluetooth:</b> kytke sovitin autoon ja herätä auto. Paina MX+:n painiketta ja muodosta pari "
-                 "puhelimen Bluetooth-asetuksista. Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus "
-                 "kysyy. Listalla näkyvät vain OBDLink-sovittimet, eivät muut paritetut laitteet.", AND),
-                "OBDLink CX käyttää Bluetooth Low Energy -yhteyttä, jota AKVERI ei vielä tue.",
+                "<b>Varmistettu lukulaite:</b> OBDLink EX (USB). Sillä on tehty mittauksia oikeilla autoilla, ja sitä suosittelemme.",
+                "<b>Kokeelliset lukulaitteet:</b> muut OBDLink-mallit (MX+, LX, SX ja MX), Vgate vLinker -mallit (FS, MC, FD, MS ja BM), "
+                "ELS27 sekä ELM327-yhteensopivat lukulaitteet. Ne käyttävät samoja komentoja, mutta niillä ei ole vielä tehty "
+                "riittävästi mittauksia oikeilla autoilla. Kokeellisen lukulaitteen sopivuus ja kunto ovat käyttäjän vastuulla.",
+                "<b>Halvat ELM327-kopiot</b> eivät yleensä pysy Teslan väylän tahdissa, koska niissä ei ole STN-piirin suodatusta. "
+                "Kopio voi myös ilmoittaa itsestään väärää tietoa. Kyselyihin vastaavissa merkeissä (Hyundai, Kia, Nissan, "
+                "Volkswagen-konserni ja MG) ne toimivat paremmin, mutta laatu vaihtelee paljon.",
+                "<b>Konnwei KW902:</b> liikkeellä on ollut viallinen erä, jossa CAN-väylän nastojen 6 ja 14 välillä on noin "
+                "20 ohmin vastus. Sellainen lukulaite voi häiritä auton väylää. Älä käytä sitä.",
+                "<b>Tiedonsiirron tarkistus:</b> AKVERI tunnistaa lukulaitteen sen omista vastauksista ja tarkistaa jokaisessa "
+                "mittauksessa ennen aloitusta ja koko mittauksen ajan, että akun tiedot tulevat luotettavasti. Jos eivät tule, "
+                "mittausta ei aloiteta, tai käynnissä oleva mittaus keskeytetään ennen kuin tulos vääristyy. Silloin tulosta ei "
+                "tehdä, eikä mittauksesta veloiteta. Tarkistus tehdään kaikilla lukulaitteilla, myös varmistetuilla.",
+                ("<b>Bluetooth:</b> kytke lukulaite autoon ja herätä auto. Paina tarvittaessa lukulaitteen painiketta ja muodosta "
+                 "pari Windowsin Bluetooth-asetuksista. Sen jälkeen lukulaite näkyy AKVERIn listassa merkinnällä Bluetooth. "
+                 "Listalla näkyvät vain lukulaitteet, eivät muut paritetut laitteet.", PC),
+                ("<b>Bluetooth:</b> kytke lukulaite autoon ja herätä auto. Paina tarvittaessa lukulaitteen painiketta ja muodosta "
+                 "pari puhelimen Bluetooth-asetuksista. Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus kysyy. "
+                 "Listalla näkyvät vain lukulaitteet, eivät muut paritetut laitteet.", AND),
+                "<b>Ei tueta:</b> pelkkää Bluetooth Low Energy -yhteyttä käyttävät lukulaitteet (esimerkiksi OBDLink CX) ja "
+                "Wi-Fi-lukulaitteet.",
             ]),
             ("ol", [
                 ("Kytke sovitin auton liitäntään ja tietokoneeseen.", PC),
@@ -389,8 +400,8 @@ OHJE = [
         "id": "puhelin", "otsikko": "Puhelimen käyttö", "alusta": AND,
         "osat": [
             ("ol", [
-                "<b>USB:</b> kytke OBDLink EX auton diagnostiikkaliittimeen ja USB-C-sovittimella (OTG) puhelimeen. Kun Android kysyy, saako AKVERI käyttää sovitinta, valitse <b>Salli</b>.",
-                "<b>Bluetooth:</b> kytke OBDLink MX+ tai LX autoon ja muodosta pari puhelimen Bluetooth-asetuksista. Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus kysyy.",
+                "<b>USB:</b> kytke lukulaite (suositus OBDLink EX) auton diagnostiikkaliittimeen ja USB-C-sovittimella (OTG) puhelimeen. Kun Android kysyy, saako AKVERI käyttää sovitinta, valitse <b>Salli</b>.",
+                "<b>Bluetooth:</b> kytke lukulaite autoon ja muodosta pari puhelimen Bluetooth-asetuksista. Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus kysyy.",
                 "Paina <b>Yleiskuva</b>-sivulla <b>Yhdistä autoon</b>.",
             ]),
             ("ul", [

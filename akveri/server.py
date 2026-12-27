@@ -323,7 +323,12 @@ class Api:
                         "nakyy": bool(n) and luettu >= 0.9 * n, "kpl": luettu, "taajuus_hz": None,
                         "maara": f"{luettu}/{n}" if n else None})
         missing = [r for r in rep if r["pakollinen"] and not r["nakyy"]]
-        return {"viestit": rep, "puuttuvat": [r["kuvaus"] for r in missing], "kunnossa": not missing,
+        # Tiedonsiirron laatuseula (laatu.py): mittaukseen pääsee vain, kun tiedot tulevat luotettavasti.
+        kaytossa = getattr(self.app, "laatuseula_kaytossa", None)
+        laatu = self.app.laatu_arvio() if kaytossa and kaytossa() else None
+        laatu_ok = laatu is None or laatu.get("tila") == "ok"
+        return {"viestit": rep, "puuttuvat": [r["kuvaus"] for r in missing], "kunnossa": not missing and laatu_ok,
+                "laatu": laatu,
                 "kehyksia": d.total_frames, "kyselyt": kyselyt,
                 "saatu": sum(1 for r in rep if r["pakollinen"] and r["nakyy"]),
                 "tarvitaan": sum(1 for r in rep if r["pakollinen"])}
@@ -987,7 +992,8 @@ class Api:
         return kehitysdata.aseta_suostumus(self.app, ehdot=ehdot, kehitysdata=None if kd is None else kd is True)
 
     def tallenna_asetukset(self, q, body):  # noqa: C901
-        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili", "tili_myynti", "varmistetut_mallit"):
+        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili", "tili_myynti", "varmistetut_mallit",
+                  "varmistetut_sovittimet"):
             body.pop(k, None)
         if "kaytto" in body and body["kaytto"] not in ("henkilo", "yritys"):
             body.pop("kaytto")

@@ -8,7 +8,7 @@
   --panel: #FFFFFF;
   --panel-2: #F7F8FA;
   --ink: #1B2430;
-  --muted: #667080;
+  --muted: #5E6876;
   --line: #E2E5EA;
   --accent: #1F4E79;
   --accent-ink: #FFFFFF;
@@ -21,8 +21,16 @@
   --hero: #E1EBF6; --hero-line: #CBDBEC;
   color-scheme: light;
 }
+/* Teema: asetuksista Järjestelmän mukaan, Vaalea tai Tumma (data-teema html-elementissä, kaannos.js). */
+:root[data-teema="tumma"] {
+    --bg: #12161C; --panel: #1A2028; --panel-2: #212833; --ink: #E7EAEE; --muted: #9AA3AF;
+    --line: #2C3440; --accent: #7FB0DE; --accent-ink: #0F1720; --accent-soft: #1F2D3C;
+    --good: #6CC193; --good-soft: #1C3027; --warn: #E0B15E; --warn-soft: #33291A;
+    --bad: #F08A80; --bad-soft: #3A2220; --shadow: none; color-scheme: dark;
+    --hero: #1F2D3C; --hero-line: #2C3E52;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-teema="vaalea"]):not([data-teema="tumma"]) {
     --bg: #12161C; --panel: #1A2028; --panel-2: #212833; --ink: #E7EAEE; --muted: #9AA3AF;
     --line: #2C3440; --accent: #7FB0DE; --accent-ink: #0F1720; --accent-soft: #1F2D3C;
     --good: #6CC193; --good-soft: #1C3027; --warn: #E0B15E; --warn-soft: #33291A;

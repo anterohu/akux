@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- OBDLink EX ja muut FTDI-piirilliset sovittimet -->
+    <!-- OBDLink EX ja SX, vLinker FS USB ja muut FTDI-piirilliset lukulaitteet -->
     <usb-device vendor-id="1027" />
+    <!-- ELM327-yhteensopivat USB-lukulaitteet: CH340, CP210x ja PL2303 -->
+    <usb-device vendor-id="6790" />
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="1659" />
 </resources>

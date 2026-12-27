@@ -255,7 +255,7 @@ def selftest(app, full: bool = True) -> dict:
         if not ports:
             return "varoitus", "Sarjaporttiosa toimii, mutta sovitinta ei ole kytketty."
         likely = [p for p in ports if p["todennakoinen"]]
-        return "ok", f"Sovitin löytyy: {likely[0]['laite']}." if likely else f"Portteja {len(ports)}, OBDLinkiä ei tunnistettu."
+        return "ok", f"Sovitin löytyy: {likely[0]['laite']}." if likely else f"Portteja {len(ports)}, lukulaitetta ei tunnistettu."
     out.append(_check("Sovittimen yhteys", serial_ok))
 
     def decode():

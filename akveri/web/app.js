@@ -227,6 +227,10 @@ async function poll() {
 }
 // Autosta ei ole saatu tietoja hetkeen (sovitin irrotettu tai auto lepotilassa): lukemat ovat viimeisimmät saadut.
 const TUORE_S = 30;
+const SOVITIN_VASTUU = "<b>Kokeellinen lukulaite.</b> Tällä lukulaitteella ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Lukulaitteen sopivuus ja kunto ovat käyttäjän vastuulla: halvat ja väärennetyt lukulaitteet voivat toimia virheellisesti. AKVERI tarkistaa tiedonsiirron ennen mittausta ja koko mittauksen ajan ja keskeyttää mittauksen, jos tiedot eivät tule luotettavasti. Silloin tulosta ei tehdä, eikä mittauksesta veloiteta.";
+function laatuIlmoitus(l) {
+  return `<div class="notice bad"><b>Tiedonsiirto ei ole riittävän luotettava mittaukseen.</b> ${esc(l.syy || "")} Mittausta ei voi aloittaa, ennen kuin tiedot tulevat luotettavasti. Tarkista lukulaitteen kiinnitys. Jos ilmoitus ei poistu, käytä luotettavampaa lukulaitetta. Suosittelemme OBDLink EX -lukulaitetta.</div>`;
+}
 function tiedotVanhoja() { return S && S.tiedot_ika_s != null && S.tiedot_ika_s > TUORE_S; }
 function ikaTeksti(s) {
   if (s < 90) return `${Math.round(s)} s`;
@@ -456,14 +460,14 @@ views.yleiskuva = {
       const [E, T] = await Promise.all([esittelySallittu(), testitiliKaytossa()]);
       // Yhteyden tila ehti muuttua haun aikana: uudempi piirto on jo tehty, vanhaa ei piirretä sen päälle.
       if (g !== reittiNro || this.connRendered !== key) return;
-      const opts = ports.portit.map(p => `<option value="${esc(p.laite)}">${esc(p.laite)} – ${esc(p.kuvaus)}${p.todennakoinen ? " (OBDLink)" : ""}</option>`).join("");
+      const opts = ports.portit.map(p => `<option value="${esc(p.laite)}">${esc(p.laite)} – ${esc(p.kuvaus)}${p.merkinta ? ` (${esc(tr(p.merkinta))})` : ""}</option>`).join("");
       c.innerHTML = `
         <h2>Yhdistä</h2>
         ${ports.pyserial ? "" : `<div class="notice warn">Sovittimen yhteysosa puuttuu ohjelmasta. Asenna ohjelma uudelleen.</div>`}
         ${ports.pyserial && !ports.portit.length ? `<div class="notice"><b>Kytke sovitin, niin pääset alkuun.</b>
           <ol class="small" style="margin:8px 0 0 18px;padding:0">
-            <li>Kytke OBDLink auton diagnostiikkaliittimeen.</li>
-            <li>${ANDROID ? "Liitä sovitin puhelimeen USB-C-sovittimella. Bluetooth-mallit (MX+, LX) paritetaan ensin puhelimen Bluetooth-asetuksista." : "Liitä sovitin tietokoneeseen USB-kaapelilla. Bluetooth-mallit (MX+, LX) paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
+            <li>Kytke lukulaite auton diagnostiikkaliittimeen. Suosittelemme OBDLink EX -lukulaitetta.</li>
+            <li>${ANDROID ? "Liitä USB-lukulaite puhelimeen USB-C-sovittimella. Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista." : "Liitä USB-lukulaite tietokoneeseen USB-kaapelilla. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
             <li>Paina Päivitä portit. Sovitin tulee näkyviin listaan.</li>
           </ol>${ports.windows ? `<p class="small muted" style="margin:8px 0 0">Windows asentaa sovittimen ajurin yleensä itse ensimmäisellä kytkentäkerralla, kun tietokone on verkossa. Jos sovitin ei näy hetken kuluttua, asenna FTDI:n VCP-ajuri osoitteesta ftdichip.com/drivers/vcp-drivers.</p>` : ""}</div>` : ""}
         <div class="grid g2">
@@ -471,7 +475,7 @@ views.yleiskuva = {
             <label class="f"><span>Auto</span>
               <select id="connModel"><option value="" disabled selected>Valitse merkki ja malli</option>
                 <optgroup label="Tesla"><option value="tesla">Tesla (malli tunnistetaan automaattisesti)</option></optgroup>${hkOpts}</select></label>
-            <label class="f"><span>${ANDROID ? "OBDLink-sovitin" : "OBDLink-sovittimen portti"}</span>
+            <label class="f"><span>${ANDROID ? "Lukulaite" : "Lukulaitteen portti"}</span>
               <select id="port">${opts || `<option value="">Ei sovitinta kytkettynä</option>`}</select></label>
             <div class="row"><button class="btn primary" id="bConnect" disabled>Yhdistä autoon</button>
               <button class="btn" id="bRefresh">Päivitä portit</button></div>
@@ -522,7 +526,8 @@ views.yleiskuva = {
     } else {
       c.innerHTML = `
         <div class="row"><div><h2 style="margin:0" id="connOts">${y.simuloitu ? "Esittelytila" : "Yhdistetty sovittimeen"}</h2>
-          <div class="small muted" id="connInfo"></div><div class="notice warn small" id="connErr" hidden style="margin:8px 0 0"></div></div><span class="spacer"></span>
+          <div class="small muted" id="connInfo"></div><div class="notice warn small" id="connErr" hidden style="margin:8px 0 0"></div>
+          <div class="notice small" id="connSovitin" hidden style="margin:8px 0 0"></div></div><span class="spacer"></span>
           <button class="btn" id="bDisc">Katkaise yhteys</button></div>
         ${y.simuloitu ? demoControls() : ""}`;
       $("#bDisc").onclick = async () => {
@@ -562,6 +567,13 @@ views.yleiskuva = {
     const osat = [y.tila, t.sovitin, t.portti && t.portti !== "-" ? t.portti : null, S.vaylatesti ? `${n(S.vaylatesti.kehyksia, 0)} viestiä vastaanotettu` : null].filter(Boolean);
     const html = osat.map(o => `<span>${esc(o)}</span>`).join(" · ");
     if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+    const sv = $("#connSovitin");
+    if (sv) {
+      // Kokeellinen lukulaite: vastuuhuomautus ja tunnistuksen varoitukset. Varmistetulla lukulaitteella ei mitään.
+      const h = !y.simuloitu && t.tuki === "kokeellinen"
+        ? SOVITIN_VASTUU + (t.varoitukset || []).map(v => `<br>${esc(v)}`).join("") : "";
+      if (sv.dataset.h !== h) { sv.dataset.h = h; sv.innerHTML = h; sv.hidden = !h; }
+    }
     const er = $("#connErr");
     if (er) {
       // Virhe näytetään myös, kun yhteys on katkennut (esim. sovitin irrotettu tai lupa kysytään uudelleen)
@@ -660,6 +672,8 @@ views.yleiskuva = {
     if (vt) {
       $("#busBox").innerHTML = `
         ${!vt.kunnossa && !S.yhteys.simuloitu && tiedotVanhoja() ? `<div class="notice warn"><b>Yhteys autoon on katkennut.</b> Yhteys palautuu itsestään, kun sovitin on kiinni ja auto hereillä.</div>` :
+          vt.laatu && vt.laatu.tila === "heikko" && !vt.puuttuvat.length ? laatuIlmoitus(vt.laatu) :
+          vt.laatu && vt.laatu.tila === "odottaa" && !vt.puuttuvat.length ? `<div class="notice warn"><b>Lukulaitteen tiedonsiirtoa tarkistetaan.</b> Mittauksen voi aloittaa muutaman sekunnin kuluttua, kun tiedot tulevat luotettavasti.</div>` :
           vt.kunnossa ? `<div class="notice good"><b>Yhteys toimii.</b> Kaikki mittauksessa tarvittavat tiedot vastaanotetaan.${L.platform_name ? ` Viestiarkkitehtuuri: ${esc(L.platform_name)}.` : ""}</div>` :
           (restricted ? `<div class="notice bad"><b>Tämä liitäntä ei välitä akun tietoja.</b> Autosta tulee viestejä, mutta vain muutama tieto, kuten nopeus ja virtatila. Kytke sovitin Teslan diagnostiikkaliittimeen välikaapelilla. Liitin on keskikonsolin takapäässä takamatkustajien puolella paneelin takana: vuosien 2019–2020 autoissa 20-pinninen ja 2021 alkaen 26-pinninen. <a href="#/ohjeet/yhdistaminen">Ohje</a></div>` :
           bmsHiljaa ? `<div class="notice warn"><b>Akunhallinta ei vielä vastaa.</b> Käynnistä auto (READY tai virta päällä) ja varmista, että yhdistettäessä on valittu auton oikea malli.</div>` :
@@ -934,6 +948,8 @@ views.mittaus = {
     else if (vinEri) msg = `<div class="notice warn"><b>Valittu auto ei ole kytketty auto.</b> Autosta luettiin valmistenumero ${esc(S.live.vin)}, valitun auton valmistenumero on ${esc(valittu.vin)}. Valitse oikea auto.</div>`;
     else if (puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type)) msg = `<div class="notice warn"><b>Mittaus ei ole saatavilla tälle autolle.</b> Auton akunhallinta ei ilmoita akun kuntoa. Valitse ajotesti tai kapasiteettimittaus.</div>`;
     else if (!S.yhteys.kaynnissa) msg = `<div class="notice warn"><b>Ei yhteyttä autoon.</b> Yhdistä sovittimeen <a href="#/yleiskuva">Yleiskuva</a>-sivulla.</div>`;
+    else if (S.vaylatesti && S.vaylatesti.laatu && S.vaylatesti.laatu.tila === "heikko" && !(S.vaylatesti.puuttuvat || []).length) msg = laatuIlmoitus(S.vaylatesti.laatu);
+    else if (S.vaylatesti && S.vaylatesti.laatu && S.vaylatesti.laatu.tila === "odottaa" && !(S.vaylatesti.puuttuvat || []).length) msg = `<div class="notice warn">Lukulaitteen tiedonsiirtoa tarkistetaan…</div>`;
     else if (!S.vaylatesti || !S.vaylatesti.kunnossa) msg = `<div class="notice warn">Odotetaan akun tietoja autosta…</div>`;
     else if (this.type === "kapasiteetti" && S.live.soc_ui > 15) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun lataus aloitetaan enintään 15 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
     else if ((this.type === "taysi" || this.type === "ajotesti") && S.live.soc_ui != null && S.live.soc_ui < 80) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun ajo aloitetaan vähintään 80 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
@@ -941,6 +957,10 @@ views.mittaus = {
     // Mallin tuki on kokeellinen: kerrotaan ennen aloitusta (sama tieto näkyy raportissa ja tarkistussivulla)
     if (!vanha && valittu && valittu.tuki === "kokeellinen" && !S.yhteys.simuloitu)
       msg += `<div class="notice">Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Mittaus tehdään samalla menetelmällä kuin muillakin malleilla, ja raportissa kerrotaan tuen olevan kokeellinen.</div>`;
+    // Kokeellinen lukulaite: käyttö on käyttäjän vastuulla. Varmistetulla lukulaitteella huomautusta ei näytetä.
+    // Tiedonsiirron laatu tarkistetaan jokaisessa mittauksessa lukulaitteesta riippumatta.
+    if (!vanha && !S.yhteys.simuloitu && (S.yhteys.tiedot || {}).tuki === "kokeellinen")
+      msg += `<div class="notice">${SOVITIN_VASTUU}</div>`;
     // Pitkät mittaukset puhelimella: virransäästö voi pysäyttää sovelluksen yön aikana
     if (!vanha && ANDROID && window.AkveriAndroid.virransaastoPoissa && PITKAT_TESTIT.includes(this.type)) {
       let vapaa = true;
@@ -1619,6 +1639,10 @@ views.asetukset = {
       <div class="card"><h2>Kieli</h2>
         <label class="f"><span>Ohjelman ja raporttien kieli</span><select id="sKieli">${[["fi", "Suomi"], ["en", "English"], ["sv", "Svenska"]].map(([k, t]) => `<option value="${k}" ${KIELI === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       </div>
+      <div class="card"><h2>Ulkoasu</h2>
+        <label class="f"><span>Teema</span><select id="sTeema">${[["jarjestelma", "Järjestelmän mukaan"], ["vaalea", "Vaalea"], ["tumma", "Tumma"]].map(([k, t]) => `<option value="${k}" ${teemaValinta() === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <p class="small muted" style="margin:0">Raportit tulostetaan aina vaaleina.</p>
+      </div>
       <div class="card"><h2>Raporttien tiedot</h2>
         <div class="valinta" role="radiogroup">
           <label class="check"><input type="radio" name="kaytto" value="henkilo" ${kaytto === "henkilo" ? "checked" : ""}><span><b>Yksityinen käyttö</b><span class="small muted">Raportissa on AKVERIn tunnus ja nimesi mittaajana.</span></span></label>
@@ -1676,6 +1700,7 @@ views.asetukset = {
       act(() => api("/api/suostumus", { method: "POST", body: { kehitysdata: paalle } }), paalle ? "Mittaustiedostot lähetetään kehitykseen" : "Suostumus peruttu");
     };
     $("#sSave").onclick = () => act(() => api("/api/asetukset", { method: "POST", body: form($("#sForm")) }), "Asetukset tallennettu").then(() => this.render());
+    $("#sTeema").onchange = e => asetaTeema(e.target.value);
     $("#sKieli").onchange = async e => {
       try { await api("/api/kieli", { method: "POST", body: { kieli: e.target.value } }); } catch (x) { toast(x.message, true); return; }
       asetaKieli(e.target.value); location.reload();

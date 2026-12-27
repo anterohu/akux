@@ -1,4 +1,4 @@
-"""Tietolähteet: OBDLink-sovitin (STN-piiri) ja esittelytilan simulaattori."""
+"""Tietolähteet: OBD-lukulaite (STN-piirilliset ja ELM327-yhteensopivat) ja esittelytilan simulaattori."""
 from __future__ import annotations
 
 import re
@@ -6,6 +6,7 @@ import threading
 import time
 from typing import Callable
 
+from . import sovittimet
 from .decoder import KAYTETYT_TUNNISTEET
 
 FrameCallback = Callable[[float, int, bytes], None]
@@ -16,7 +17,7 @@ PORT_LISTER = None
 
 
 class UnsupportedAdapter(Exception):
-    """Sovitin vastaa, mutta se ei ole OBDLink (STN-piiri)."""
+    """Sovitin vastaa, mutta sitä ei voi käyttää (ei vastaa ELM327- eikä STN-komentoihin)."""
 
 
 class AdapterUnavailable(Exception):
@@ -28,6 +29,7 @@ class Source:
     max_gap = 5.0         # suurin hyväksytty aukko virtamittauksessa (s)
     simulated = False
     scan_supported = True
+    laatuseula = None     # tiedonsiirron laatuseula: None = oikealla lukulaitteella aina (laatu.py)
 
     def __init__(self):
         self.status = "Ei yhteyttä"
@@ -109,31 +111,39 @@ def list_ports() -> list[dict]:
             if not (m and m.group(1) != "0" * 12):
                 continue
             name = bt_device_name(m.group(1))
-            if name is not None and "OBDLINK" not in name.upper():
+            if not sovittimet.bt_sallittu(name):
                 continue
-            out.append({"laite": p.device, "todennakoinen": True,
-                        "kuvaus": f"Bluetooth: {name}" if name else "Bluetooth"})
+            out.append({"laite": p.device, "todennakoinen": True, "nimi": name or "",
+                        "kuvaus": f"Bluetooth: {name}" if name else "Bluetooth",
+                        "merkinta": sovittimet.merkinta(sovittimet.nimesta(name))})
             continue
-        likely = (p.vid == 0x0403) or "OBDLink" in desc or "FTDI" in (p.manufacturer or "") \
+        likely = sovittimet.usb_vihje(p.vid) is not None or "OBDLink" in desc or "FTDI" in (p.manufacturer or "") \
             or "ScanTool" in (p.manufacturer or "")
-        out.append({"laite": p.device, "kuvaus": desc, "todennakoinen": likely})
+        out.append({"laite": p.device, "kuvaus": desc, "todennakoinen": likely, "nimi": desc,
+                    "merkinta": sovittimet.merkinta(sovittimet.nimesta(desc)) if sovittimet.nimesta(desc) else ""})
     out.sort(key=lambda x: not x["todennakoinen"])
     return out
 
 
 class ObdLinkSource(Source):
-    """OBDLink EX / SX (USB) tai MX+ / LX (Bluetooth), STN11xx/STN21xx-piiri.
+    """OBD-lukulaite: OBDLink EX (varmistettu) sekä muut STN-piirilliset ja ELM327-yhteensopivat (kokeellinen).
 
-    Sovitin asetetaan kuuntelemaan 11-bittistä CAN-väylää (500 kbit/s)
-    ilman automaattista muotoilua. Sovitin ei lähetä autolle mitään.
+    Sovitin tunnistetaan sen omista vastauksista (sovittimet.py). Sovitin asetetaan kuuntelemaan 11-bittistä
+    CAN-väylää (500 kbit/s) ilman automaattista muotoilua. Sovitin ei lähetä autolle mitään. STN-piirissä tarvittavat
+    viestit suodatetaan sovittimessa (STFPA); ELM327:ssä käytetään sen ainoaa maski-suodatinta (ATCF/ATCM).
+    Tiedonsiirron laatu (rivit, rikkinäiset rivit, puskurin ylivuodot) kirjataan laatuseulaa varten (laatu.py).
     """
     name = "OBDLink"
     BAUDS = (115200, 2000000, 500000, 230400, 38400)
 
-    def __init__(self, port: str, baud: int | None = None):
+    def __init__(self, port: str, baud: int | None = None, laitenimi: str | None = None, varmistetut=None):
         super().__init__()
         self.port = port
         self.baud = baud
+        self.laitenimi = laitenimi or port
+        self.varmistetut = list(varmistetut or [])
+        self.tunnistus: dict | None = None
+        self.laatutilasto = {"rivit": 0, "roska": 0, "ylivuodot": 0}
         self.ser = None
         self.stn = False
         self.suodatin_ok = False      # sovitin hyväksyi läpäisysuodattimet: kuunnellaan komennolla STM
@@ -169,7 +179,7 @@ class ObdLinkSource(Source):
                 self.ser.write(b"\r")
                 time.sleep(0.1)
                 resp = self._cmd("ATI", 1.0)
-                if "ELM" in resp or "STN" in resp or "OBD" in resp:
+                if any(k in resp.upper() for k in ("ELM", "STN", "OBD", "ELS", "VLINK")):
                     self.baud = b
                     return
                 self.ser.close()
@@ -184,22 +194,37 @@ class ObdLinkSource(Source):
                     pass
         raise RuntimeError(f"Sovitin ei vastaa portissa {self.port}" + (f" ({last})" if last else ""))
 
+    def _tunnista(self) -> dict:
+        """Sovittimen tunnistus sen vastauksista. Kyselyt ovat vain lukukyselyitä sovittimelle, eivät autolle."""
+        vast = {k: self._cmd(k) for k in ("ATI", "AT@1", "STI", "STDI")}
+        st_suodatus = None
+        if "STN" not in vast["STI"].upper() and "OBDLINK" not in (vast["STI"] + vast["STDI"]).upper():
+            # STN-yhteensopiva sovitin ei välttämättä kerro piiriään: kokeillaan, hyväksyykö se STN-suodattimen.
+            v = self._cmd("STFAC").upper()
+            st_suodatus = "OK" in v and "?" not in v
+        if not any(k in " ".join(vast.values()).upper() for k in ("ELM", "STN", "OBDLINK", "ELS", "VLINK")) \
+                and not st_suodatus:
+            raise UnsupportedAdapter(
+                f"Sovitin ({vast['ATI'] or 'tuntematon'}) ei vastaa ELM327- eikä STN-komentoihin, joten sitä ei voi "
+                "käyttää. Suosittelemme OBDLink EX -lukulaitetta.")
+        self.tunnistus = sovittimet.tunnista(vast, self.laitenimi, st_suodatus, self.varmistetut)
+        self.stn = self.tunnistus["perhe"] == "stn"
+        return self.tunnistus
+
+    def _info(self, **lisa) -> dict:
+        t = self.tunnistus or {}
+        return {"sovitin": t.get("naytto") or "", "malli": t.get("avain"), "tuki": t.get("tuki"),
+                "perhe": t.get("perhe"), "piiri": t.get("piiri"), "varoitukset": t.get("varoitukset") or [],
+                "portti": self.port, "nopeus": self.baud, **lisa}
+
     def _init_adapter(self):
         self._cmd("ATZ", 3.0)
         for c in ("ATE0", "ATL0", "ATS0", "ATH1", "ATD0", "ATSP6", "ATCAF0", "ATAL"):
             self._cmd(c)
-        ident = self._cmd("STI")
-        self.stn = "STN" in ident or "OBDLink" in ident
-        if not self.stn:
-            # Teslan väylällä kulkee tuhansia viestejä sekunnissa. Ilman OBDLinkin suodatusta tavallinen
-            # ELM327-sovitin ei pysy perässä, ja mittaus olisi epäluotettava.
-            raise UnsupportedAdapter(
-                f"Sovitin ({self._cmd('ATI') or 'tuntematon'}) ei ole OBDLink. AKVERI toimii OBDLink-sovittimilla: "
-                "EX ja SX (USB) sekä MX+ ja LX (Bluetooth).")
+        self._tunnista()
         self._kaikki = False
         self._apply_filters(True)
-        self.info = {"sovitin": ident or self._cmd("ATI"), "portti": self.port, "nopeus": self.baud,
-                     "suodatus": self.suodatin_ok}
+        self.info = self._info(suodatus=self.suodatin_ok)
 
     def _apply_filters(self, on: bool) -> bool:
         """Läpäisysuodattimet AKVERIn käyttämille tunnisteille. Suodatus tehdään sovittimessa (STM), jolloin
@@ -208,7 +233,7 @@ class ObdLinkSource(Source):
         kuunnellaan kaikkea (STMA), kuten ennenkin."""
         self.suodatin_ok = False
         if not self.stn:
-            return False
+            return self._elm_suodatin(on)
         self._cmd("STFAC")
         if not on:
             return False
@@ -226,6 +251,27 @@ class ObdLinkSource(Source):
             return True
         self._cmd("STFAC")
         return False
+
+    def _elm_suodatin(self, on: bool) -> bool:
+        """ELM327:ssä on yksi maski-suodatin: se päästää läpi tunnisteet, joiden maskin bitit vastaavat suodatinta.
+        Maski lasketaan AKVERIn käyttämistä tunnisteista (bitit, jotka ovat kaikissa samat). Jos sovitin ei hyväksy
+        komentoja, kuunnellaan kaikkea."""
+        if not on:
+            self._cmd("ATCM000")
+            self._cmd("ATCF000")
+            return False
+        ids = KAYTETYT_TUNNISTEET
+        maski = 0x7FF
+        for cid in ids[1:]:
+            maski &= ~(cid ^ ids[0]) & 0x7FF
+        if not maski:
+            return False
+        if any("?" in self._cmd(c) for c in (f"ATCM{maski:03X}", f"ATCF{ids[0] & maski:03X}")):
+            self._cmd("ATCM000")
+            self._cmd("ATCF000")
+            return False
+        self.suodatin_ok = True
+        return True
 
     def _stop_monitor(self):
         self.ser.write(b"\r")
@@ -287,7 +333,11 @@ class ObdLinkSource(Source):
                             txt = raw.decode("ascii", "ignore").strip().lstrip(">")
                             if not txt:
                                 continue
+                            lt = self.laatutilasto
+                            lt["rivit"] += 1
                             if "BUFFER FULL" in txt or "STOPPED" in txt:
+                                if "BUFFER FULL" in txt and not self.scanning_until:
+                                    lt["ylivuodot"] += 1      # sovitin ei pysynyt perässä: viestejä katosi
                                 self._start_monitor()
                                 continue
                             if "NO DATA" in txt or "CAN ERROR" in txt or "?" == txt:
@@ -295,6 +345,8 @@ class ObdLinkSource(Source):
                                 self._start_monitor()
                                 continue
                             fr = self._parse(txt)
+                            if fr is None and not _tilarivi(txt):
+                                lt["roska"] += 1              # rikkinäinen tai sotkeutunut rivi
                             if fr and koe_paattyy and fr[0] in KAYTETYT_TUNNISTEET:
                                 # Ilman suodatusta tarvittavat viestit tulevat, suodatettuna eivät: sovitin ei
                                 # suodata oikein. Jatketaan kaiken kuuntelulla (STMA) tämän yhteyden ajan.
@@ -357,6 +409,17 @@ class ObdLinkSource(Source):
         self.status = "Ei yhteyttä"
 
 
+_TILARIVIT = ("OK", "SEARCHING", "ELM327", "ELS27", "STN", "OBDLINK", "VLINK", "BUS INIT", "ACT ALERT", "LV RESET",
+              "LP ALERT", "BUS BUSY", "FB ERROR", "DATA ERROR", "UNABLE", "NO DATA", "CAN ERROR", "BUFFER FULL",
+              "STOPPED", "ERROR", "?")
+
+
+def _tilarivi(txt: str) -> bool:
+    """Sovittimen tila- tai käynnistysrivi (ei auton viesti eikä rikkinäinen rivi)."""
+    t = txt.upper().strip()
+    return any(t.startswith(k) for k in _TILARIVIT)
+
+
 # ----------------------------------------------------------------------
 _ISOTP_LINE = re.compile(r"^([0-9A-F]):")
 
@@ -399,8 +462,8 @@ class PolledSource(ObdLinkSource):
 
     def __init__(self, port: str, baud: int | None = None, *, loop: list, rare: list, rare_every: float = 60.0,
                  rx: dict | None = None, protocol: str = "6", fc: dict | None = None,
-                 vaihtoehto: list | None = None):
-        super().__init__(port, baud)
+                 vaihtoehto: list | None = None, laitenimi: str | None = None, varmistetut=None):
+        super().__init__(port, baud, laitenimi=laitenimi, varmistetut=varmistetut)
         self.loop, self.rare, self.rare_every = loop, rare, rare_every
         # Toinen kyselytapa: jos akunhallinta ei vastaa, vuorotellaan tapoja, kunnes jompikumpi vastaa.
         self.vaihtoehto = vaihtoehto or None
@@ -418,14 +481,18 @@ class PolledSource(ObdLinkSource):
         self._cmd("ATZ", 3.0)
         for c in ("ATE0", "ATL0", "ATS0", "ATH0", "ATD0", f"ATSP{self.protocol}", "ATCAF1", "ATAL", "ATST32"):
             self._cmd(c)
-        ident = self._cmd("STI")
-        self.stn = "STN" in ident or "OBDLink" in ident
+        self._tunnista()
+        # Kyselyissä tarvittavat komennot (ELM327 1.4 ja uudemmat). Kopio voi jättää osan toteuttamatta: puuttuvat
+        # kirjataan, ja laatuseula estää mittauksen, jos kyselyt eivät siksi onnistu.
+        # STN-piirin polku pysyy ennallaan; vain ELM327-yhteensopivilta kysytään komentojen tuki.
+        puuttuvat = []
         if not self.stn:
-            raise UnsupportedAdapter(
-                f"Sovitin ({self._cmd('ATI') or 'tuntematon'}) ei ole OBDLink. AKVERI toimii OBDLink-sovittimilla: "
-                "EX ja SX (USB) sekä MX+ ja LX (Bluetooth).")
-        self.info = {"sovitin": ident or self._cmd("ATI"), "portti": self.port, "nopeus": self.baud,
-                     "lukutapa": "kyselyt"}
+            for c in ("ATCRA7E8", "ATFCSH7E0", "ATFCSD300000", "ATFCSM1", "ATAR"):
+                if "?" in self._cmd(c):
+                    puuttuvat.append(c[:5] if c.startswith("ATFC") else c[:4] if c.startswith("ATAR") else c[:5])
+            self._cmd("ATFCSM0")
+            self._cmd("ATAR")
+        self.info = self._info(lukutapa="kyselyt", puuttuvat_komennot=puuttuvat)
         self._hdr = None
         self._sp = str(self.protocol)
 
@@ -450,8 +517,18 @@ class PolledSource(ObdLinkSource):
                 self._cmd("ATFCSD300000")
                 self._cmd("ATFCSM1")
             self._hdr = header
-        data = parse_isotp(self._cmd(cmd, 2.0))
+        vastaus = self._cmd(cmd, 2.0)
+        data = parse_isotp(vastaus)
         self.viimeisin_kielto = None
+        lt = self.laatutilasto
+        lt["rivit"] += 1
+        iso = vastaus.upper()
+        if "BUFFER FULL" in iso:
+            lt["ylivuodot"] += 1
+        elif not data and iso.strip() and not any(k in iso.replace(" ", "") for k in (
+                "NODATA", "CANERROR", "STOPPED", "UNABLE", "SEARCHING", "BUSBUSY", "BUSINIT", "FBERROR", "DATAERROR",
+                "?", "7F")) and re.search(r"[^0-9A-F:\s.]", iso.replace("SEARCHING...", "")):
+            lt["roska"] += 1                      # vastaus tuli, mutta se on sotkeutunut
         if not data:
             return None
         sid = int(cmd[:2], 16)

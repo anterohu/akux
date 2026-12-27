@@ -60,6 +60,8 @@ class App:
         self.decoder = TeslaDecoder()
         self.recorder = Recorder(self)
         self.source = None
+        from .laatu import Laatuvahti  # noqa: PLC0415
+        self.laatu = Laatuvahti()        # tiedonsiirron laatuseula (laatu.py)
         self.lock = threading.RLock()
         self.notifier = Notifier(lambda: self.storage.settings())
         from . import kielet
@@ -118,6 +120,11 @@ class App:
         """Kutsutaan muutaman sekunnin välein. Ajotestin aikana katkos autoon hälytetään heti, jotta kuljettaja voi
         korjata johdon kiinnityksen ennen kuin mittaus kärsii."""
         from .recorder import AJO_VAIHEET, KATKO_HALYTYS_S  # noqa: PLC0415
+        try:
+            self.laatuvahti()
+        except Exception:  # noqa: BLE001
+            import traceback  # noqa: PLC0415
+            traceback.print_exc()
         r = self.recorder
         if not (r.active and r.vaihe in AJO_VAIHEET and self.source and not self.source.simulated):
             self._katko_halytetty = False
@@ -145,6 +152,7 @@ class App:
 
     def _on_frame(self, t, cid, data):
         self.last_frame_wall = time.time()
+        self.laatu.syota(t, cid)
         self._outage_notified = False
         self.decoder.feed(t, cid, data)
         if self.recorder.active:
@@ -171,22 +179,70 @@ class App:
             else:
                 if not port:
                     raise ValueError("Valitse sovittimen portti.")
-                from . import polled
+                from . import polled, sovittimet
                 model = profiles.get(opts.get("malli_id"))
                 pm = polled.for_model(model)
+                laitenimi = self._laitenimi(port)
+                varm = sovittimet.varmistetut(self.storage)
                 if pm:
                     loop, rare = pm.requests_for(model)
                     vaihto = pm.vaihtoehto_for(model) if hasattr(pm, "vaihtoehto_for") else None
                     src = PolledSource(port, baud or None, loop=loop, rare=rare, rx=pm.RX,
                                        protocol=getattr(pm, "PROTOKOLLA", "6"), fc=getattr(pm, "FC", None),
-                                       vaihtoehto=vaihto)
+                                       vaihtoehto=vaihto, laitenimi=laitenimi, varmistetut=varm)
                 else:
-                    src = ObdLinkSource(port, baud or None)
+                    src = ObdLinkSource(port, baud or None, laitenimi=laitenimi, varmistetut=varm)
                 src.malli_id = opts.get("malli_id")
+            self.laatu.reset()
             self._configure_platform(getattr(src, "malli_id", None))
             self.source = src
             src.start(self._on_frame)
             return src
+
+    @staticmethod
+    def _laitenimi(port: str) -> str:
+        """Laitteen nimi sovitinlistalta (Bluetooth-nimi tai USB-kuvaus) tunnistuksen vihjeeksi."""
+        try:
+            from .sources import list_ports  # noqa: PLC0415
+            for p in list_ports():
+                if p.get("laite") == port:
+                    return p.get("nimi") or p.get("kuvaus") or port
+        except Exception:  # noqa: BLE001
+            pass
+        return port
+
+    # -- tiedonsiirron laatuseula (laatu.py) ------------------------------
+    def laatuseula_kaytossa(self) -> bool:
+        src = self.source
+        if not src:
+            return False
+        ls = getattr(src, "laatuseula", None)
+        return bool(ls if ls is not None else not src.simulated)
+
+    def laatu_arvio(self) -> dict | None:
+        src = self.source
+        if not src:
+            return None
+        if not self.laatuseula_kaytossa():
+            return {"tila": "ok", "syy": None, "sovitin": False, "mittarit": {}, "heikko_s": 0.0}
+        return self.laatu.arvioi(self.decoder.state.platform, self.decoder.required_ids(), src, src.now(),
+                                 skannaus=bool(src.scanning))
+
+    def laatuesto(self, jatko: bool = False) -> str | None:
+        """Syy, miksi mittausta ei voi aloittaa tai jatkaa heikon tiedonsiirron vuoksi (None: kunnossa)."""
+        if not self.laatuseula_kaytossa():
+            return None
+        from .laatu import aloitusesto  # noqa: PLC0415
+        return aloitusesto(self.laatu_arvio() or {}, getattr(self.source, "info", None) or {}, jatko=jatko)
+
+    def laatuvahti(self):
+        """Mittauksen aikana: sovittimesta johtuva jatkuva heikkous keskeyttää mittauksen ennen kuin tulos vääristyy."""
+        r = self.recorder
+        if not (r.active and not r.finishing and self.laatuseula_kaytossa()):
+            return
+        self.laatu_arvio()
+        if self.laatu.keskeytettava():
+            r.keskeyta_sovitin(dict(self.laatu.viimeisin))
 
     def _configure_platform(self, malli_id):
         """Kyselyihin perustuvan auton (Hyundai, Kia) tiedot asetetaan tulkitsijalle yhdistettäessä."""
@@ -217,6 +273,12 @@ class App:
             return tid
         from . import VERSIO
         from .server import platform_name
+        este = self.laatuesto()
+        if este:
+            # Heikolla tiedonsiirrolla mittausta ei aloiteta: tulos vääristyisi. Krediittejä ei veloiteta.
+            from . import kokemukset  # noqa: PLC0415
+            kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"), syy=este)
+            raise RuntimeError(este)
         if kw.get("tyyppi") in ("pikatarkastus", "pika_ajo") and self.kunto_puuttuu():
             from . import kokemukset  # noqa: PLC0415
             kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"))
@@ -369,6 +431,9 @@ class App:
         live = self.decoder.state.vin
         if v.get("vin") and live and v["vin"] != live:
             raise ValueError("Kytketty auto ei ole sama kuin mittauksen auto.")
+        este = self.laatuesto()
+        if este:
+            raise ValueError(self.laatuesto(jatko=True) or este)
         self.recorder.resume(tid)
         _keep_awake(True)
         return tid

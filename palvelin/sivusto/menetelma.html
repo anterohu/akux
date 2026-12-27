@@ -22,7 +22,7 @@
 
 <section class="leveys"><article class="proosa">
 <h1>Näin AKVERI mittaa</h1>
-<p>AKVERI lukee ajoakun tiedot auton akunhallinnasta diagnostiikkaliitännän kautta OBDLink-sovittimella ja laskee niistä akun kunnon ja kapasiteetin. Mittaus tehdään samoilla periaatteilla kuin alan vakiintuneissa akkutesteissä: akkuun ladattu tai siitä otettu energia mitataan akun omasta jännitteestä ja virrasta, ja tulosta verrataan akun alkuperäiseen kapasiteettiin. AKVERI ei käytä omia antureita eikä muuta auton ilmoittamia arvoja.</p>
+<p>AKVERI lukee ajoakun tiedot auton akunhallinnasta diagnostiikkaliitännän kautta lukulaitteella ja laskee niistä akun kunnon ja kapasiteetin. Mittaus tehdään samoilla periaatteilla kuin alan vakiintuneissa akkutesteissä: akkuun ladattu tai siitä otettu energia mitataan akun omasta jännitteestä ja virrasta, ja tulosta verrataan akun alkuperäiseen kapasiteettiin. AKVERI ei käytä omia antureita eikä muuta auton ilmoittamia arvoja.</p>
 <h2>Mittaukset</h2>
 <ul>
 <li><b>Kapasiteettimittaus</b> on tarkin mittaus. Akku ladataan lähes tyhjästä täyteen, ja energia mitataan koko latauksen ajan. Mittaus kestää yleensä 8–14 tuntia.</li>
@@ -47,15 +47,18 @@
 <h3>Mikä mittaus kannattaa valita?</h3>
 <p>Auton kauppaan tai kunnon todentamiseen kapasiteettimittaus tai täysi akkutesti. Ajotesti on hyvä, kun latauspaikkaa ei ole käytettävissä. Pikatarkastus sopii nopeaan tarkistukseen, mutta se kertoo vain akunhallinnan arvion.</p>
 <h3>Tarvitaanko tietokone?</h3>
-<p>Ei. Mittauksen voi tehdä Android-puhelimella ja OBDLink-sovittimella.</p>
-<h3>Mitä sovittimia tuetaan?</h3>
-<p>OBDLink EX (USB) sekä OBDLink MX+ ja LX (Bluetooth). Halpoja ELM327-sovittimia ja Bluetooth Low Energy -yhteyttä käyttävää OBDLink CX:ää ei tueta.</p>
+<p>Ei. Mittauksen voi tehdä Android-puhelimella ja lukulaitteella.</p>
+<h3>Mitä lukulaitteita tuetaan?</h3>
+<p>Varmistettu lukulaite on OBDLink EX (USB), ja sitä suosittelemme. Muut OBDLink-mallit (MX+, LX, SX ja MX), Vgate vLinker -mallit, ELS27 ja ELM327-yhteensopivat lukulaitteet ovat kokeellisia, ja niiden käyttö on käyttäjän vastuulla. Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä lukulaitteita (esimerkiksi OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta.</p>
+<h3>Miten heikko lukulaite huomataan?</h3>
+<p>AKVERI tunnistaa lukulaitteen sen omista vastauksista ja tarkistaa jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan, että akun tiedot tulevat luotettavasti. Heikolla tiedonsiirrolla mittausta ei aloiteta, ja jos tiedonsiirto heikkenee mittauksen aikana, mittaus keskeytetään ennen kuin tulos vääristyy. Silloin raporttia ei tehdä, eikä mittauksesta veloiteta. Raportissa ja tarkistussivulla kerrotaan, millä lukulaitteella mittaus tehtiin.</p>
 <h3>Voiko mittauksen keskeyttää?</h3>
 <p>Pitkät mittaukset voi tallentaa ja jatkaa myöhemmin. Autoissa, jotka eivät ilmoita elinkaaren energialaskureita (Nissan Leaf ja MG), kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana.</p>
 <h3>Mitä tietoja tallennetaan?</h3>
 <p>Rekisteröidyn raportin tiedot tallennetaan, jotta raportin voi tarkistaa. Kehitykseen tallennetaan anonyymia aineistoa ilman valmistenumeroa, rekisterinumeroa ja nimiä. Tarkemmat tiedot ovat <a href="/tietosuoja">tietosuojaselosteessa</a>.</p>
 <h2>Muutokset</h2>
 <ul>
+<li><b>1.0.12:</b> Lukulaitteet tunnistetaan niiden omista vastauksista, ja muut kuin varmistetut lukulaitteet voi ottaa kokeellisesti käyttöön. Tiedonsiirron laatu tarkistetaan jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan. Lukulaite näkyy raportissa ja tarkistussivulla. Sovellukseen valittava vaalea tai tumma tila.</li>
 <li><b>1.0.11:</b> Rekisteröidyn raportin tunnistetiedot lukitaan, ja uudelleen lasketun raportin ensimmäinen tulos näkyy tarkistussivulla. Mallien tuki näytetään sovelluksessa, raportissa ja tarkistussivulla. Päivityskysely ja muistutus puhelimen virransäästöstä pitkissä mittauksissa. Yksityisen käytön valinta säilyy asetuksissa.</li>
 <li><b>1.0.10:</b> Katkojen ja taukojen käsittely kapasiteettimittauksessa tarkentui, ja kahden ristiriitaisen tuloksen yhdistäminen tiukentui.</li>
 <li><b>1.0.9:</b> Raportti ja tarkistussivu kertovat, onko kunto mitattu vai akunhallinnan arvio. Ajon jarrutus ei enää aloita latausvaihetta.</li>

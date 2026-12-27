@@ -1186,7 +1186,13 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
             cond("Kennojännitteiden näytteitä", f"{cs['naytteita']} kpl " + ("lohkoa" if _lohko else "kennoryhmää") + " kohden",
                  "Tulos on näytteiden keskiarvo")
     src_info = meta.get("sovitin") or {}
-    cond("Tietolähde", src_info.get("sovitin") or meta.get("lahde"), "Auton akunhallinta diagnostiikkaliitännän kautta")
+    if src_info.get("laatu"):
+        # Laatuseulalla tehty mittaus (1.0.12 alkaen): lukulaite ja sen tuki kerrotaan
+        cond("Lukulaite", src_info.get("sovitin") or meta.get("lahde"),
+             "Kokeellinen lukulaite. Tiedonsiirto tarkistettiin koko mittauksen ajan." if src_info.get("tuki") == "kokeellinen"
+             else "Tiedonsiirto tarkistettiin koko mittauksen ajan.")
+    else:
+        cond("Tietolähde", src_info.get("sovitin") or meta.get("lahde"), "Auton akunhallinta diagnostiikkaliitännän kautta")
     # Lyhyt taulukko pidetään otsikkonsa kanssa samalla sivulla, jottei sivulle jää yksittäisiä rivejä
     ct_ = _table(rows_c, [50 * mm, 64 * mm, CW - 114 * mm])
     E.append(KeepTogether([E.pop(), ct_]))
