@@ -60,7 +60,7 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | 6 | Keskitaso | Nissan Leafin ja MG:n kapasiteettimittauksen tauko latauksen aikana johti hylkäykseen ilman ennakkovaroitusta. | Tauko-painike varoittaa ennen tallennusta, ja asia on ohjeessa ja menetelmäkuvauksessa. | käyttöliittymä |
 | 7 | Pieni | PDF-raportin muokattavuudesta ei kerrottu. | Raportin etusivulla, tarkistussivulla, ohjeessa ja menetelmäkuvauksessa kehotetaan vertaamaan lukuja tarkistussivuun. | – |
 | 8 | Pieni | Mittaustiedoston avaamisen yhteydessä epäonnistunut uudelleenlaskenta ohitettiin hiljaa. | Syy kirjataan mittauksen tapahtumiin. | – |
-| 9 | Pieni | Kolme testitiedostoa puuttui julkaisun automaattitesteistä, ja yksi niistä (vioittuneet viestit ajotestissä) oli jäänyt ajamatta lähtövarausvaatimuksen jälkeen. | Testi korjattiin, ja kaikki testitiedostot ajetaan nyt jokaisessa julkaisussa. | CI |
+| 9 | Pieni | Kolme testitiedostoa puuttui julkaisun automaattitesteistä, ja yksi niistä (vioittuneet viestit ajotestissä) oli jäänyt ajamatta lähtövarausvaatimuksen jälkeen. | Testi korjattiin, ja kaikki testitiedostot ajetaan nyt jokaisessa julkaisussa. Uusi testi varmistaa, ettei mikään testitiedosto jää jatkossa ajamatta. | test_ci_kattavuus |
 | 10 | Keskitaso | Asetuksissa valinta Yksityinen käyttö vaihtui tallennettaessa takaisin Yritykseksi, jolloin raporttiin saattoi tulla aiemmin syötetyn yrityksen tiedot. | Lomakkeen valintanapeista luetaan vain valittu vaihtoehto. | selaintesti |
 | 11 | Pieni | Raportin etusivun vastuunrajausteksti oli pitkillä kielillä liian lähellä alatunnistetta. | Allekirjoitusalue nostettiin ylemmäs. | visuaalinen tarkistus |
 
@@ -114,6 +114,8 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 ---
 
 ## 8. Raportin ylläpito
+
+Kun vika löytyy automaattitestistä, oikealla autolla tehdystä mittauksesta tai käyttäjän huomiosta, kaikki vastaavat tapaukset käydään läpi koko sovelluksessa ja korjataan samalla kertaa, ja niille lisätään testi.
 
 Raportti päivitetään jokaisessa versiossa:
 

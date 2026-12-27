@@ -65,7 +65,7 @@ jobs:
           python -m pytest -q -p no:cacheprovider tests/test_rikkinaiset_viestit.py tests/test_asetukset.py \
             tests/test_kehitysaineisto.py tests/test_merkkien_muuttujat.py \
             tests/test_mittarilukema_ja_kokemukset.py tests/test_uskottavuus.py tests/test_hylly.py tests/test_etuala.py tests/test_pika_harvat.py tests/test_pika_virta.py tests/test_kennokeruu.py \
-            tests/test_mallin_tuki.py tests/test_valmistenumero.py tests/test_virhepiikki.py
+            tests/test_mallin_tuki.py tests/test_valmistenumero.py tests/test_virhepiikki.py tests/test_ci_kattavuus.py
 
   palvelin:
     name: akveri.fi-palvelin ja krediitit
