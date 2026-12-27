@@ -381,6 +381,12 @@ jobs:
           fi
       - name: Rakenna sovellus
         run: gradle -p android --no-daemon assembleRelease bundleRelease assembleDebug assembleDebugAndroidTest
+      - name: Vapauta levytilaa emulaattorille
+        # Emulaattori tarvitsee noin 7,5 Gt. Ajokoneen vapaa tila vaihtelee, joten tarpeettomat työkalut poistetaan.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -af > /dev/null 2>&1 || true
+          df -h /home/runner | tail -1
       - name: Ota emulaattorin kiihdytys käyttöön
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
