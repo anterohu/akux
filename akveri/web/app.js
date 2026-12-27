@@ -31,7 +31,7 @@ const MERKIT = ["Tesla", "Hyundai", "Kia", "Nissan", "Volkswagen", "Škoda", "Au
 const merkki = m => (m && m.merkki) || "Tesla";
 // Mallivalikon sisältö merkin mukaan; Teslan mallit ryhmitellään mallisarjoittain
 function malliOptions(mallit, brand, selected) {
-  const opt = m => `<option value="${m.id}" ${m.id === selected ? "selected" : ""}>${esc(m.nimi)}</option>`;
+  const opt = m => `<option value="${m.id}" ${m.id === selected ? "selected" : ""}>${esc(m.nimi)}${m.tuki === "kokeellinen" ? " (kokeellinen)" : ""}</option>`;
   const list = mallit.filter(m => merkki(m) === brand);
   const first = `<option value="">${brand === "Tesla" ? "Tunnista automaattisesti" : "Valitse malli"}</option>`;
   if (brand === "Tesla")
@@ -255,28 +255,75 @@ function paivitaNappi() {
   return ANDROID && window.AkveriAndroid.paivita ? `<button class="btn primary" type="button" data-paivita>Päivitä nyt</button>` : "";
 }
 let paivitysKysytty = false;
+// Uudempi versio Google Playssa (Android ilmoittaa versionCoden: 100000 + pää·10000 + väli·100 + korjaus)
+let playUusin = null;
+window.akveriPaivitysSaatavilla = koodi => {
+  const k = Number(koodi) - 100000;
+  if (k > 0) playUusin = `${Math.floor(k / 10000)}.${Math.floor(k / 100) % 100}.${k % 100}`;
+};
+if (ANDROID && window.AkveriAndroid.tarkistaPaivitys) setTimeout(() => { try { window.AkveriAndroid.tarkistaPaivitys(); } catch (e) { /* vanha sovellus */ } }, 2500);
+function uusinSaatavilla() {
+  if (playUusin) return playUusin;
+  return S && S.paivitys && S.paivitys.paivitys_saatavilla ? S.paivitys.uusin : null;
+}
+let uusiKysytty = false;
 function renderPaivitys() {
   // Myynnin ollessa hyllyllä Krediitit-näkymässä on vain tilin tiedot: valikossa se on "Tili".
   const kn = $('#nav a[data-v="krediitit"]');
   if (kn) kn.textContent = maksutonJakso() ? "Tili" : "Krediitit";
   let b = $("#paivitysBanneri");
-  if (!paivitysPakollinen()) { if (b) b.remove(); return; }
-  if (!b) {
-    b = document.createElement("div");
-    b.id = "paivitysBanneri";
-    b.className = "notice bad paivitys-banneri";
-    b.innerHTML = `<div><b>Päivitä AKVERI.</b> Versio ${esc(S.paivitys.nykyinen)} on liian vanha. ${maksutonJakso() ? "Uusia mittauksia voi tehdä" : "Uusia mittauksia ja krediittiostoja voi tehdä"}, kun AKVERI on päivitetty vähintään versioon ${esc(S.paivitys.vahimmaisversio)}. Kesken olevan mittauksen voi viedä loppuun.</div>${paivitaNappi()}`;
-    view.prepend(b);
+  let lukko = $("#paivitysLukko");
+  if (!paivitysPakollinen()) {
+    if (b) b.remove();
+    if (lukko) lukko.remove();
+    // Ehdollinen päivitys: uudempi versio on saatavilla. Kysytään kerran avauksen jälkeen, ei mittauksen aikana.
+    const uusin = uusinSaatavilla();
+    if (uusin && !uusiKysytty && !S.mittaus && !$(".kysely-tausta")) {
+      uusiKysytty = true;
+      kysy(`Uusi versio ${uusin} on saatavilla. Päivitetäänkö AKVERI nyt?`, { ok: "Päivitä", peru: "Myöhemmin" }).then(ok => {
+        if (!ok) return;
+        if (ANDROID && window.AkveriAndroid.paivita) window.AkveriAndroid.paivita();
+        else toast("Asenna uusi versio samalla tavalla kuin edellinen. Tiedot säilyvät.");
+      });
+    }
+    return;
+  }
+  // Pakollinen päivitys on ehdoton: vanhalla versiolla ei voi jatkaa. Kesken olevan mittauksen saa viedä loppuun,
+  // jotta asiakkaan mittaus ja krediitit eivät mene hukkaan; sen jälkeen ohjelma lukittuu päivitykseen.
+  if (S.mittaus) {
+    if (lukko) lukko.remove();
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "paivitysBanneri";
+      b.className = "notice bad paivitys-banneri";
+      b.innerHTML = `<div><b>Päivitä AKVERI.</b> Versio ${esc(S.paivitys.nykyinen)} on liian vanha. Kesken olevan mittauksen voi viedä loppuun. Sen jälkeen AKVERI on päivitettävä vähintään versioon ${esc(S.paivitys.vahimmaisversio)}.</div>${paivitaNappi()}`;
+      view.prepend(b);
+    }
+    return;
+  }
+  if (b) b.remove();
+  if (!lukko) {
+    lukko = document.createElement("div");
+    lukko.id = "paivitysLukko";
+    lukko.className = "kysely-tausta paivityslukko";
+    lukko.innerHTML = `<div class="kysely" role="alertdialog" aria-modal="true"><h2>Päivitä AKVERI</h2>
+      <p>Versio ${esc(S.paivitys.nykyinen)} on liian vanha, eikä sitä voi enää käyttää. Päivitä AKVERI vähintään versioon ${esc(S.paivitys.vahimmaisversio)}. Autot, mittaukset ja raportit säilyvät.</p>
+      ${ANDROID && window.AkveriAndroid.paivita ? `<div class="row"><span class="spacer"></span><button class="btn primary" type="button" data-paivita>Päivitä nyt</button></div>`
+        : `<p class="small muted">Asenna uusi versio samalla tavalla kuin edellinen.</p>`}</div>`;
+    document.body.appendChild(lukko);
   }
   // Androidissa päivitysikkuna avataan kerran itsestään; myöhemmin napista.
-  if (!paivitysKysytty && ANDROID && window.AkveriAndroid.paivita && !S.mittaus) {
+  if (!paivitysKysytty && ANDROID && window.AkveriAndroid.paivita) {
     paivitysKysytty = true;
     window.AkveriAndroid.paivita();
   }
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-paivita]") && ANDROID && window.AkveriAndroid.paivita) window.AkveriAndroid.paivita();
+  if (e.target.closest("[data-virransaasto]") && ANDROID && window.AkveriAndroid.avaaVirransaasto) window.AkveriAndroid.avaaVirransaasto();
 });
+// Mittaukset, jotka kestävät tunteja: puhelimen virransäästö ei saa pysäyttää niitä
+const PITKAT_TESTIT = ["kapasiteetti", "taysi", "ajotesti", "itsepurkaus"];
 
 // ---------- valikko puhelimessa ----------
 $("#menuBtn").onclick = () => document.body.classList.toggle("menu-open");
@@ -890,7 +937,17 @@ views.mittaus = {
     else if (this.type === "kapasiteetti" && S.live.soc_ui > 15) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun lataus aloitetaan enintään 15 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
     else if ((this.type === "taysi" || this.type === "ajotesti") && S.live.soc_ui != null && S.live.soc_ui < 80) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Tarkin tulos saadaan, kun ajo aloitetaan vähintään 80 %:n varauksesta. Voit silti aloittaa mittauksen.</div>`;
     else if (this.type === "pikalataus" && S.live.soc_ui != null && S.live.soc_ui > 30) msg = `<div class="notice warn">Akun varaus on ${n(S.live.soc_ui)} %. Latauskäyrä saadaan kattavimmin, kun lataus aloitetaan alle 30 %:n varauksesta.</div>`;
-    if (w.innerHTML !== msg) w.innerHTML = msg;
+    // Mallin tuki on kokeellinen: kerrotaan ennen aloitusta (sama tieto näkyy raportissa ja tarkistussivulla)
+    if (!vanha && valittu && valittu.tuki === "kokeellinen" && !S.yhteys.simuloitu)
+      msg += `<div class="notice">Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Mittaus tehdään samalla menetelmällä kuin muillakin malleilla, ja raportissa kerrotaan tuen olevan kokeellinen.</div>`;
+    // Pitkät mittaukset puhelimella: virransäästö voi pysäyttää sovelluksen yön aikana
+    if (!vanha && ANDROID && window.AkveriAndroid.virransaastoPoissa && PITKAT_TESTIT.includes(this.type)) {
+      let vapaa = true;
+      try { vapaa = window.AkveriAndroid.virransaastoPoissa(); } catch (e) { /* vanha sovellus */ }
+      if (!vapaa) msg += `<div class="notice warn"><b>Salli AKVERIn toimia taustalla.</b> Puhelimen virransäästö voi pysäyttää pitkän mittauksen esimerkiksi yön aikana. Valitse virransäästöasetuksista AKVERI ja Älä optimoi (tai Rajoittamaton).<div style="margin-top:8px"><button class="btn" type="button" data-virransaasto>Avaa virransäästöasetukset</button></div></div>`;
+    }
+    // Verrataan edelliseen piirrettyyn tekstiin (selaimen muotoilu ja käännös muuttavat innerHTML:ää): ei turhaa uudelleenpiirtoa
+    if (this._wmsg !== msg || !w.isConnected || w.dataset.p !== "1") { w.innerHTML = msg; this._wmsg = msg; w.dataset.p = "1"; }
     const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !vinEri && !vanha && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
     st.disabled = !ready;
     const hinta = this.hinnat && this.hinnat[this.type];
@@ -921,8 +978,12 @@ views.mittaus = {
           hyvitettavissa: "Mittaus peruutettu. Jos peruutus johtui AKVERIsta, pyydä hyvitystä mittauksen sivulla." }[r.lupa] || "Mittaus peruutettu");
         this.lastId = null; poll(); });
     };
-    $("#aPause").onclick = () => act(() => api("/api/mittaukset/aktiivinen/tauko", { method: "POST" }),
-      "Mittaus tallennettu. Jatka sitä myöhemmin Mittaus-sivulta.").then(() => { this.lastId = null; poll(); });
+    $("#aPause").onclick = async () => {
+      if (S.mittaus && S.mittaus.tauko_hylkaa && !(await kysy("Tämä auto ei ilmoita energialaskureita, joten tauon aikaista latausta ei voida mitata. Jos mittaus tallennetaan nyt ja sitä jatketaan myöhemmin, tulosta ei voida varmistaa, eikä raporttia tehdä. Anna latauksen jatkua mittauksen loppuun asti.",
+        { ok: "Tallenna silti", peru: "Jatka mittausta", peruEnsin: true }))) return;
+      act(() => api("/api/mittaukset/aktiivinen/tauko", { method: "POST" }),
+        "Mittaus tallennettu. Jatka sitä myöhemmin Mittaus-sivulta.").then(() => { this.lastId = null; poll(); });
+    };
     $("#aSkip").onclick = async () => {
       const [, q, ok, lepo] = SKIP[S.mittaus.vaihe] || [];
       if (q && !(await kysy(q, lepo ? { ok, peru: "Odotan", peruEnsin: true } : { ok, peru: "Jatka mittausta" }))) return;
@@ -1223,8 +1284,10 @@ views.autot = {
           <dt>Akkutyyppi</dt><dd>${esc(m.kennotyyppi || m.kemia || o.kemia || "–")}</dd>
           <dt>Kennoryhmiä</dt><dd>${esc(o.kennoryhmat || cellsTxt(m.sarjakennot) || "–")}${o.kennoryhmat ? " (mitattu)" : (m.sarjakennot ? " (mallipohja)" : "")}</dd>
           <dt>Alkuperäinen kapasiteetti</dt><dd>${o.bol_kwh ? n(o.bol_kwh) + " kWh (akunhallinta)" : (o.viite_kayttaja ? n(o.viite_kayttaja) + " kWh (ilmoitettu)" : (m.viite_kwh ? n(m.viite_kwh) + " kWh (mallitaulukko)" : "–"))}</dd>
-          <dt>Viimeisin kunto</dt><dd>${o.viimeisin_kunto_pct ? n(o.viimeisin_kunto_pct) + " %" : "–"}</dd></dl></div>
+          <dt>Viimeisin kunto</dt><dd>${o.viimeisin_kunto_pct ? n(o.viimeisin_kunto_pct) + " %" : "–"}</dd>
+          ${v.malli ? `<dt>Mallin tuki</dt><dd>${v.tuki === "varmistettu" ? "Varmistettu oikeilla autoilla" : "Kokeellinen"}</dd>` : ""}</dl></div>
       </div>
+      ${v.malli && v.tuki !== "varmistettu" ? `<div class="notice" style="margin:16px 0">Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Mittaukset tehdään samalla menetelmällä kuin muillakin malleilla, ja raportissa kerrotaan tuen olevan kokeellinen.</div>` : ""}
       ${v.liitanta ? `<div class="card">${guideHtml(v.liitanta, true)}</div>` : ""}
       <div class="card"><h2>Mittaukset</h2>${testTable(v.mittaukset)}</div>
       <div class="vaaravyohyke"><button class="btn danger" id="vDel">Poista auto ja sen mittaukset</button></div>`;
@@ -1313,6 +1376,9 @@ views.mittaukset = {
         ${(r.huomiot || []).length ? `<h3>Huomiot</h3><ul class="small">${r.huomiot.map(h => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
       </div>
       ${r.kennot ? `<div class="card"><h2>${esc(r.kennot_otsikko || "Kennoryhmät")}</h2>${cellSvg(r.kennot.jannitteet, r.kennot.poikkeama_raja_mv || 15)}${r.kennot.selite ? `<p class="muted small">${esc(r.kennot.selite)}</p>` : ""}</div>` : ""}` : ""}
+      ${done && !t.demo && (t.lupa || {}).tila === "rekisteroity" && !palauteAnnettu(id) ? `<div class="card" id="tPalaute"><h2>Vastasiko tulos odotuksiasi?</h2>
+        <p class="small muted">Vastaus auttaa varmistamaan AKVERIn toiminnan tällä automallilla. Vastaukseen liitetään vain automalli ja mittaustyyppi.</p>
+        <div class="row"><button class="btn" id="tPalKylla">Kyllä</button><button class="btn" id="tPalEi">Ei</button></div></div>` : ""}
       ${lupaKortti(t)}
       <div class="grid g2" style="margin-top:16px">
         <div class="card"><h2>Tietojen eheys</h2><p class="small muted">Kaikki vastaanotetut viestit on tallennettu muuttamattomina. Tarkistus laskee raakadatan tarkisteen uudelleen ja vertaa sitä raporttiin merkittyyn.</p>
@@ -1327,6 +1393,14 @@ views.mittaukset = {
         ${t.tyyppi === "taysi" ? `<button class="btn sm" id="tSplit">Jaa kapasiteettimittaukseksi ja ajotestiksi</button>` : ""}
         <span id="tCalcRes" class="small"></span></div></div>` : ""}
       <div class="vaaravyohyke"><button class="btn danger" id="tDel">Poista mittaus</button></div>`;
+    const palautaVastaus = async (vastasi) => {
+      merkitsePalaute(id);
+      $("#tPalaute").remove();
+      if (!vastasi) { ilmoitaOngelma(id); return; }
+      try { await api("/api/palaute", { method: "POST", body: { kuvaus: "Palaute tuloksesta: tulos vastasi odotuksia.", mittaus: id } }); } catch (e) { /* palaute ei ole välttämätön */ }
+      toast("Kiitos palautteesta.");
+    };
+    if ($("#tPalKylla")) { $("#tPalKylla").onclick = () => palautaVastaus(true); $("#tPalEi").onclick = () => palautaVastaus(false); }
     if ($("#tPoistaPalvelusta")) $("#tPoistaPalvelusta").onclick = async () => {
       if (!(await kysy("Poistetaanko raportin tiedot akveri.fi-palvelusta? Raporttia ei voi sen jälkeen tarkistaa QR-koodilla eikä tunnuksella. Poistoa ei voi perua.", { ok: "Poista tiedot", vaara: true }))) return;
       act(() => api(`/api/mittaukset/${id}/poista-palvelusta`, { method: "POST" }), "Raportin tiedot poistettu palvelusta.").then(() => this.renderOne(id));
@@ -1417,6 +1491,9 @@ const LUPA_TILAT = {
   vanha: ["", "Ei tarkistettavissa", "Mittaus on tehty ennen raporttien tarkistuspalvelua (versio 2.0), joten raporttia ei voi tarkistaa akveri.fi:ssä."],
   poistettu: ["", "Poistettu palvelusta", "Raportin tiedot on poistettu akveri.fi-palvelusta, joten raporttia ei voi enää tarkistaa. Mittaus ja raportti ovat edelleen tällä laitteella."],
 };
+// Palaute tuloksesta kysytään kerran mittausta kohden (muistetaan tällä laitteella)
+function palauteAnnettu(id) { try { return localStorage.getItem("akveri-palaute-" + id) === "1"; } catch (e) { return true; } }
+function merkitsePalaute(id) { try { localStorage.setItem("akveri-palaute-" + id, "1"); } catch (e) { /* */ } }
 function lupaKortti(t) {
   const l = t.lupa || {};
   const [cls, otsikko, teksti0] = LUPA_TILAT[l.tila] || LUPA_TILAT.vanha;

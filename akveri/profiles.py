@@ -35,6 +35,25 @@ def get(model_id: str | None) -> dict | None:
     return None
 
 
+def tuki(model: dict | None, varmistetut=None) -> str:
+    """Mallin tuki: "varmistettu", kun malli on todennettu oikeilla autoilla (mallipohja tai akveri.fi:n hallinnassa
+    varmistetuksi merkitty), muuten "kokeellinen". Tuntematon malli on kokeellinen."""
+    if not model:
+        return "kokeellinen"
+    if model.get("tuki") == "varmistettu" or model.get("id") in set(varmistetut or ()):
+        return "varmistettu"
+    return "kokeellinen"
+
+
+def varmistetut(storage) -> list:
+    """akveri.fi:n hallinnassa varmistetuiksi merkityt mallit (viimeisin palvelimelta saatu tieto)."""
+    try:
+        v = storage.settings().get("varmistetut_mallit")
+    except Exception:  # noqa: BLE001
+        return []
+    return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+
 def _cells_match(m: dict, n: int) -> bool:
     sc = m.get("sarjakennot")
     if sc is None:

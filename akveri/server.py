@@ -448,6 +448,7 @@ class Api:
         for v in self.app.storage.vehicles():
             m = profiles.get(v["malli_id"]) or {}
             v["malli"] = m.get("nimi")
+            v["tuki"] = profiles.tuki(m or None, profiles.varmistetut(self.app.storage))
             # Testit, jotka eivät anna todellista tulosta tämän mallin alustalla (piilotetaan mittausvalinnasta)
             pm = polled.module(m.get("alusta")) if m else None
             v["ei_testit"] = sorted((getattr(pm, "EI_TESTIT", {}) or {}).keys()) if pm else []
@@ -545,6 +546,7 @@ class Api:
         if not v:
             raise ApiError("Ajoneuvoa ei löydy.", 404)
         v["malli"] = profiles.get(v["malli_id"])
+        v["tuki"] = profiles.tuki(v["malli"], profiles.varmistetut(self.app.storage))
         v["vin_tiedot"] = vinmod.decode(v["vin"]) if v.get("vin") else None
         vi = v["vin_tiedot"] or {}
         v["liitanta"] = profiles.connection_guide(vi.get("malli_koodi") or ((v["malli"] or {}).get("malli_koodi") or "")[:1],
@@ -595,7 +597,8 @@ class Api:
         return g["ohje"]
 
     def mallit(self, q, body):
-        return {"mallit": profiles.models()}
+        vm = profiles.varmistetut(self.app.storage)
+        return {"mallit": [{**m, "tuki": profiles.tuki(m, vm)} for m in profiles.models()]}
 
     # -- mittaukset -----------------------------------------------------
     def _test_row(self, t):
@@ -853,8 +856,10 @@ class Api:
             try:
                 analysis.reanalyze(self.app.storage, r["id"])
                 r["laskettu_uudelleen"] = VERSIO
-            except Exception:
-                pass
+            except Exception as e:  # noqa: BLE001
+                # Avaaminen onnistuu silti: tulos jää aiemman version laskemaksi, ja syy näkyy mittauksen tapahtumissa.
+                traceback.print_exc()
+                self.app.storage.add_event(r["id"], time.time(), f"Uudelleenlaskenta tällä versiolla epäonnistui: {e}")
         return r
 
     def tallenna_kansioon(self, q, body, tid):
@@ -982,7 +987,7 @@ class Api:
         return kehitysdata.aseta_suostumus(self.app, ehdot=ehdot, kehitysdata=None if kd is None else kd is True)
 
     def tallenna_asetukset(self, q, body):  # noqa: C901
-        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili", "tili_myynti"):
+        for k in ("puhelin_avain", "tili", "tili_avain", "palvelu_osoite", "esittely", "testitili", "tili_myynti", "varmistetut_mallit"):
             body.pop(k, None)
         if "kaytto" in body and body["kaytto"] not in ("henkilo", "yritys"):
             body.pop("kaytto")
@@ -1338,8 +1343,9 @@ def make_handler(api: Api):
             if path.startswith("/fonts/"):
                 f = FONTS / Path(path).name
             else:
-                f = WEB / (path.lstrip("/") or "index.html")
-                if not f.exists() or f.is_dir():
+                f = (WEB / (path.lstrip("/") or "index.html")).resolve()
+                # Vain käyttöliittymän omat tiedostot: polku ei saa johtaa web-kansion ulkopuolelle ("..")
+                if not f.is_relative_to(WEB.resolve()) or not f.exists() or f.is_dir():
                     f = WEB / "index.html"
             if not f.exists():
                 return False

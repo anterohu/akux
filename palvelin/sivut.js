@@ -139,6 +139,141 @@ const TEKSTIT = {
     }
   },
 
+  menetelma: {
+    fi: {
+      otsikko: 'Menetelmä ja usein kysytyt – AKVERI', kuvaus: 'Näin AKVERI mittaa sähköauton ajoakun kunnon, kuinka tarkkoja tulokset ovat ja mitkä ovat mittausten rajoitukset.',
+      sisalto: `<section class="leveys"><article class="proosa">
+<h1>Näin AKVERI mittaa</h1>
+<p>AKVERI lukee ajoakun tiedot auton akunhallinnasta diagnostiikkaliitännän kautta OBDLink-sovittimella ja laskee niistä akun kunnon ja kapasiteetin. Mittaus tehdään samoilla periaatteilla kuin alan vakiintuneissa akkutesteissä: akkuun ladattu tai siitä otettu energia mitataan akun omasta jännitteestä ja virrasta, ja tulosta verrataan akun alkuperäiseen kapasiteettiin. AKVERI ei käytä omia antureita eikä muuta auton ilmoittamia arvoja.</p>
+<h2>Mittaukset</h2>
+<ul>
+<li><b>Kapasiteettimittaus</b> on tarkin mittaus. Akku ladataan lähes tyhjästä täyteen, ja energia mitataan koko latauksen ajan. Mittaus kestää yleensä 8–14 tuntia.</li>
+<li><b>Täysi akkutesti</b> yhdistää ajon ja latauksen. Kaksi toisistaan riippumatonta tulosta verrataan keskenään.</li>
+<li><b>Ajotesti</b> mittaa ajossa akusta otetun energian ja varaustilan muutoksen. Ajon voi jakaa useaan kertaan, ja välissä voi ladata.</li>
+<li><b>Pikatarkastus</b> ja <b>pika-ajotesti</b> kertovat akunhallinnan oman kuntoarvion. Raportissa ja tarkistussivulla se merkitään aina akunhallinnan arvioksi, ei mitatuksi kunnoksi.</li>
+<li><b>Kuormitustesti</b>, <b>pikalataustesti</b> ja <b>itsepurkaustesti</b> eivät anna kuntoprosenttia. Ne kertovat akun sisäisestä resistanssista, latauskäyrästä ja kennojen itsepurkautumisesta.</li>
+</ul>
+<h2>Tarkkuus</h2>
+<p>Jokaiselle mitatulle tulokselle lasketaan epävarmuus, joka näkyy raportissa. Jos mittaus ei täytä tarkkuusvaatimusta, esimerkiksi ajo jää liian lyhyeksi tai yhteys autoon katkeaa niin, ettei katkon aikaista energiaa voida täydentää auton omista laskureista, raporttia ei tehdä. Mahdoton tulos, kuten väärin valitusta automallista johtuva, hylätään järkevyystarkistuksessa.</p>
+<h2>Rajoitukset</h2>
+<ul>
+<li>Tulokset perustuvat auton akunhallinnan luovuttamiin mittaustietoihin.</li>
+<li>Akunhallinnan oma kuntoarvio voi poiketa todellisesta kunnosta, ja joissakin merkeissä se jää vuosiksi lähes 100 %:iin. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.</li>
+<li>Mallien tuki on joko varmistettu tai kokeellinen. Varmistetuilla malleilla on tehty mittauksia oikeilla autoilla. Kokeelliset mallit on toteutettu julkaistujen tietojen ja simulointien perusteella, ja kokeellisesta tuesta kerrotaan raportissa ja tarkistussivulla.</li>
+<li>Akun lämpötila vaikuttaa tuloksiin. Vertailukelpoisin tulos saadaan, kun akku on 15–35 °C.</li>
+<li>Raportti kuvaa akun tilaa mittaushetkellä. Se ei ole takuu akun tai auton kunnosta eikä niiden kestosta.</li>
+</ul>
+<h2>Raportin aitous</h2>
+<p>Jokaisella raportilla on yksilöllinen tunnus ja QR-koodi, jotka avaavat raportin tarkistussivun. Tarkistussivun tiedot tallennetaan AKVERIn palvelimelle mittauksen päätyttyä. Raportin tunnistetiedot, kuten valmistenumero, mittarilukema ja mittausaika, lukitaan rekisteröinnissä. Jos raportti lasketaan myöhemmin uudelleen uudemmalla AKVERI-versiolla, tarkistussivulla näkyy myös ensimmäinen tulos. PDF-tiedostoa voi muokata, joten vertaa raportin lukuja aina tarkistussivuun.</p>
+<h2>Usein kysytyt</h2>
+<h3>Mikä mittaus kannattaa valita?</h3>
+<p>Auton kauppaan tai kunnon todentamiseen kapasiteettimittaus tai täysi akkutesti. Ajotesti on hyvä, kun latauspaikkaa ei ole käytettävissä. Pikatarkastus sopii nopeaan tarkistukseen, mutta se kertoo vain akunhallinnan arvion.</p>
+<h3>Tarvitaanko tietokone?</h3>
+<p>Ei. Mittauksen voi tehdä Android-puhelimella ja OBDLink-sovittimella.</p>
+<h3>Mitä sovittimia tuetaan?</h3>
+<p>OBDLink EX (USB) sekä OBDLink MX+ ja LX (Bluetooth). Halpoja ELM327-sovittimia ja Bluetooth Low Energy -yhteyttä käyttävää OBDLink CX:ää ei tueta.</p>
+<h3>Voiko mittauksen keskeyttää?</h3>
+<p>Pitkät mittaukset voi tallentaa ja jatkaa myöhemmin. Autoissa, jotka eivät ilmoita elinkaaren energialaskureita (Nissan Leaf ja MG), kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana.</p>
+<h3>Mitä tietoja tallennetaan?</h3>
+<p>Rekisteröidyn raportin tiedot tallennetaan, jotta raportin voi tarkistaa. Kehitykseen tallennetaan anonyymia aineistoa ilman valmistenumeroa, rekisterinumeroa ja nimiä. Tarkemmat tiedot ovat <a href="TIETOSUOJA">tietosuojaselosteessa</a>.</p>
+<h2>Muutokset</h2>
+<ul>
+<li><b>1.0.11:</b> Rekisteröidyn raportin tunnistetiedot lukitaan, ja uudelleen lasketun raportin ensimmäinen tulos näkyy tarkistussivulla. Mallien tuki näytetään sovelluksessa, raportissa ja tarkistussivulla. Päivityskysely ja muistutus puhelimen virransäästöstä pitkissä mittauksissa.</li>
+<li><b>1.0.10:</b> Katkojen ja taukojen käsittely kapasiteettimittauksessa tarkentui, ja kahden ristiriitaisen tuloksen yhdistäminen tiukentui.</li>
+<li><b>1.0.9:</b> Raportti ja tarkistussivu kertovat, onko kunto mitattu vai akunhallinnan arvio. Ajon jarrutus ei enää aloita latausvaihetta.</li>
+</ul>
+</article></section>`
+    },
+    en: {
+      otsikko: 'Method and FAQ – AKVERI', kuvaus: 'How AKVERI measures the condition of an electric car’s traction battery, how accurate the results are and what the limitations are.',
+      sisalto: `<section class="leveys"><article class="proosa">
+<h1>How AKVERI measures</h1>
+<p>AKVERI reads traction battery data from the car’s battery management system through the diagnostic port using an OBDLink adapter and calculates the battery’s health and capacity from it. The measurement follows the same principles as established battery tests in the industry: the energy charged into or taken from the battery is measured from the battery’s own voltage and current, and the result is compared with the battery’s original capacity. AKVERI uses no sensors of its own and does not alter the values reported by the car.</p>
+<h2>Tests</h2>
+<ul>
+<li><b>The capacity test</b> is the most accurate test. The battery is charged from nearly empty to full, and the energy is measured throughout the charge. The test usually takes 8–14 hours.</li>
+<li><b>The full battery test</b> combines driving and charging. Two independent results are compared with each other.</li>
+<li><b>The driving test</b> measures the energy taken from the battery while driving and the change in state of charge. The drive can be split into several parts, with charging in between.</li>
+<li><b>The quick check</b> and <b>quick driving test</b> report the battery management system’s own health estimate. In the report and on the verification page it is always marked as an estimate, not as measured health.</li>
+<li><b>The load test</b>, <b>fast charging test</b> and <b>self-discharge test</b> do not give a health percentage. They describe the battery’s internal resistance, charging curve and cell self-discharge.</li>
+</ul>
+<h2>Accuracy</h2>
+<p>An uncertainty is calculated for every measured result and shown in the report. If a test does not meet the accuracy requirement, for example because the drive is too short or the connection to the car is lost so that the energy during the gap cannot be filled in from the car’s own counters, no report is made. An impossible result, such as one caused by selecting the wrong car model, is rejected by the plausibility check.</p>
+<h2>Limitations</h2>
+<ul>
+<li>The results are based on measurement data provided by the car’s battery management system.</li>
+<li>The battery management system’s own health estimate may differ from the actual health, and on some makes it stays close to 100% for years. The most accurate health is obtained with a capacity test or a full battery test.</li>
+<li>Model support is either verified or experimental. Verified models have been tested on real cars. Experimental models have been implemented from published data and simulations, and experimental support is stated in the report and on the verification page.</li>
+<li>Battery temperature affects the results. The most comparable result is obtained when the battery is at 15–35 °C.</li>
+<li>The report describes the condition of the battery at the time of the test. It is not a guarantee of the condition or durability of the battery or the car.</li>
+</ul>
+<h2>Authenticity of the report</h2>
+<p>Every report has a unique ID and QR code that open the report’s verification page. The details on the verification page are saved on the AKVERI server when the test ends. The identifying details of the report, such as the VIN, odometer reading and test time, are locked at registration. If the report is later recalculated with a newer AKVERI version, the verification page also shows the first result. A PDF file can be edited, so always compare the figures in the report with the verification page.</p>
+<h2>Frequently asked questions</h2>
+<h3>Which test should I choose?</h3>
+<p>For a car sale or to verify battery health, a capacity test or a full battery test. The driving test is a good option when no charging point is available. The quick check is suitable for a quick look, but it only reports the battery management system’s estimate.</p>
+<h3>Do I need a computer?</h3>
+<p>No. The test can be carried out with an Android phone and an OBDLink adapter.</p>
+<h3>Which adapters are supported?</h3>
+<p>OBDLink EX (USB) and OBDLink MX+ and LX (Bluetooth). Low-cost ELM327 adapters and the OBDLink CX, which uses Bluetooth Low Energy, are not supported.</p>
+<h3>Can a test be paused?</h3>
+<p>Long tests can be saved and continued later. On cars that do not report lifetime energy counters (Nissan Leaf and MG), a capacity test cannot be saved for a break during charging.</p>
+<h3>What data is stored?</h3>
+<p>The details of a registered report are stored so that the report can be verified. Anonymous data without the VIN, registration number or names is stored for development. Further information is in the <a href="TIETOSUOJA">privacy policy</a>.</p>
+<h2>Changes</h2>
+<ul>
+<li><b>1.0.11:</b> The identifying details of a registered report are locked, and the first result of a recalculated report is shown on the verification page. Model support is shown in the app, in the report and on the verification page. Update prompt and a reminder about the phone’s battery saver for long tests.</li>
+<li><b>1.0.10:</b> More accurate handling of gaps and breaks in the capacity test, and stricter combining of two conflicting results.</li>
+<li><b>1.0.9:</b> The report and the verification page state whether the health was measured or is the battery management system’s estimate. Braking while driving no longer starts the charging phase.</li>
+</ul>
+</article></section>`
+    },
+    sv: {
+      otsikko: 'Metod och vanliga frågor – AKVERI', kuvaus: 'Så mäter AKVERI skicket på en elbils drivbatteri, hur noggranna resultaten är och vilka begränsningarna är.',
+      sisalto: `<section class="leveys"><article class="proosa">
+<h1>Så mäter AKVERI</h1>
+<p>AKVERI läser drivbatteriets uppgifter från bilens batterihanteringssystem via diagnosuttaget med en OBDLink-adapter och beräknar batteriets hälsa och kapacitet utifrån dem. Mätningen följer samma principer som etablerade batteritester i branschen: energin som laddas in i eller tas ut ur batteriet mäts från batteriets egen spänning och ström, och resultatet jämförs med batteriets ursprungliga kapacitet. AKVERI använder inga egna sensorer och ändrar inte de värden som bilen rapporterar.</p>
+<h2>Tester</h2>
+<ul>
+<li><b>Kapacitetstestet</b> är det noggrannaste testet. Batteriet laddas från nästan tomt till fullt, och energin mäts under hela laddningen. Testet tar vanligen 8–14 timmar.</li>
+<li><b>Det fullständiga batteritestet</b> kombinerar körning och laddning. Två oberoende resultat jämförs med varandra.</li>
+<li><b>Körtestet</b> mäter energin som tas ur batteriet under körning och förändringen i laddningsnivå. Körningen kan delas upp i flera delar, med laddning emellan.</li>
+<li><b>Snabbkontrollen</b> och <b>det snabba körtestet</b> anger batterihanteringssystemets egen uppskattning av hälsan. I rapporten och på kontrollsidan markeras den alltid som en uppskattning, inte som uppmätt hälsa.</li>
+<li><b>Belastningstestet</b>, <b>snabbladdningstestet</b> och <b>självurladdningstestet</b> ger ingen hälsoprocent. De beskriver batteriets inre resistans, laddningskurva och cellernas självurladdning.</li>
+</ul>
+<h2>Noggrannhet</h2>
+<p>För varje uppmätt resultat beräknas en osäkerhet som visas i rapporten. Om ett test inte uppfyller noggrannhetskravet, till exempel för att körningen blir för kort eller förbindelsen till bilen bryts så att energin under avbrottet inte kan kompletteras från bilens egna räknare, görs ingen rapport. Ett omöjligt resultat, till exempel på grund av fel vald bilmodell, förkastas vid rimlighetskontrollen.</p>
+<h2>Begränsningar</h2>
+<ul>
+<li>Resultaten baseras på mätdata från bilens batterihanteringssystem.</li>
+<li>Batterihanteringssystemets egen uppskattning av hälsan kan avvika från den verkliga hälsan, och hos vissa märken ligger den nära 100 % i flera år. Den noggrannaste hälsan fås med ett kapacitetstest eller ett fullständigt batteritest.</li>
+<li>Modellstödet är antingen verifierat eller experimentellt. Verifierade modeller har testats på riktiga bilar. Experimentella modeller har implementerats utifrån publicerade uppgifter och simuleringar, och experimentellt stöd anges i rapporten och på kontrollsidan.</li>
+<li>Batteriets temperatur påverkar resultaten. Det mest jämförbara resultatet fås när batteriet håller 15–35 °C.</li>
+<li>Rapporten beskriver batteriets skick vid testtillfället. Den är ingen garanti för batteriets eller bilens skick eller hållbarhet.</li>
+</ul>
+<h2>Rapportens äkthet</h2>
+<p>Varje rapport har en unik kod och QR-kod som öppnar rapportens kontrollsida. Uppgifterna på kontrollsidan sparas på AKVERIs server när testet avslutas. Rapportens identifieringsuppgifter, såsom chassinummer, mätarställning och testtid, låses vid registreringen. Om rapporten senare räknas om med en nyare AKVERI-version visar kontrollsidan även det första resultatet. En PDF-fil kan redigeras, så jämför alltid siffrorna i rapporten med kontrollsidan.</p>
+<h2>Vanliga frågor</h2>
+<h3>Vilket test ska jag välja?</h3>
+<p>Vid bilköp eller för att verifiera batteriets hälsa ett kapacitetstest eller ett fullständigt batteritest. Körtestet passar när ingen laddningsplats finns. Snabbkontrollen passar för en snabb koll, men den anger bara batterihanteringssystemets uppskattning.</p>
+<h3>Behövs en dator?</h3>
+<p>Nej. Testet kan utföras med en Android-telefon och en OBDLink-adapter.</p>
+<h3>Vilka adaptrar stöds?</h3>
+<p>OBDLink EX (USB) samt OBDLink MX+ och LX (Bluetooth). Billiga ELM327-adaptrar och OBDLink CX, som använder Bluetooth Low Energy, stöds inte.</p>
+<h3>Kan ett test pausas?</h3>
+<p>Långa tester kan sparas och fortsättas senare. På bilar som inte rapporterar livstidsräknare för energi (Nissan Leaf och MG) kan ett kapacitetstest inte sparas för ett uppehåll under laddningen.</p>
+<h3>Vilka uppgifter sparas?</h3>
+<p>Uppgifterna i en registrerad rapport sparas så att rapporten kan kontrolleras. Anonyma data utan chassinummer, registreringsnummer och namn sparas för utvecklingen. Mer information finns i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>.</p>
+<h2>Ändringar</h2>
+<ul>
+<li><b>1.0.11:</b> Identifieringsuppgifterna i en registrerad rapport låses, och det första resultatet för en omräknad rapport visas på kontrollsidan. Modellstödet visas i appen, i rapporten och på kontrollsidan. Uppdateringsfråga och en påminnelse om telefonens batterisparläge vid långa tester.</li>
+<li><b>1.0.10:</b> Noggrannare hantering av avbrott och uppehåll i kapacitetstestet och striktare sammanslagning av två motstridiga resultat.</li>
+<li><b>1.0.9:</b> Rapporten och kontrollsidan anger om hälsan är uppmätt eller batterihanteringssystemets uppskattning. Inbromsning under körning startar inte längre laddningsfasen.</li>
+</ul>
+</article></section>`
+    }
+  },
+
   ehdot: {
     fi: {
       otsikko: 'Käyttöehdot – AKVERI', kuvaus: 'AKVERI-sovelluksen ja akveri.fi-palvelun käyttöehdot.', h1: 'Käyttöehdot',
@@ -378,7 +513,7 @@ function hyllyksi(nimi, kieli, teksti) {
 // Oletustekstien voimaantulopäivä. Päivitä, kun käyttöehtojen tai tietosuojaselosteen sisältö muuttuu.
 // Hallinnassa muokatulle tekstille näytetään sen tallennuspäivä (sivusto.js).
 const VOIMASSA = { fi: 'Voimassa 25.12.2026 alkaen.', en: 'Effective from 25 December 2026.', sv: 'Gäller från och med den 25 december 2026.' };
-const SIVUT = ['tarkista', 'yhteystiedot', 'ehdot', 'tietosuoja'];
+const SIVUT = ['tarkista', 'yhteystiedot', 'menetelma', 'ehdot', 'tietosuoja'];
 const TIEDOSTO = (sivu, kieli) => kieli === 'fi' ? `${sivu}.html` : `${sivu}-${kieli}.html`;
 
 function sivu(nimi, kieli, hylly = false) {
@@ -426,7 +561,7 @@ ${sisalto}
 <footer class="ala">
   <div class="leveys">
     <div><b data-yt="nimi">[yrityksen nimi]</b><span data-yt-rivi="yTunnus"> · ${e(k.ytunnus)} <span data-yt="yTunnus"></span></span><br><span data-yt="osoite"></span></div>
-    <nav aria-label="${e(k.alatunniste)}"><a href="${SIVUPOLUT.ehdot[kieli]}">${e(k.ala[0])}</a><a href="${SIVUPOLUT.tietosuoja[kieli]}">${e(k.ala[1])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(k.ala[2])}</a><a href="${SIVUPOLUT.tarkista[kieli]}">${e(k.valikko[2])}</a></nav>
+    <nav aria-label="${e(k.alatunniste)}"><a href="${SIVUPOLUT.ehdot[kieli]}">${e(k.ala[0])}</a><a href="${SIVUPOLUT.tietosuoja[kieli]}">${e(k.ala[1])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(k.ala[2])}</a><a href="${SIVUPOLUT.tarkista[kieli]}">${e(k.valikko[2])}</a><a href="${SIVUPOLUT.menetelma[kieli]}">${e(k.menetelma)}</a></nav>
   </div>
 </footer>
 </body>

@@ -345,7 +345,7 @@
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
         $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; $('#as-myyntikoe').checked = !!a.myyntiTestitileille; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
-        $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || '';
+        $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || ''; $('#ve-mallit').value = (a.varmistetutMallit || []).join(', ');
         asiakirjat = a.asiakirjat || {}; if (a.oletusasiakirjat) oletusasiakirjat = a.oletusasiakirjat; naytaAsiakirja();
         naytaHuolto(a.huoltotila); naytaPosti(a.posti);
       }).catch(virhe());
@@ -605,7 +605,7 @@
     });
     $('#versiolomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      tallennaAsetukset({ vahimmaisversio: $('#ve-min').value.trim(), uusinVersio: $('#ve-uusin').value.trim() })
+      tallennaAsetukset({ vahimmaisversio: $('#ve-min').value.trim(), uusinVersio: $('#ve-uusin').value.trim(), varmistetutMallit: $('#ve-mallit').value })
         .then(function () { ilmoita('Versiot tallennettu.', true); }).catch(virhe());
     });
     window.__postiTunnista = postipalvelu($('#po-palvelu'), $('#po-host'), $('#po-port'), $('#po-secure'), $('#po-palvelu-ohje'), true);

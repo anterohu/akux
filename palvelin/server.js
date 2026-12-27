@@ -35,7 +35,8 @@ const SIVUT = {
   '/yhteystiedot': 'yhteystiedot.html', '/hallinta': 'hallinta.html', '/robots.txt': 'robots.txt',
   // Alasivut englanniksi ja ruotsiksi (sivut.js kirjoittaa tiedostot; testi varmistaa, että reitit vastaavat sitä)
   '/en/verify': 'tarkista-en.html', '/en/contact': 'yhteystiedot-en.html', '/en/terms': 'ehdot-en.html', '/en/privacy': 'tietosuoja-en.html',
-  '/sv/kontrollera': 'tarkista-sv.html', '/sv/kontakt': 'yhteystiedot-sv.html', '/sv/villkor': 'ehdot-sv.html', '/sv/dataskydd': 'tietosuoja-sv.html'
+  '/sv/kontrollera': 'tarkista-sv.html', '/sv/kontakt': 'yhteystiedot-sv.html', '/sv/villkor': 'ehdot-sv.html', '/sv/dataskydd': 'tietosuoja-sv.html',
+  '/menetelma': 'menetelma.html', '/en/method': 'menetelma-en.html', '/sv/metod': 'menetelma-sv.html'
 };
 const HALLINNAN_TIEDOSTOT = new Set(['hallinta.html', 'hallinta.js']);
 // Huoltotilan aikana toimivat aina: hallinta, käyttöehdot, tietosuojaseloste (Google Playn vaatimus), sivuston tiedot ja tyylit.

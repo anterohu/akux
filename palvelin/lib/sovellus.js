@@ -458,6 +458,16 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (t.mittaustyyppi && (y.mittaustyyppi || vaatiiTyypin) && y.mittaustyyppi !== t.mittaustyyppi) {
       throw VT('Mittauksen tyyppi ei vastaa testilupaa, joten raporttia ei voi rekisteröidä.', 409, 'raportti_ristiriita');
     }
+    // Mitattu kunto saadaan vain kapasiteettia mittaavista testeistä; muissa kunto on aina akunhallinnan arvio.
+    // Kunto on mahdollisella välillä (sama raja kuin sovelluksen järkevyystarkistuksessa).
+    const MITTAAVAT = ['kapasiteetti', 'ajotesti', 'taysi'];
+    const tyyppi = String(t.mittaustyyppi || y.mittaustyyppi || '');
+    if (y.kunto_lahde === 'mitattu' && tyyppi && !MITTAAVAT.includes(tyyppi)) {
+      throw VT('Tämä mittaustyyppi ei mittaa akun kuntoa, joten raporttia ei voi rekisteröidä.', 409, 'raportti_ristiriita');
+    }
+    if (y.kunto_pct !== undefined && y.kunto_pct !== null && !(Number(y.kunto_pct) >= 40 && Number(y.kunto_pct) <= 110)) {
+      throw VT('Akun kunto ei ole mahdollisella välillä, joten raporttia ei voi rekisteröidä.', 409, 'raportti_ristiriita');
+    }
     const vin = String(y.vin || '').toUpperCase();
     const raportti = {
       tarkiste,
@@ -480,10 +490,33 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       suorittaja: yksiRivi(puhdista(y.suorittaja, 80)),
       riippumaton: y.riippumaton === true ? true : y.riippumaton === false ? false : null
     };
+    // Mallin tuki: kokeellinen, kun mallilla ei vielä ole tehty riittävästi mittauksia oikeilla autoilla
+    if (y.mallin_tuki === 'kokeellinen' || y.mallin_tuki === 'varmistettu') raportti.mallinTuki = y.mallin_tuki;
     const edellinen = t.raportti;
-    t.raportti = raportti;
-    if (!edellinen) { t.rekisteroity = new Date(nyt()).toISOString(); t.tila = 'valmis'; lisaaTilastoon(t, raportti, y, body.versio); }
-    else t.paivitetty = new Date(nyt()).toISOString(); // uudelleenlaskenta uudemmalla versiolla: sama raakadata, päivitetty tulos
+    if (!edellinen) {
+      t.raportti = raportti;
+      t.rekisteroity = new Date(nyt()).toISOString(); t.tila = 'valmis'; lisaaTilastoon(t, raportti, y, body.versio);
+    } else {
+      // Uudelleenlaskenta: sama raakadata lasketaan uudemmalla AKVERI-versiolla. Raportin tunnistetiedot (auto,
+      // valmistenumero, mittarilukema, ajat, suorittaja, mittaustyyppi) on lukittu ensimmäisessä rekisteröinnissä, eikä
+      // niitä voi muuttaa. Tulos päivittyy vain uudemmalla versiolla, ja ensimmäinen tulos näkyy aina tarkistussivulla.
+      const uusiVersio = VERSIO_RE.test(raportti.versio) && VERSIO_RE.test(edellinen.versio || '') &&
+        vertaaVersioita(raportti.versio, edellinen.versio) > 0;
+      if (!uusiVersio) {
+        if (['kuntoPct', 'kapasiteettiKwh', 'kuntoLahde'].every(k => raportti[k] === edellinen[k])) {
+          return { ok: true, tunnus: t.tunnus, osoite: julkinenOsoite() + '/v/' + t.tunnus, rekisteroity: t.rekisteroity };
+        }
+        throw VT('Rekisteröidyn raportin tulosta voi päivittää vain uudemmalla AKVERI-versiolla.', 409, 'raportti_ristiriita');
+      }
+      if (!edellinen.alkuperainen) {
+        edellinen.alkuperainen = { kuntoPct: edellinen.kuntoPct, kapasiteettiKwh: edellinen.kapasiteettiKwh,
+          kuntoLahde: edellinen.kuntoLahde || '', versio: edellinen.versio || '' };
+      }
+      Object.assign(edellinen, { kuntoPct: raportti.kuntoPct, kapasiteettiKwh: raportti.kapasiteettiKwh,
+        kuntoLahde: raportti.kuntoLahde, versio: raportti.versio });
+      if (raportti.mallinTuki) edellinen.mallinTuki = raportti.mallinTuki;
+      t.paivitetty = new Date(nyt()).toISOString();
+    }
     if (t.hyvityspyynto && t.hyvityspyynto.tila === 'avoin') t.hyvityspyynto.tila = 'raportti rekisteröity';
     varasto.tallenna('testit');
     return { ok: true, tunnus: t.tunnus, osoite: julkinenOsoite() + '/v/' + t.tunnus, rekisteroity: t.rekisteroity };
@@ -503,7 +536,11 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (t.tila === 'valmis') Object.assign(ulos, {
       tyyppi: r.tyyppi, merkki: r.merkki, malli: r.malli, vin: r.vinAlku ? `${r.vinAlku}········${r.vinLoppu}` : '',
       mittarilukema: r.mittarilukema, kuntoPct: r.kuntoPct, kuntoLahde: r.kuntoLahde || '', kapasiteettiKwh: r.kapasiteettiKwh, mitattu: r.mitattu, paattynyt: r.paattynyt,
-      raporttinumero: r.raporttinumero, tarkiste: r.tarkiste.slice(0, 16), versio: r.versio, suorittaja: r.suorittaja || '', riippumaton: r.riippumaton
+      raporttinumero: r.raporttinumero, tarkiste: r.tarkiste.slice(0, 16), versio: r.versio, suorittaja: r.suorittaja || '', riippumaton: r.riippumaton,
+      mallinTuki: r.mallinTuki || '',
+      // Uudelleen lasketun raportin ensimmäinen tulos näkyy aina: tulosta ei voi muuttaa huomaamatta
+      alkuperainen: r.alkuperainen && (r.alkuperainen.kuntoPct !== r.kuntoPct || r.alkuperainen.kapasiteettiKwh !== r.kapasiteettiKwh)
+        ? { kuntoPct: r.alkuperainen.kuntoPct, kapasiteettiKwh: r.alkuperainen.kapasiteettiKwh, versio: r.alkuperainen.versio } : null
     });
     if (vinKysely && t.tila === 'valmis' && r.vinTiiviste) {
       rajoita(req, 'vin', 20, 3600000);
@@ -725,7 +762,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   async function kasittele(req, res, polku, kysely) {
     try {
-      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso() });
+      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso(), varmistetutMallit: Array.isArray(asetukset().varmistetutMallit) ? asetukset().varmistetutMallit : [] });
       if (polku === '/api/v1/avain' && req.method === 'GET') return json(res, 200, { algoritmi: 'Ed25519', julkinen: avain.julkinen });
       if (polku === '/api/v1/tuotteet' && req.method === 'GET') return json(res, 200, { tuotteet: tuotteet().map(t => ({ tuote: t.tuote, krediitit: t.krediitit })), hinnat: hinnat() });
       const vm = /^\/api\/v1\/vahvistus\/([A-Za-z0-9-]{10,20})$/.exec(polku);

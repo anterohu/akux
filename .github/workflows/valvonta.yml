@@ -1,0 +1,39 @@
+# Käytettävyysvalvonta: akveri.fi tarkistetaan puolen tunnin välein. Jos palvelu ei vastaa, ajo epäonnistuu ja
+# GitHub lähettää siitä sähköposti-ilmoituksen (GitHubin ilmoitusasetus "Actions: failed workflows").
+# Huom: GitHub keskeyttää ajastetut ajot, jos repossa ei ole ollut muutoksia 60 päivään. Ajon voi käynnistää
+# uudelleen Actions-välilehdeltä.
+name: Käytettävyysvalvonta
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  akveri-fi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Palvelu vastaa
+        run: |
+          set -u
+          virheet=0
+          tarkista() {
+            # Kolme yritystä: yksittäinen verkkohäiriö ei aiheuta hälytystä
+            for i in 1 2 3; do
+              koodi=$(curl -s -o /tmp/vastaus -w '%{http_code}' --max-time 20 "$1" || echo 000)
+              if [ "$koodi" = "200" ] && grep -q "$2" /tmp/vastaus; then
+                echo "OK $1"
+                return 0
+              fi
+              sleep 20
+            done
+            echo "::error::$1 ei vastaa oikein (HTTP $koodi)"
+            return 1
+          }
+          tarkista "https://akveri.fi/api/v1/tila" '"ok":true' || virheet=1
+          tarkista "https://akveri.fi/" "AKVERI" || virheet=1
+          exit $virheet

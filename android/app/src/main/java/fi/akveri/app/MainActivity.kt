@@ -13,7 +13,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -400,6 +402,47 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun paivita() {
             runOnUiThread { aloitaPaivitys() }
+        }
+
+        /** Tarkistaa Google Playsta, onko uudempi versio saatavilla. Tulos välitetään käyttöliittymälle
+         *  (window.akveriPaivitysSaatavilla(versionCode)). Toimii vain Google Playsta asennetussa sovelluksessa. */
+        @JavascriptInterface
+        fun tarkistaPaivitys() {
+            runOnUiThread {
+                try {
+                    appUpdateManager.appUpdateInfo.addOnSuccessListener { info ->
+                        if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
+                            js("window.akveriPaivitysSaatavilla && window.akveriPaivitysSaatavilla(${info.availableVersionCode()})")
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        /** Onko AKVERI vapautettu virransäästöstä (pitkät mittaukset eivät katkea yön aikana). */
+        @JavascriptInterface
+        fun virransaastoPoissa(): Boolean {
+            return try {
+                (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+            } catch (_: Exception) {
+                true
+            }
+        }
+
+        /** Avaa puhelimen virransäästöasetukset, joista AKVERI voidaan vapauttaa virransäästöstä. */
+        @JavascriptInterface
+        fun avaaVirransaasto() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {
+                    }
+                }
+            }
         }
 
         /** Käyttöliittymä pyytää kirjaamaan kesken jääneet ostot (sivun latauduttua). */

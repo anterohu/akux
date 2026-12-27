@@ -1,5 +1,5 @@
 {
-  "selite": "Automallipohjat. Viitekapasiteetit ovat likiarvoja, joita käytetään vain, jos auton akunhallinta ei ilmoita alkuperäistä energiaa eikä käyttäjä ole syöttänyt sitä. Model S 2012–2021 ja Model X 2015–2021 eivät ilmoita alkuperäistä energiaa, joten niiden kohdalla on suositeltavaa syöttää se auton tietoihin. Ohjelma tarkentaa auton tiedot ensimmäisen mittauksen jälkeen.",
+  "selite": "Automallipohjat. Viitekapasiteetit ovat likiarvoja, joita käytetään vain, jos auton akunhallinta ei ilmoita alkuperäistä energiaa eikä käyttäjä ole syöttänyt sitä. Model S 2012–2021 ja Model X 2015–2021 eivät ilmoita alkuperäistä energiaa, joten niiden kohdalla on suositeltavaa syöttää se auton tietoihin. Ohjelma tarkentaa auton tiedot ensimmäisen mittauksen jälkeen. Kenttä tuki: varmistettu = mallin tiedot ja mittaukset on todennettu oikeilla autoilla; kokeellinen = malli on toteutettu julkaistujen tietojen ja simulointien perusteella, mutta oikeilla autoilla tehtyjä mittauksia ei vielä ole riittävästi. akveri.fi:n hallinnassa varmistetuiksi merkityt mallit näytetään varmistettuina ilman uutta versiota.",
   "kemiat": {
     "NCA": {
       "nimi": "NCA (nikkeli-koboltti-alumiini)",
@@ -119,7 +119,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 2170 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "55 kWh akku"
+      "akku_lyhyt": "55 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-lr-2019-2020-nca",
@@ -145,7 +146,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 2170 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "80,5 kWh akku"
+      "akku_lyhyt": "80,5 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-lr-2021-panasonic",
@@ -171,7 +173,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 2170 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "82 kWh akku"
+      "akku_lyhyt": "82 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-lr-2021-lg",
@@ -197,7 +200,8 @@
       "alusta": "m3",
       "kennotyyppi": "LG Energy Solution 2170 -lieriökenno, NMC",
       "merkki": "Tesla",
-      "akku_lyhyt": "78,8 kWh akku"
+      "akku_lyhyt": "78,8 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-srplus-2021-lfp",
@@ -221,7 +225,8 @@
       "alusta": "m3",
       "kennotyyppi": "CATL prismaattinen kenno, LFP",
       "merkki": "Tesla",
-      "akku_lyhyt": "55 kWh akku"
+      "akku_lyhyt": "55 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-rwd-2022-lfp",
@@ -245,7 +250,8 @@
       "alusta": "m3",
       "kennotyyppi": "CATL prismaattinen kenno, LFP",
       "merkki": "Tesla",
-      "akku_lyhyt": "60 kWh akku"
+      "akku_lyhyt": "60 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-highland-rwd-lfp",
@@ -271,7 +277,8 @@
       "alusta": "m3",
       "kennotyyppi": "CATL prismaattinen kenno, LFP",
       "merkki": "Tesla",
-      "akku_lyhyt": "60 kWh akku"
+      "akku_lyhyt": "60 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "m3-highland-lr",
@@ -300,7 +307,8 @@
       "alusta": "m3",
       "kennotyyppi": "LG Energy Solution 2170 -lieriökenno, NMC",
       "merkki": "Tesla",
-      "akku_lyhyt": "82 kWh akku"
+      "akku_lyhyt": "82 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "my-lr-nmc",
@@ -332,7 +340,8 @@
       "alusta": "m3",
       "kennotyyppi": "LG Energy Solution 2170 -lieriökenno, NMC",
       "merkki": "Tesla",
-      "akku_lyhyt": "78,8 kWh akku"
+      "akku_lyhyt": "78,8 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "my-rwd-lfp",
@@ -357,7 +366,8 @@
       "alusta": "m3",
       "kennotyyppi": "CATL prismaattinen kenno, LFP",
       "merkki": "Tesla",
-      "akku_lyhyt": "62,5 kWh akku"
+      "akku_lyhyt": "62,5 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-mr-2019-nca",
@@ -381,7 +391,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 2170 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "62 kWh akku"
+      "akku_lyhyt": "62 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "m3-lr-2017-2018-nca",
@@ -407,7 +418,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 2170 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "80,5 kWh akku"
+      "akku_lyhyt": "80,5 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "my-lr-fremont-nca",
@@ -435,7 +447,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 2170 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "81 kWh akku"
+      "akku_lyhyt": "81 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "my-4680",
@@ -460,7 +473,8 @@
       "alusta": "m3",
       "kennotyyppi": "Tesla 4680 -lieriökenno, NMC",
       "merkki": "Tesla",
-      "akku_lyhyt": "67,5 kWh akku"
+      "akku_lyhyt": "67,5 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "my-juniper-lr",
@@ -490,7 +504,8 @@
       "alusta": "m3",
       "kennotyyppi": "LG Energy Solution 2170 -lieriökenno, NMC",
       "merkki": "Tesla",
-      "akku_lyhyt": "84 kWh akku"
+      "akku_lyhyt": "84 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "my-juniper-lfp",
@@ -516,7 +531,8 @@
       "alusta": "m3",
       "kennotyyppi": "CATL prismaattinen kenno, LFP",
       "merkki": "Tesla",
-      "akku_lyhyt": "62,5 kWh akku"
+      "akku_lyhyt": "62,5 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx-60",
@@ -545,7 +561,8 @@
       "likiarvo": true,
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "akku_lyhyt": "60 kWh akku",
-      "merkki": "Tesla"
+      "merkki": "Tesla",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx-70",
@@ -574,7 +591,8 @@
       "likiarvo": true,
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "akku_lyhyt": "70 kWh akku",
-      "merkki": "Tesla"
+      "merkki": "Tesla",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx-75",
@@ -602,7 +620,8 @@
       "likiarvo": true,
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "akku_lyhyt": "75 kWh akku",
-      "merkki": "Tesla"
+      "merkki": "Tesla",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx-85",
@@ -632,7 +651,8 @@
       "likiarvo": true,
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "akku_lyhyt": "85 kWh akku",
-      "merkki": "Tesla"
+      "merkki": "Tesla",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx-90",
@@ -659,7 +679,8 @@
       "likiarvo": true,
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "akku_lyhyt": "90 kWh akku",
-      "merkki": "Tesla"
+      "merkki": "Tesla",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx-100",
@@ -688,7 +709,8 @@
       "likiarvo": true,
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "akku_lyhyt": "100 kWh akku",
-      "merkki": "Tesla"
+      "merkki": "Tesla",
+      "tuki": "kokeellinen"
     },
     {
       "id": "sx2021-lr",
@@ -718,7 +740,8 @@
       "alusta": "m3",
       "kennotyyppi": "Panasonic 18650 -lieriökenno, NCA",
       "merkki": "Tesla",
-      "akku_lyhyt": "99 kWh akku"
+      "akku_lyhyt": "99 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "ct-awd",
@@ -745,10 +768,10 @@
       "viite_kwh": 123.0,
       "takuu": "pitka",
       "alusta": "m3",
-      "kokeellinen": true,
       "kennotyyppi": "Tesla 4680 -lieriökenno, NMC",
       "merkki": "Tesla",
-      "akku_lyhyt": "123 kWh akku"
+      "akku_lyhyt": "123 kWh akku",
+      "tuki": "kokeellinen"
     },
     {
       "id": "my-rwd-lfp-byd",
@@ -772,7 +795,8 @@
       "takuu": "vakio",
       "alusta": "m3",
       "merkki": "Tesla",
-      "akku_lyhyt": "60 kWh akku"
+      "akku_lyhyt": "60 kWh akku",
+      "tuki": "varmistettu"
     },
     {
       "id": "hy-ioniq-28",
@@ -796,7 +820,8 @@
       "kyselyryhma": "ioniq28",
       "kennotyyppi": "LG Chem, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "28,0 kWh"
+      "akku_lyhyt": "28,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq-38",
@@ -820,7 +845,8 @@
       "kyselyryhma": "ioniq38",
       "kennotyyppi": "NMC-pussikenno",
       "kyselyt_varmistettu": false,
-      "akku_lyhyt": "38,3 kWh"
+      "akku_lyhyt": "38,3 kWh",
+      "tuki": "varmistettu"
     },
     {
       "id": "hy-kona-39",
@@ -846,7 +872,8 @@
       "kyselyryhma": "kona",
       "kennotyyppi": "NMC-kenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "39,2 kWh"
+      "akku_lyhyt": "39,2 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-kona-64",
@@ -872,7 +899,8 @@
       "kyselyryhma": "kona",
       "kennotyyppi": "LG Chem, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "64,0 kWh"
+      "akku_lyhyt": "64,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "kia-eniro-39",
@@ -896,7 +924,8 @@
       "kyselyryhma": "kona",
       "kennotyyppi": "NMC-kenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "39,2 kWh"
+      "akku_lyhyt": "39,2 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "kia-eniro-64",
@@ -921,7 +950,8 @@
       "kyselyryhma": "kona",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "64,0 kWh"
+      "akku_lyhyt": "64,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "kia-esoul-64",
@@ -945,7 +975,8 @@
       "kyselyryhma": "kona",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "64,0 kWh"
+      "akku_lyhyt": "64,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq5-58",
@@ -968,7 +999,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "58,0 kWh"
+      "akku_lyhyt": "58,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq5-72",
@@ -990,7 +1022,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "72,6 kWh"
+      "akku_lyhyt": "72,6 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq5-77",
@@ -1013,7 +1046,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77,4 kWh"
+      "akku_lyhyt": "77,4 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq5-84",
@@ -1036,7 +1070,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "84,0 kWh"
+      "akku_lyhyt": "84,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq6-53",
@@ -1059,7 +1094,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "53,0 kWh"
+      "akku_lyhyt": "53,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "hy-ioniq6-77",
@@ -1082,7 +1118,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77,4 kWh"
+      "akku_lyhyt": "77,4 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "kia-ev6-58",
@@ -1106,7 +1143,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "58,0 kWh"
+      "akku_lyhyt": "58,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "kia-ev6-77",
@@ -1130,7 +1168,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77,4 kWh"
+      "akku_lyhyt": "77,4 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "kia-ev6-84",
@@ -1153,7 +1192,8 @@
       "kyselyryhma": "egmp",
       "kennotyyppi": "SK On, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "84,0 kWh"
+      "akku_lyhyt": "84,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "nis-leaf-24-ze0",
@@ -1177,7 +1217,8 @@
       "kyselyryhma": "aze0",
       "kennotyyppi": "AESC, LMO-pohjainen pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "24,0 kWh"
+      "akku_lyhyt": "24,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "nis-leaf-24",
@@ -1203,7 +1244,8 @@
       "kyselyryhma": "aze0",
       "kennotyyppi": "AESC, LMO-pohjainen pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "24,0 kWh"
+      "akku_lyhyt": "24,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "nis-leaf-30",
@@ -1226,7 +1268,8 @@
       "kyselyryhma": "aze0",
       "kennotyyppi": "AESC, LMO/NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "30,0 kWh"
+      "akku_lyhyt": "30,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "nis-leaf-40",
@@ -1254,7 +1297,8 @@
       "kyselyryhma": "ze1",
       "kennotyyppi": "Envision AESC, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "40,0 kWh"
+      "akku_lyhyt": "40,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "nis-leaf-62",
@@ -1281,7 +1325,8 @@
       "kyselyryhma": "ze1",
       "kennotyyppi": "Envision AESC, NMC-pussikenno",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "62,0 kWh"
+      "akku_lyhyt": "62,0 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "vw-meb-45",
@@ -1308,7 +1353,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "45 kWh (brutto 48 kWh)"
+      "akku_lyhyt": "45 kWh (brutto 48 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "vw-meb-52",
@@ -1335,7 +1381,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "52 kWh (brutto 55 kWh)"
+      "akku_lyhyt": "52 kWh (brutto 55 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "vw-meb-58",
@@ -1362,7 +1409,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "58 kWh (brutto 62 kWh)"
+      "akku_lyhyt": "58 kWh (brutto 62 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "vw-meb-77",
@@ -1389,7 +1437,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77 kWh (brutto 82 kWh)"
+      "akku_lyhyt": "77 kWh (brutto 82 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "skoda-meb-52",
@@ -1415,7 +1464,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "52 kWh (brutto 55 kWh)"
+      "akku_lyhyt": "52 kWh (brutto 55 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "skoda-meb-58",
@@ -1441,7 +1491,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "58 kWh (brutto 62 kWh)"
+      "akku_lyhyt": "58 kWh (brutto 62 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "skoda-meb-77",
@@ -1467,7 +1518,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77 kWh (brutto 82 kWh)"
+      "akku_lyhyt": "77 kWh (brutto 82 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "audi-meb-52",
@@ -1493,7 +1545,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "52 kWh (brutto 55 kWh)"
+      "akku_lyhyt": "52 kWh (brutto 55 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "audi-meb-77",
@@ -1519,7 +1572,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77 kWh (brutto 82 kWh)"
+      "akku_lyhyt": "77 kWh (brutto 82 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "cupra-meb-45",
@@ -1545,7 +1599,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "45 kWh (brutto 48 kWh)"
+      "akku_lyhyt": "45 kWh (brutto 48 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "cupra-meb-58",
@@ -1571,7 +1626,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "58 kWh (brutto 62 kWh)"
+      "akku_lyhyt": "58 kWh (brutto 62 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "cupra-meb-77",
@@ -1597,7 +1653,8 @@
       "kyselyryhma": "meb",
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77 kWh (brutto 82 kWh)"
+      "akku_lyhyt": "77 kWh (brutto 82 kWh)",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg4-51",
@@ -1625,7 +1682,8 @@
       ],
       "kennotyyppi": "CATL, LFP",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "51 kWh"
+      "akku_lyhyt": "51 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg4-64",
@@ -1653,7 +1711,8 @@
       ],
       "kennotyyppi": "CATL, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "64 kWh"
+      "akku_lyhyt": "64 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg4-77",
@@ -1680,7 +1739,8 @@
       ],
       "kennotyyppi": "CATL, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "77 kWh"
+      "akku_lyhyt": "77 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg5-50",
@@ -1708,7 +1768,8 @@
       ],
       "kennotyyppi": "CATL, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "50,3 kWh"
+      "akku_lyhyt": "50,3 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg5-61",
@@ -1736,7 +1797,8 @@
       ],
       "kennotyyppi": "CATL, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "61,1 kWh"
+      "akku_lyhyt": "61,1 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg-zs-44",
@@ -1763,7 +1825,8 @@
       ],
       "kennotyyppi": "CATL, NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "44,5 kWh"
+      "akku_lyhyt": "44,5 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg-zs-51",
@@ -1791,7 +1854,8 @@
       ],
       "kennotyyppi": "LFP",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "51 kWh"
+      "akku_lyhyt": "51 kWh",
+      "tuki": "kokeellinen"
     },
     {
       "id": "mg-zs-72",
@@ -1819,7 +1883,8 @@
       ],
       "kennotyyppi": "NMC",
       "kyselyt_varmistettu": true,
-      "akku_lyhyt": "72,6 kWh"
+      "akku_lyhyt": "72,6 kWh",
+      "tuki": "kokeellinen"
     }
   ]
 }

@@ -275,9 +275,15 @@ def test_krediitit():
             linkit = [a.get_object().get("/A", {}).get("/URI", "") for a in sivu.get("/Annots", [])]
             assert any("akveri.fi/v/" in u for u in linkit), linkit  # QR-koodi on linkki tarkistussivulle
 
-            # 6. Uudelleenlaskenta päivittää rekisteröidyn tuloksen, lupa ei kulu
+            # 6. Uudelleenlaskenta samalla versiolla ei muuta tarkistussivua (sama tulos), lupa ei kulu. Uudemman version
+            #    laskema tulos päivittyy tarkistussivulle, ja tunnistetiedot pysyvät ennallaan.
             api.laske_uudelleen({}, {}, tid)
-            assert wait(lambda: palvelin.get("/api/v1/vahvistus/" + t["lupa"]).get("paivitetty"), 20)
+            time.sleep(1.0)
+            v1 = palvelin.get("/api/v1/vahvistus/" + t["lupa"])
+            assert v1["tila"] == "valmis" and not v1.get("paivitetty"), v1
+            assert app.krediitit.rekisteroi(tid, "9.9.9")
+            v2 = palvelin.get("/api/v1/vahvistus/" + t["lupa"])
+            assert v2.get("paivitetty") and v2["versio"] == "9.9.9" and v2["vin"] == v1["vin"], v2
             assert api.krediitit({}, {})["saldo"] == 2
 
             # 7. Keskeytys perumisajan sisällä palauttaa krediitin, eikä raporttia tehdä

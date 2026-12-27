@@ -49,7 +49,7 @@ const KIELET = {
     hinnasto: 'Hinnat näkyvät sovelluksessa ennen ostoa.',
     tarkistaOtsikko: 'Tarkista raportti', tarkistaOhje: 'Skannaa raportin QR-koodi puhelimen kameralla, niin näet raportin tiedot AKVERIn palvelimelta. Jos koodi ei lue, kirjoita raportin tunnus tarkistussivulle.', tarkista: 'Kirjoita tunnus',
     polut: [['Mittaa akku', 'Myyjälle ja omistajalle', 'Lataa sovellus'], ['Tarkista raportti', 'Ostajalle', 'Skannaa QR-koodi']], valikkoNappi: 'Valikko',
-    ala: ['Käyttöehdot', 'Tietosuojaseloste', 'Yhteystiedot'], ytunnus: 'Y-tunnus', kieliValikko: 'Kieli', alatunniste: 'Alatunniste', logo: 'AKVERI – etusivulle', paavalikko: 'Päävalikko'
+    ala: ['Käyttöehdot', 'Tietosuojaseloste', 'Yhteystiedot'], ytunnus: 'Y-tunnus', menetelma: 'Menetelmä ja usein kysytyt', kieliValikko: 'Kieli', alatunniste: 'Alatunniste', logo: 'AKVERI – etusivulle', paavalikko: 'Päävalikko'
   },
   en: {
     polku: '/en', tiedosto: 'index-en.html', nimi: 'English',
@@ -93,7 +93,7 @@ const KIELET = {
     hinnasto: 'Prices are shown in the app before you buy.',
     tarkistaOtsikko: 'Verify a report', tarkistaOhje: 'Scan the QR code on the report with your phone camera to see the report details from the AKVERI server. If the code cannot be read, enter the report ID on the verification page.', tarkista: 'Enter report ID',
     polut: [['Check a battery', 'For sellers and owners', 'Get the app'], ['Verify a report', 'For buyers', 'Scan the QR code']], valikkoNappi: 'Menu',
-    ala: ['Terms of use', 'Privacy policy', 'Contact'], ytunnus: 'Business ID', kieliValikko: 'Language', alatunniste: 'Footer', logo: 'AKVERI – home', paavalikko: 'Main menu'
+    ala: ['Terms of use', 'Privacy policy', 'Contact'], ytunnus: 'Business ID', menetelma: 'Method and FAQ', kieliValikko: 'Language', alatunniste: 'Footer', logo: 'AKVERI – home', paavalikko: 'Main menu'
   },
   sv: {
     polku: '/sv', tiedosto: 'index-sv.html', nimi: 'Svenska',
@@ -137,7 +137,7 @@ const KIELET = {
     hinnasto: 'Priserna visas i appen innan du köper.',
     tarkistaOtsikko: 'Kontrollera en rapport', tarkistaOhje: 'Skanna QR-koden på rapporten med telefonens kamera, så ser du rapportens uppgifter från AKVERIs server. Om koden inte kan läsas, ange rapportkoden på kontrollsidan.', tarkista: 'Ange rapportkod',
     polut: [['Testa ett batteri', 'För säljare och ägare', 'Ladda ner appen'], ['Kontrollera en rapport', 'För köpare', 'Skanna QR-koden']], valikkoNappi: 'Meny',
-    ala: ['Användarvillkor', 'Dataskydd', 'Kontakt'], ytunnus: 'FO-nummer', kieliValikko: 'Språk', alatunniste: 'Sidfot', logo: 'AKVERI – startsida', paavalikko: 'Huvudmeny'
+    ala: ['Användarvillkor', 'Dataskydd', 'Kontakt'], ytunnus: 'FO-nummer', menetelma: 'Metod och vanliga frågor', kieliValikko: 'Språk', alatunniste: 'Sidfot', logo: 'AKVERI – startsida', paavalikko: 'Huvudmeny'
   }
 };
 const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Nissan Leaf', 'Volkswagen ID.', 'Škoda Enyaq', 'Audi Q4 e-tron', 'Cupra Born', 'MG4', 'MG5', 'MG ZS EV'];
@@ -147,7 +147,8 @@ const SIVUPOLUT = {
   tarkista: { fi: '/tarkista', en: '/en/verify', sv: '/sv/kontrollera' },
   yhteystiedot: { fi: '/yhteystiedot', en: '/en/contact', sv: '/sv/kontakt' },
   ehdot: { fi: '/ehdot', en: '/en/terms', sv: '/sv/villkor' },
-  tietosuoja: { fi: '/tietosuoja', en: '/en/privacy', sv: '/sv/dataskydd' }
+  tietosuoja: { fi: '/tietosuoja', en: '/en/privacy', sv: '/sv/dataskydd' },
+  menetelma: { fi: '/menetelma', en: '/en/method', sv: '/sv/metod' }
 };
 const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="50" cy="50" r="37" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1.8" stroke-dasharray="2 4"/><path d="M33 71 L50 28 L67 71" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><line x1="40.5" y1="57" x2="59.5" y2="57" stroke="#6CC193" stroke-width="7.5" stroke-linecap="round"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v17a.5.5 0 0 0 .76.43l14-8.5a.5.5 0 0 0 0-.86l-14-8.5A.5.5 0 0 0 5 3.5z" fill="currentColor"/></svg>';
@@ -270,7 +271,7 @@ ${hylly ? '' : `<section class="osio" id="hinta"><div class="leveys">
 <footer class="ala">
   <div class="leveys">
     <div><b data-yt="nimi">[yrityksen nimi]</b><span data-yt-rivi="yTunnus"> · ${e(t.ytunnus)} <span data-yt="yTunnus"></span></span><br><span data-yt="osoite"></span></div>
-    <nav aria-label="${e(t.alatunniste)}"><a href="${SIVUPOLUT.ehdot[kieli]}">${e(t.ala[0])}</a><a href="${SIVUPOLUT.tietosuoja[kieli]}">${e(t.ala[1])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(t.ala[2])}</a></nav>
+    <nav aria-label="${e(t.alatunniste)}"><a href="${SIVUPOLUT.ehdot[kieli]}">${e(t.ala[0])}</a><a href="${SIVUPOLUT.tietosuoja[kieli]}">${e(t.ala[1])}</a><a href="${SIVUPOLUT.yhteystiedot[kieli]}">${e(t.ala[2])}</a><a href="${SIVUPOLUT.menetelma[kieli]}">${e(t.menetelma)}</a></nav>
   </div>
 </footer>
 </body>

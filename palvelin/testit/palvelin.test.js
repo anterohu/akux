@@ -139,17 +139,41 @@ test('testilupa, rekisteröinti ja julkinen tarkistus', async (t) => {
   assert.equal(JSON.stringify(v).includes(VIN), false, 'koko valmistenumeroa ei näytetä');
   assert.equal((await pyynto(`/api/v1/vahvistus/${lupa.tunnus}?vin=${VIN}`)).d.vinTasmaa, true);
   assert.equal((await pyynto(`/api/v1/vahvistus/${lupa.tunnus}?vin=5YJ3E7EB1LF000124`)).d.vinTasmaa, false);
-  // Sama lupa ei kelpaa toiseen mittaukseen, mutta saman mittauksen uudelleenlaskenta päivittää tuloksen
+  // Sama lupa ei kelpaa toiseen mittaukseen. Saman mittauksen tulosta voi päivittää vain uudemmalla versiolla, ja
+  // tunnistetiedot (valmistenumero, mittarilukema, suorittaja, ajat) pysyvät ensimmäisen rekisteröinnin mukaisina.
   assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: 'cd'.repeat(32), yhteenveto: yv } })).status, 409);
-  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_pct: 93.5 } } })).status, 200);
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_pct: 99.9 }, versio: '2.0.0' } })).status, 409,
+    'samalla versiolla tulosta ei voi muuttaa');
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: yv, versio: '2.0.0' } })).status, 200,
+    'saman tuloksen uudelleenlähetys hyväksytään');
+  const muokattu = { ...yv, kunto_pct: 93.5, vin: '5YJ3E7EB1LF999999', mittarilukema: 1000, suorittaja: 'Joku muu', mitattu: 1763990000, kunto_lahde: 'mitattu' };
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: muokattu, versio: '2.0.1' } })).status, 200);
   v = (await pyynto('/api/v1/vahvistus/' + lupa.tunnus)).d;
-  assert.equal(v.kuntoPct, 93.5); assert.ok(v.paivitetty);
-  assert.equal(v.kuntoLahde, '', 'vanha ohjelmaversio ei kerro kunnon lähdettä');
-  // Tarkistussivu kertoo, onko kunto mitattu vai akunhallinnan arvio; muu arvo ei kelpaa
-  for (const [lahde, odotettu] of [['akunhallinta', 'akunhallinta'], ['mitattu', 'mitattu'], ['keksitty', '']]) {
-    assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_lahde: lahde } } })).status, 200);
-    assert.equal((await pyynto('/api/v1/vahvistus/' + lupa.tunnus)).d.kuntoLahde, odotettu);
+  assert.equal(v.kuntoPct, 93.5); assert.ok(v.paivitetty); assert.equal(v.versio, '2.0.1');
+  assert.equal(v.vin, '5YJ········000123', 'valmistenumeroa ei voi vaihtaa'); assert.equal(v.mittarilukema, 61234);
+  assert.equal(v.suorittaja, 'Autoliike Esimerkki Oy X-Injektio: 1'); assert.equal(v.mitattu, 1763020000);
+  assert.deepEqual(v.alkuperainen, { kuntoPct: 93.7, kapasiteettiKwh: 72.6, versio: '2.0.0' }, 'ensimmäinen tulos näkyy');
+  assert.equal(v.kuntoLahde, 'mitattu');
+  // Vanhempaan versioon ei voi palata, ja seuraava päivitys säilyttää ensimmäisen tuloksen
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_pct: 80 }, versio: '2.0.0' } })).status, 409);
+  for (const [lahde, odotettu, ver] of [['akunhallinta', 'akunhallinta', '2.0.2'], ['keksitty', '', '2.0.3']]) {
+    assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus, tarkiste: TARKISTE, yhteenveto: { ...yv, kunto_lahde: lahde }, versio: ver } })).status, 200);
+    v = (await pyynto('/api/v1/vahvistus/' + lupa.tunnus)).d;
+    assert.equal(v.kuntoLahde, odotettu);
   }
+  assert.deepEqual(v.alkuperainen, null, 'sama tulos kuin alkuperäinen: erillistä riviä ei näytetä');
+  // Mitattua kuntoa ei voi rekisteröidä testistä, joka ei mittaa kuntoa, eikä mahdotonta kuntoa
+  const lupa3 = await (async () => { osto(g, 'token-mk', 'akveri_testi_1', a.tili); await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_1', ostotunnus: 'token-mk' } });
+    return (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: { alusta: 'android', versio: '1.0.11', tyyppi: 'pikatarkastus' } })).d; })();
+  const pika = { ...yv, mittaustyyppi: 'pikatarkastus', tyyppi: 'Pikatarkastus' };
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa3.tunnus, tarkiste: '12'.repeat(32), yhteenveto: { ...pika, kunto_lahde: 'mitattu' }, versio: '1.0.11' } })).status, 409);
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa3.tunnus, tarkiste: '12'.repeat(32), yhteenveto: { ...pika, kunto_lahde: 'akunhallinta', kunto_pct: 140 }, versio: '1.0.11' } })).status, 409);
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa3.tunnus, tarkiste: '12'.repeat(32), yhteenveto: { ...pika, kunto_lahde: 'akunhallinta' }, versio: '1.0.11' } })).status, 200);
+  // Mallin tuki näkyy tarkistussivulla
+  const lupa2 = await (async () => { osto(g, 'token-mt', 'akveri_testi_1', a.tili); await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_1', ostotunnus: 'token-mt' } });
+    return (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, body: { alusta: 'android', versio: '2.0.0' } })).d; })();
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa2.tunnus, tarkiste: 'ef'.repeat(32), yhteenveto: { ...yv, mallin_tuki: 'kokeellinen' }, versio: '2.0.0' } })).status, 200);
+  assert.equal((await pyynto('/api/v1/vahvistus/' + lupa2.tunnus)).d.mallinTuki, 'kokeellinen');
   // Rekisteröityä lupaa ei voi perua
   assert.equal((await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus } })).status, 409);
   assert.equal((await pyynto('/api/v1/vahvistus/AK0000000000')).d.loytyi, false);
@@ -474,6 +498,11 @@ test('vanha sovellusversio ei saa krediittitoimintoja, ja vähimmäisversiota vo
   assert.equal((await put({ vahimmaisversio: '2.1.0', uusinVersio: '2.2.0' })).status, 200);
   tila = (await pyynto('/api/v1/tila')).d;
   assert.equal(tila.uusinVersio, '2.2.0');
+  // Oikeilla autoilla varmistetut mallit asetetaan hallinnassa ilman uutta sovellusversiota
+  assert.deepEqual(tila.varmistetutMallit, []);
+  assert.equal((await put({ varmistetutMallit: 'hy-kona-64, <script>' })).status, 400);
+  assert.equal((await put({ varmistetutMallit: 'HY-KONA-64, vw-meb-77,hy-kona-64' })).status, 200);
+  assert.deepEqual((await pyynto('/api/v1/tila')).d.varmistetutMallit, ['hy-kona-64', 'vw-meb-77']);
   // Vanha versio ei voi luoda tiliä, ostaa eikä aloittaa uutta mittausta
   for (const polku of ['/api/v1/testi/varaa', '/api/v1/osto']) {
     const r = await pyynto(polku, { method: 'POST', auth: tili, body: {} });

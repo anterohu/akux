@@ -298,6 +298,12 @@ class Krediitit:
         from . import VERSIO  # noqa: PLC0415
         t = self._kutsu("GET", "/api/v1/tila", tunnistus=False, aikaraja=10.0)
         nyt = _versio(VERSIO)
+        vm = t.get("varmistetutMallit")
+        if isinstance(vm, list):
+            # Oikeilla autoilla varmistetut mallit (hallinta): säilytetään, jotta tieto on käytössä myös ilman verkkoa
+            vm = sorted({str(x) for x in vm if isinstance(x, str) and len(x) <= 40})[:300]
+            if self.storage.settings().get("varmistetut_mallit") != vm:
+                self.storage.save_settings({"varmistetut_mallit": vm})
         return {"nykyinen": VERSIO, "vahimmaisversio": t.get("vahimmaisversio"), "uusin": t.get("uusinVersio") or "",
                 "paivitys_pakollinen": bool(t.get("vahimmaisversio")) and nyt < _versio(t["vahimmaisversio"]),
                 "paivitys_saatavilla": bool(t.get("uusinVersio")) and nyt < _versio(t["uusinVersio"]),
@@ -429,6 +435,7 @@ class Krediitit:
             "anonyymi": anonyymi_tiedot(r),
             "anonyymi_kayra": anonyymi_kayra(self.storage, t["id"]),
             "riippumaton": None if t.get("riippumaton") is None else bool(t["riippumaton"]),
+            "mallin_tuki": ajo.get("tuki") or "kokeellinen",
         }
 
     # ---- Tietosuoja: tilin tiedot, raportin poisto palvelusta ja tilin poisto (tietosuojaseloste)
@@ -488,6 +495,11 @@ def suodata_live(snap: dict, sallittu: bool) -> dict:
     return out
 
 
+def _epauskottava(t: dict) -> list[str]:
+    from .analysis import uskottavuus  # noqa: PLC0415
+    return uskottavuus(t.get("tulos"))
+
+
 def kasittele_odottavat(krediitit: "Krediitit", versio: str, valmis=None) -> int:
     """Rekisteröi odottavat raportit ja lähettää odottavat perumiset. valmis(tid) kutsutaan rekisteröinnin jälkeen."""
     tehty = 0
@@ -503,6 +515,9 @@ def kasittele_odottavat(krediitit: "Krediitit", versio: str, valmis=None) -> int
                     if e.status != 409:
                         raise
                     krediitit.storage.update_test(t["id"], lupa_tila="varattu")
+            elif t.get("lupa_tila") == "varattu" and _epauskottava(t):
+                # Tulos ei kelpaa raportiksi (esim. laskenta epäonnistui): ei rekisteröidä, krediitit palautetaan.
+                krediitit.hylkaa_epauskottava(t["id"], _epauskottava(t))
             elif krediitit.rekisteroi(t["id"], versio):
                 if valmis:
                     valmis(t["id"])

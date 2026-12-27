@@ -1692,7 +1692,14 @@ class Recorder:
         except Exception as e:  # noqa: BLE001
             import traceback
             traceback.print_exc()
-            self.app.storage.update_test(tid, tulos={"virhe": f"Analyysi epäonnistui: {e}", "meta": meta})
+            virhe = {"virhe": f"Analyysi epäonnistui: {e}", "meta": meta}
+            self.app.storage.update_test(tid, tulos=virhe)
+            # Tulosta ei saatu: raporttia ei rekisteröidä, ja lupa perutaan tai hyvitetään (App.mittaus_valmis)
+            if hasattr(self.app, "mittaus_valmis"):
+                try:
+                    self.app.mittaus_valmis(tid, virhe)
+                except Exception:  # noqa: BLE001
+                    traceback.print_exc()
         self.test_id = None
         self.finishing = False
 
@@ -1729,6 +1736,9 @@ class Recorder:
                     ah_full = ah / ((st.soc_avg - start["soc_avg"]) / 100)
                     out["arvio_taysi_kwh"] = ah_full * n * profiles.mean_ocv(chem, 0, 100) / 1000
             out["voi_tauottaa"] = self.can_pause()
+            # Latauksen aikainen tauko siltautetaan auton elinkaaren energialaskureilla. Autot, jotka eivät ilmoita
+            # niitä (Nissan Leaf, MG), eivät voi täydentää tauon aikaista latausta: tulos hylätään. Kerrotaan etukäteen.
+            out["tauko_hylkaa"] = bool(self.vaihe == "lataus" and _cnt(st) is None)
             out["osat"] = self.osat
             if self.vaihe == "lepo_itse_alku":
                 out["lepo_s"] = (t - self.rest_since) if self.rest_since else 0

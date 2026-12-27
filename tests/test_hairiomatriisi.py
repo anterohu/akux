@@ -110,6 +110,9 @@ def kapasiteetti_hairioilla(car, tmp):
     assert wait_until(lambda: "tauko" in app.recorder.marks, 300), "latauksen keskeytymistä ei huomattu"
     src.set_mode("charge", 11.0)                         # lataus jatkuu
     assert wait_until(lambda: (_soc(app) or 0) >= 65, 300)
+    # Käyttöliittymä varoittaa etukäteen, jos auto ei ilmoita energialaskureita (tauon latausta ei voi mitata)
+    _laskurit = app.decoder.state.total_charge_kwh is not None and app.decoder.state.total_discharge_kwh is not None
+    assert app.recorder.progress()["tauko_hylkaa"] is (not _laskurit), car
     app.recorder.pause()                                 # sovellus suljetaan, lataus jatkuu
     app.disconnect()
     _offline(src, 40)

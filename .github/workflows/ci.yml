@@ -451,7 +451,10 @@ jobs:
             **Windows (omaan käyttöön):** AKVERI-asennus-${{ env.VERSIO }}.exe.
 
             Ennen julkaisua on ajettu kaikki testit, Windows-asennus ja päivitys oikealla Windows-koneella sekä Android-sovelluksen kokonaistesti emulaattorissa.
+
+            **Tarkastusraportti:** TARKASTUSRAPORTTI.md kertoo tarkastuksen laajuuden, mallien tuen, löydökset ja korjaukset, rajoitukset ja jäännösriskit.
           files: |
+            TARKASTUSRAPORTTI.md
             AKVERI-*.apk
             AKVERI-*.aab
             AKVERI-asennus-*.exe

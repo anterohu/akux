@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metod och vanliga frågor – AKVERI</title>
+<meta name="description" content="Så mäter AKVERI skicket på en elbils drivbatteri, hur noggranna resultaten är och vilka begränsningarna är.">
+<link rel="alternate" hreflang="fi" href="https://akveri.fi/menetelma">
+<link rel="alternate" hreflang="en" href="https://akveri.fi/en/method">
+<link rel="alternate" hreflang="sv" href="https://akveri.fi/sv/metod">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/sivusto.css">
+<script src="/sivusto.js" defer></script>
+</head>
+<body data-sivu="menetelma">
+<div class="yla-tausta"><header class="leveys yla">
+  <a class="logo" href="/sv" aria-label="AKVERI – startsida"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="50" cy="50" r="37" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1.8" stroke-dasharray="2 4"/><path d="M33 71 L50 28 L67 71" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><line x1="40.5" y1="57" x2="59.5" y2="57" stroke="#6CC193" stroke-width="7.5" stroke-linecap="round"/></svg><span>AKVERI</span></a>
+  <span class="kielet mobiili-kielet" role="group" aria-label="Språk"><a href="/menetelma" lang="fi" hreflang="fi">FI</a><a href="/en/method" lang="en" hreflang="en">EN</a><a href="/sv/metod" lang="sv" aria-current="page">SV</a></span><button class="valikkonappi" type="button" aria-expanded="false" aria-controls="paavalikko" aria-label="Meny"><span></span><span></span><span></span></button>
+  <nav class="valikko" id="paavalikko" aria-label="Huvudmeny"><a href="/sv#miten">Så fungerar det</a><a href="/sv#hinta">Pris</a><a href="/sv/kontrollera">Kontrollera rapport</a><a href="/sv/kontakt">Kontakt</a><span class="kielet" role="group" aria-label="Språk"><a href="/menetelma" lang="fi" hreflang="fi">FI</a><a href="/en/method" lang="en" hreflang="en">EN</a><a href="/sv/metod" lang="sv" aria-current="page">SV</a></span><a class="nappi pieni" href="/sv#lataa">Ladda ner appen</a></nav>
+</header></div>
+<main>
+
+<section class="leveys"><article class="proosa">
+<h1>Så mäter AKVERI</h1>
+<p>AKVERI läser drivbatteriets uppgifter från bilens batterihanteringssystem via diagnosuttaget med en OBDLink-adapter och beräknar batteriets hälsa och kapacitet utifrån dem. Mätningen följer samma principer som etablerade batteritester i branschen: energin som laddas in i eller tas ut ur batteriet mäts från batteriets egen spänning och ström, och resultatet jämförs med batteriets ursprungliga kapacitet. AKVERI använder inga egna sensorer och ändrar inte de värden som bilen rapporterar.</p>
+<h2>Tester</h2>
+<ul>
+<li><b>Kapacitetstestet</b> är det noggrannaste testet. Batteriet laddas från nästan tomt till fullt, och energin mäts under hela laddningen. Testet tar vanligen 8–14 timmar.</li>
+<li><b>Det fullständiga batteritestet</b> kombinerar körning och laddning. Två oberoende resultat jämförs med varandra.</li>
+<li><b>Körtestet</b> mäter energin som tas ur batteriet under körning och förändringen i laddningsnivå. Körningen kan delas upp i flera delar, med laddning emellan.</li>
+<li><b>Snabbkontrollen</b> och <b>det snabba körtestet</b> anger batterihanteringssystemets egen uppskattning av hälsan. I rapporten och på kontrollsidan markeras den alltid som en uppskattning, inte som uppmätt hälsa.</li>
+<li><b>Belastningstestet</b>, <b>snabbladdningstestet</b> och <b>självurladdningstestet</b> ger ingen hälsoprocent. De beskriver batteriets inre resistans, laddningskurva och cellernas självurladdning.</li>
+</ul>
+<h2>Noggrannhet</h2>
+<p>För varje uppmätt resultat beräknas en osäkerhet som visas i rapporten. Om ett test inte uppfyller noggrannhetskravet, till exempel för att körningen blir för kort eller förbindelsen till bilen bryts så att energin under avbrottet inte kan kompletteras från bilens egna räknare, görs ingen rapport. Ett omöjligt resultat, till exempel på grund av fel vald bilmodell, förkastas vid rimlighetskontrollen.</p>
+<h2>Begränsningar</h2>
+<ul>
+<li>Resultaten baseras på mätdata från bilens batterihanteringssystem.</li>
+<li>Batterihanteringssystemets egen uppskattning av hälsan kan avvika från den verkliga hälsan, och hos vissa märken ligger den nära 100 % i flera år. Den noggrannaste hälsan fås med ett kapacitetstest eller ett fullständigt batteritest.</li>
+<li>Modellstödet är antingen verifierat eller experimentellt. Verifierade modeller har testats på riktiga bilar. Experimentella modeller har implementerats utifrån publicerade uppgifter och simuleringar, och experimentellt stöd anges i rapporten och på kontrollsidan.</li>
+<li>Batteriets temperatur påverkar resultaten. Det mest jämförbara resultatet fås när batteriet håller 15–35 °C.</li>
+<li>Rapporten beskriver batteriets skick vid testtillfället. Den är ingen garanti för batteriets eller bilens skick eller hållbarhet.</li>
+</ul>
+<h2>Rapportens äkthet</h2>
+<p>Varje rapport har en unik kod och QR-kod som öppnar rapportens kontrollsida. Uppgifterna på kontrollsidan sparas på AKVERIs server när testet avslutas. Rapportens identifieringsuppgifter, såsom chassinummer, mätarställning och testtid, låses vid registreringen. Om rapporten senare räknas om med en nyare AKVERI-version visar kontrollsidan även det första resultatet. En PDF-fil kan redigeras, så jämför alltid siffrorna i rapporten med kontrollsidan.</p>
+<h2>Vanliga frågor</h2>
+<h3>Vilket test ska jag välja?</h3>
+<p>Vid bilköp eller för att verifiera batteriets hälsa ett kapacitetstest eller ett fullständigt batteritest. Körtestet passar när ingen laddningsplats finns. Snabbkontrollen passar för en snabb koll, men den anger bara batterihanteringssystemets uppskattning.</p>
+<h3>Behövs en dator?</h3>
+<p>Nej. Testet kan utföras med en Android-telefon och en OBDLink-adapter.</p>
+<h3>Vilka adaptrar stöds?</h3>
+<p>OBDLink EX (USB) samt OBDLink MX+ och LX (Bluetooth). Billiga ELM327-adaptrar och OBDLink CX, som använder Bluetooth Low Energy, stöds inte.</p>
+<h3>Kan ett test pausas?</h3>
+<p>Långa tester kan sparas och fortsättas senare. På bilar som inte rapporterar livstidsräknare för energi (Nissan Leaf och MG) kan ett kapacitetstest inte sparas för ett uppehåll under laddningen.</p>
+<h3>Vilka uppgifter sparas?</h3>
+<p>Uppgifterna i en registrerad rapport sparas så att rapporten kan kontrolleras. Anonyma data utan chassinummer, registreringsnummer och namn sparas för utvecklingen. Mer information finns i <a href="/sv/dataskydd">dataskyddsbeskrivningen</a>.</p>
+<h2>Ändringar</h2>
+<ul>
+<li><b>1.0.11:</b> Identifieringsuppgifterna i en registrerad rapport låses, och det första resultatet för en omräknad rapport visas på kontrollsidan. Modellstödet visas i appen, i rapporten och på kontrollsidan. Uppdateringsfråga och en påminnelse om telefonens batterisparläge vid långa tester.</li>
+<li><b>1.0.10:</b> Noggrannare hantering av avbrott och uppehåll i kapacitetstestet och striktare sammanslagning av två motstridiga resultat.</li>
+<li><b>1.0.9:</b> Rapporten och kontrollsidan anger om hälsan är uppmätt eller batterihanteringssystemets uppskattning. Inbromsning under körning startar inte längre laddningsfasen.</li>
+</ul>
+</article></section>
+
+</main>
+<footer class="ala">
+  <div class="leveys">
+    <div><b data-yt="nimi">[yrityksen nimi]</b><span data-yt-rivi="yTunnus"> · FO-nummer <span data-yt="yTunnus"></span></span><br><span data-yt="osoite"></span></div>
+    <nav aria-label="Sidfot"><a href="/sv/villkor">Användarvillkor</a><a href="/sv/dataskydd">Dataskydd</a><a href="/sv/kontakt">Kontakt</a><a href="/sv/kontrollera">Kontrollera rapport</a><a href="/sv/metod">Metod och vanliga frågor</a></nav>
+  </div>
+</footer>
+</body>
+</html>

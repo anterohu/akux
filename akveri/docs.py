@@ -21,6 +21,11 @@ OHJE = [
                 "<b>MG</b>: MG4 Electric, MG5 Electric ja MG ZS EV.",
             ]),
             ("p", "Merkkien erot on koottu kohtaan <b>Automerkit</b>."),
+            ("p", "<b>Mallien tuki:</b> Teslan Model 3 (2017–2023) ja Model Y (2020–2024) sekä Hyundai Ioniq Electric "
+                  "38,3 kWh on varmistettu mittauksilla oikeilla autoilla. Muiden mallien tuki on kokeellinen: ne on "
+                  "toteutettu julkaistujen tietojen ja simulointien perusteella, ja ne merkitään varmistetuiksi, kun "
+                  "mittauksia oikeilla autoilla on kertynyt riittävästi. Mallin tuki näkyy auton tiedoissa ja mittausta "
+                  "aloitettaessa, ja kokeellisesta tuesta kerrotaan raportissa ja tarkistussivulla."),
             ("ol", [
                 "Avaa <b>Asetukset</b> ja valitse käyttötapa. Yksityisessä käytössä raporttiin tulee nimesi, yrityksellä yrityksen tiedot ja logo.",
                 ("Kytke OBDLink-sovitin auton diagnostiikkaliittimeen ja USB-kaapelilla tietokoneeseen. Bluetooth-mallit (MX+ ja LX) paritetaan ensin Windowsin Bluetooth-asetuksista.", PC),
@@ -116,6 +121,8 @@ OHJE = [
                 "kuntoprosenttina. 24 ja 30 kWh:n akuissa kunto lasketaan ampeeritunneista ja uuden akun "
                 "ampeerituntimäärästä (likiarvo).",
                 "Elinkaaren energialaskureita ei ole. Kapasiteettimittaus perustuu jännitteen ja virran mittaukseen.",
+                "Kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana: ilman energialaskureita tauon aikaista "
+                "latausta ei voi mitata, eikä raporttia tehdä. Anna latauksen jatkua mittauksen loppuun asti.",
                 "Virran suunta varmistetaan varaustilan muutoksesta (noin 0,5 %-yksikköä ajoa tai latausta). Mittauksen "
                 "lataus- tai ajovaihe alkaa, kun suunta on varmistunut.",
                 "24 ja 30 kWh:n akkujen kennokemia (LMO-pohjainen) poikkeaa NMC-kennoista. Lepojännitteeseen perustuvat "
@@ -141,6 +148,8 @@ OHJE = [
                 "kennon erotus.",
                 "Itsepurkaustestiä ei voi tehdä, koska yksittäisten kennojen jännitteitä ei ilmoiteta.",
                 "Elinkaaren energialaskureita ei ole. Kapasiteettimittaus perustuu jännitteen ja virran mittaukseen.",
+                "Kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana: ilman energialaskureita tauon aikaista "
+                "latausta ei voi mitata, eikä raporttia tehdä. Anna latauksen jatkua mittauksen loppuun asti.",
             ]),
             ("note", "Ajomäärään perustuva vertailu tehdään vain malleille, joista on riittävä vertailuaineisto. "
                      "Muilla malleilla raportissa ei ole tätä kohtaa."),
@@ -158,6 +167,10 @@ OHJE = [
                 "<b>Raportin tunnus:</b> jokainen mittaus saa tunnuksen (esimerkiksi AK-7H2QK-M4XPC). Tunnus ja QR-koodi ovat "
                 "raportin ensimmäisellä sivulla. QR-koodi avaa sivun akveri.fi/v/tunnus, jolla raportin vastaanottaja näkee "
                 "rekisteröidyt tulokset ja voi verrata auton valmistenumeroa.",
+                "<b>Aitous:</b> PDF-tiedostoa voi muokata, mutta tarkistussivun tietoja ei. Raportin vastaanottajan "
+                "kannattaa aina verrata raportin lukuja tarkistussivuun. Rekisteröidyn raportin tunnistetietoja ei voi "
+                "muuttaa, ja jos raportti lasketaan uudelleen uudemmalla versiolla, tarkistussivulla näkyy myös "
+                "ensimmäinen tulos.",
                 "<b>Rekisteröinti:</b> valmis mittaus rekisteröidään akveri.fi-palveluun automaattisesti, ja tulos näkyy heti "
                 "rekisteröinnin jälkeen. Jos verkkoyhteyttä ei ole, rekisteröinti tehdään heti, kun yhteys palaa. Mittauksen "
                 "aloittaminen vaatii verkkoyhteyden.",
@@ -246,6 +259,9 @@ OHJE = [
             ("ul", [
                 "Pikalatausta ei käytetä, koska suuri virta lisää häviöitä ja lämpenemistä.",
                 "Jos lataus keskeytyy, mittaus odottaa ja jatkuu, kun lataus jatkuu.",
+                "Pidä auto hereillä tai latauksessa koko mittauksen ajan. Muissa merkeissä kuin Teslassa akunhallinta "
+                "vastaa vain, kun auto on päällä (READY tai virta päällä) tai latautuu. Jos autosta ei saada tietoja "
+                "viiteen minuuttiin, ohjelma lähettää ilmoituksen.",
                 "Jos autosta ei saada hetkeen tietoja, katkon aikana akkuun mennyt energia täydennetään akunhallinnan tiedoista, ja asia merkitään raporttiin.",
                 ("Ikkunan voi sulkea mittauksen ajaksi. Mittaus jatkuu taustalla, ja sen saa näkyviin avaamalla ohjelman uudelleen.", PC),
                 ("Mittaus jatkuu taustalla, vaikka näyttö sammuu tai vaihdat toiseen sovellukseen.", AND),
@@ -381,6 +397,8 @@ OHJE = [
                 "Mittauksen aikana ilmoitusalueella näkyy merkintä <b>AKVERI mittaa</b>. Mittaus jatkuu, vaikka näyttö sammuu tai vaihdat toiseen sovellukseen.",
                 "Kapasiteettimittaus kestää 8–14 tuntia, joten puhelimen on oltava laturissa. Bluetooth-sovittimen kanssa puhelimen voi pitää suoraan laturissa. Koska EX käyttää puhelimen USB-C-portin, tarvitaan sen kanssa OTG-sovitin, jossa on latausportti (USB-C-hubi, jossa lataus läpi eli PD).",
                 "Raportit ja mittaustiedostot tallentuvat puhelimen <b>Lataukset/AKVERI</b>-kansioon, josta ne voi jakaa sähköpostilla tai viestillä.",
+                "Jos puhelimessa on micro-USB-liitäntä, käytä micro-USB-OTG-sovitinta. Jos puhelin ei tue USB-laitteita (OTG), käytä Bluetooth-sovitinta (MX+ tai LX).",
+                "Pitkissä mittauksissa salli AKVERIn toimia taustalla: valitse puhelimen virransäästöasetuksista AKVERI ja Älä optimoi (tai Rajoittamaton). Muuten virransäästö voi pysäyttää mittauksen esimerkiksi yön aikana. AKVERI muistuttaa tästä mittausta aloitettaessa.",
             ]),
             ("note", "Kaikki USB-C-sovittimet eivät välitä dataa ja latausvirtaa yhtä aikaa. Valitse OTG-tuettu sovitin, jossa on PD-latausportti. Jos EX ei näy, kokeile toista sovitinta tai kaapelia. Lyhyeen pikatarkastukseen riittää tavallinen OTG-sovitin."),
         ],

@@ -68,6 +68,7 @@ OLETUSASETUKSET = {
     "esittely": False,
     "testitili": False,
     "tili_myynti": False,
+    "varmistetut_mallit": [],   # akveri.fi:n hallinnassa oikeilla autoilla varmistetuiksi merkityt mallit (profiles.tuki)
     "raportin_ulkoasu": "d",
     "ajo_lepo_min": 5,          # sama kaikille merkeille; ks. recorder.LEPO_VAHIMMAIS_MIN
     "ajo_loppu_soc": 10,

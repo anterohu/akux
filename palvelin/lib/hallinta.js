@@ -340,6 +340,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       esittelyKaikille: a.esittelyKaikille === true,
       myyntiTestitileille: a.myyntiTestitileille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
+      varmistetutMallit: Array.isArray(a.varmistetutMallit) ? a.varmistetutMallit : [],
       asiakirjat: { ehdot: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.ehdot), tietosuoja: asiakirjaKielittain(a.asiakirjat && a.asiakirjat.tietosuoja) },
       huoltotila: huoltotila(),
       posti: postiNakyma()
@@ -405,6 +406,14 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       a[k] = v;
     }
     if (a.uusinVersio && vertaaVersioita(a.uusinVersio, a.vahimmaisversio || OLETUS_VAHIMMAISVERSIO) < 0) throw new Virhe('Uusin versio ei voi olla pienempi kuin vähimmäisversio.');
+    // Oikeilla autoilla varmistetut mallit: sovellus näyttää näiden mallien tuen varmistettuna ilman uutta sovellusversiota.
+    if (body.varmistetutMallit !== undefined) {
+      const lista = (Array.isArray(body.varmistetutMallit) ? body.varmistetutMallit : String(body.varmistetutMallit || '').split(/[\s,;]+/))
+        .map(x => String(x).trim().toLowerCase()).filter(Boolean);
+      if (lista.length > 300) throw new Virhe('Enintään 300 mallia.');
+      for (const m of lista) if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(m)) throw new Virhe(`Mallitunnus ${m.slice(0, 40)} ei kelpaa. Käytä mallitunnusta, esim. hy-kona-64.`);
+      a.varmistetutMallit = [...new Set(lista)];
+    }
     if (body.tuotteet !== undefined) {
       if (!Array.isArray(body.tuotteet) || !body.tuotteet.length || body.tuotteet.length > 10) throw new Virhe('Anna 1–10 tuotetta.');
       // hinta: Suomen hinta euroina sis. alv (Play Console), vain kirjanpidon raportin arviota varten. Valinnainen.

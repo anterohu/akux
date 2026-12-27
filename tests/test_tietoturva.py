@@ -105,6 +105,11 @@ def test_istuntoavain_vaaditaan():
             # Paikallinen kone ei lukitu, ja oikea eväste toimii edelleen
             assert _pyynto(port, "/api/tila", otsakkeet=ev)[0] == 200
             api.key = None
+            # Polku ei johda käyttöliittymän kansion ulkopuolelle (vain index.html palautetaan)
+            for polku in ("/../server.py", "/../../akveri/krediitit.py", "/..%2fserver.py", "/fonts/../../server.py"):
+                st, _, data = _pyynto(port, polku, otsakkeet=ev)
+                assert not data.startswith(b'"""') and b"from __future__" not in data, polku
+                assert st == 404 or data == (JUURI / "akveri" / "web" / "index.html").read_bytes(), polku
             # Liian suuri pyyntö hylätään lukematta
             st, _, _ = _pyynto(port, "/api/asetukset", "POST", dict(ev, **{"Content-Type": "application/json", "Content-Length": str(50 * 1024 ** 2)}), b"{}")
             assert st == 413

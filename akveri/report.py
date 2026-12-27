@@ -717,7 +717,7 @@ class ReportDoc(BaseDocTemplate):
         self.ctx = ctx
         frame = Frame(M, 20 * mm, CW, top - 20 * mm, id="f", leftPadding=0, rightPadding=0,
                       topPadding=0, bottomPadding=0)
-        first = Frame(M, 58 * mm, CW, top - 58 * mm, id="f1", leftPadding=0, rightPadding=0,
+        first = Frame(M, 61 * mm, CW, top - 61 * mm, id="f1", leftPadding=0, rightPadding=0,
                       topPadding=0, bottomPadding=0)
         def wm(c, d):
             draw_watermark(c, ctx.get("vesileima"))
@@ -729,7 +729,7 @@ class ReportDoc(BaseDocTemplate):
         # QR-koodi on etusivun otsikkonauhassa, raportin osoite ja tunnus alatunnisteessa
         self._decorate(c, doc, first=True)
         c.saveState()
-        y = 36 * mm
+        y = 39 * mm
         # Allekirjoitusten väliin AKVERI-leima, keskitettynä allekirjoitusalueen korkeuteen
         seal_r = 13 * mm
         half = (CW - 2 * seal_r - 10 * mm) / 2
@@ -744,10 +744,13 @@ class ReportDoc(BaseDocTemplate):
         c.drawString(W - M - half, y + 13 * mm, "Mittaajan allekirjoitus ja nimenselvennys")
         # Tulosten alkuperä, (aiempien versioiden) riippumattomuusmerkintä ja vastuunrajaus allekirjoitusten alle
         lines = [VARMENNUS]
-        korostus = 1
+        if self.ctx.get("tunnus"):
+            # Rekisteröity raportti: tarkistussivu on luotettava lähde, PDF-tiedostoa voi muokata
+            lines.append(TARKISTUS_HUOMIO)
+        korostus = len(lines)
         indep = self.ctx.get("riippumaton")
         if indep is not None:
-            korostus = 2
+            korostus += 1
         if indep is True:
             lines.append("Mittaus on tehty riippumattomasti: mittaaja ei ole ajoneuvon kaupan osapuoli eikä sidoksissa siihen.")
         elif indep is False:
@@ -763,12 +766,12 @@ class ReportDoc(BaseDocTemplate):
         rivit = []
         for teksti, fontti, koko, vari in korostetut + [(vastuu, "Inter", 5.9, MUTED)]:
             rivit += [(r_, fontti, koko, vari) for r_ in simpleSplit(teksti, fontti, koko, CW)]
-        yy = y - 11 * mm
+        yy = y - 10 * mm
         for teksti, fontti, koko, vari in rivit:
             c.setFont(fontti, koko)
             c.setFillColor(vari)
             c.drawString(M, yy, teksti)
-            yy -= 2.3 * mm
+            yy -= 2.2 * mm
         c.restoreState()
 
     def _decorate(self, c, doc, first=False):
@@ -1071,6 +1074,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         ("Mittauksen suorittaja", test.get("mittaaja") or (None if test.get("lupa") else s.get("mittaaja"))),
         *([("Riippumattomuus", "Riippumaton mittaaja" if test["riippumaton"] else "Mittaaja ei ole riippumaton")]
           if test.get("riippumaton") is not None else []),
+        # Mallin tuki kerrotaan, kun mallilla ei vielä ole riittävästi mittauksia oikeilla autoilla (selitys huomioissa)
+        *([("Mallin tuki", "Kokeellinen, ks. huomiot")] if veh.get("tuki") == "kokeellinen" else []),
     ]
     two = Table([[_kv(left, (32 * mm, CW / 2 - 35 * mm)), _kv(right, (34 * mm, CW / 2 - 34 * mm))]],
                 colWidths=[CW / 2, CW / 2], hAlign="LEFT")
@@ -1900,6 +1905,7 @@ def sivunumero(report_no: str, sivu: int, sivuja: int) -> str:
 
 VARMENNUS = f"Tulokset on luettu auton akunhallinnasta, ja {NIMI} on laskenut ja varmentanut ne. " \
             "Mittauksen suorittaja ei voi muuttaa tuloksia."
+TARKISTUS_HUOMIO = "Vertaa tuloksia tarkistussivuun: PDF-tiedostoa voi muokata, mutta tarkistussivun tietoja ei."
 
 
 def _numbered_canvas(report_no: str, tunnus: str | None = None, tila: str | None = None):

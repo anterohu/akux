@@ -364,10 +364,19 @@ USKOTTAVA_KENNO_V = (2.0, 4.5)
 USKOTTAVA_ERO_MV = 1000.0
 
 
+# Mallin tuki on kokeellinen, kun mallilla ei vielä ole tehty riittävästi mittauksia oikeilla autoilla (profiles.tuki)
+KOKEELLINEN_HUOMIO = ("Tämän automallin tuki on kokeellinen: malli on toteutettu julkaistujen tietojen ja simulointien "
+                      "perusteella, mutta mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Tulos on "
+                      "laskettu samalla menetelmällä kuin muillakin malleilla, mutta poikkeamat ovat mahdollisia.")
+
+
 def uskottavuus(r: dict | None) -> list[str]:
     """Palauttaa syyt, joiden vuoksi mittauksen tulos ei ole uskottava. Tyhjä lista, kun tulos on uskottava."""
     if not r:
         return []
+    if r.get("virhe") and not r.get("yhteenveto"):
+        # Laskenta epäonnistui: tyhjää raporttia ei rekisteröidä, ja krediitit palautetaan.
+        return ["Mittauksen tulosta ei voitu laskea. Lähetä mittauksesta ongelmailmoitus, jotta vika voidaan korjata."]
     syyt = []
     y = r.get("yhteenveto") or {}
     kunto, kwh = y.get("kunto_pct"), y.get("kapasiteetti_kwh")
@@ -516,12 +525,15 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
             "alusta": platform,
             "alusta_nimi": last.get("platform_name"),
             "akun_matkamittari_km": last.get("battery_odometer_km"),
-            "kokeellinen": bool((model or {}).get("kokeellinen")) or (model or {}).get("kyselyt_varmistettu") is False,
+            "tuki": profiles.tuki(model, profiles.varmistetut(storage)),
+            "kokeellinen": profiles.tuki(model, profiles.varmistetut(storage)) == "kokeellinen",
             "merkki": (model or {}).get("merkki") or ("Tesla" if platform in (None, "m3", "sx") else None),
             "kenno_resoluutio_mv": _resolution(platform),
         },
         "viite": {"kwh": ref_kwh, "lahde": ref_src, "hylatty_bol_kwh": bol_hylatty},
-        "huomiot": list(meta.get("huomiot", [])) + _platform_notes(model, platform, ref_src, last) + (
+        "huomiot": list(meta.get("huomiot", [])) + (
+            [KOKEELLINEN_HUOMIO] if profiles.tuki(model, profiles.varmistetut(storage)) == "kokeellinen" else []) +
+        _platform_notes(model, platform, ref_src, last) + (
             [_bol_huomio(bol_hylatty, bol_syy, ref_kwh, ref_src)] if bol_syy and ref_src != "Auton akunhallinta" else []),
         "meta": meta,
         "arviot": [],

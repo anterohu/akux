@@ -102,7 +102,23 @@ def test_epauskottava_tulos_palauttaa_krediitit():
         assert "/api/v1/testi/raportti" not in p.kutsut
 
 
+def test_epaonnistunut_laskenta_ei_rekisteroidy():
+    """Jos tuloksen laskenta kaatuu, tyhjää raporttia ei rekisteröidä: krediitit palautetaan."""
+    virhe = {"virhe": "Analyysi epäonnistui: testi", "meta": {}}
+    assert analysis.uskottavuus(virhe)
+    with tempfile.TemporaryDirectory() as d:
+        st = Storage(Path(d))
+        p = Palvelin()
+        k = kr.Krediitit(st, http=p)
+        tid = _testi(st, virhe)
+        assert any(t["id"] == tid for t in k.odottavat())
+        kr.kasittele_odottavat(k, "1.0.11")
+        assert st.test(tid)["lupa_tila"] == "peruttu"
+        assert "/api/v1/testi/raportti" not in p.kutsut
+
+
 if __name__ == "__main__":
+    test_epaonnistunut_laskenta_ei_rekisteroidy()
     test_esimerkit_ovat_uskottavia()
     test_mahdottomat_arvot_tunnistetaan()
     test_epauskottava_tulos_palauttaa_krediitit()
