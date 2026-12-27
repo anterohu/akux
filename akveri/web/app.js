@@ -200,7 +200,8 @@ async function act(fn, okMsg) {
 }
 function form(el) {
   const o = {};
-  $$("[name]", el).forEach(i => (o[i.name] = i.type === "checkbox" ? i.checked : i.value));
+  // Valintanapeista (radio) vain valittu: muuten ryhmän viimeinen vaihtoehto korvaisi valinnan
+  $$("[name]", el).forEach(i => { if (i.type === "radio") { if (i.checked) o[i.name] = i.value; } else o[i.name] = i.type === "checkbox" ? i.checked : i.value; });
   return o;
 }
 

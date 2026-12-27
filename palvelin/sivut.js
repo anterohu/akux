@@ -178,7 +178,7 @@ const TEKSTIT = {
 <p>Rekisteröidyn raportin tiedot tallennetaan, jotta raportin voi tarkistaa. Kehitykseen tallennetaan anonyymia aineistoa ilman valmistenumeroa, rekisterinumeroa ja nimiä. Tarkemmat tiedot ovat <a href="TIETOSUOJA">tietosuojaselosteessa</a>.</p>
 <h2>Muutokset</h2>
 <ul>
-<li><b>1.0.11:</b> Rekisteröidyn raportin tunnistetiedot lukitaan, ja uudelleen lasketun raportin ensimmäinen tulos näkyy tarkistussivulla. Mallien tuki näytetään sovelluksessa, raportissa ja tarkistussivulla. Päivityskysely ja muistutus puhelimen virransäästöstä pitkissä mittauksissa.</li>
+<li><b>1.0.11:</b> Rekisteröidyn raportin tunnistetiedot lukitaan, ja uudelleen lasketun raportin ensimmäinen tulos näkyy tarkistussivulla. Mallien tuki näytetään sovelluksessa, raportissa ja tarkistussivulla. Päivityskysely ja muistutus puhelimen virransäästöstä pitkissä mittauksissa. Yksityisen käytön valinta säilyy asetuksissa.</li>
 <li><b>1.0.10:</b> Katkojen ja taukojen käsittely kapasiteettimittauksessa tarkentui, ja kahden ristiriitaisen tuloksen yhdistäminen tiukentui.</li>
 <li><b>1.0.9:</b> Raportti ja tarkistussivu kertovat, onko kunto mitattu vai akunhallinnan arvio. Ajon jarrutus ei enää aloita latausvaihetta.</li>
 </ul>
@@ -222,7 +222,7 @@ const TEKSTIT = {
 <p>The details of a registered report are stored so that the report can be verified. Anonymous data without the VIN, registration number or names is stored for development. Further information is in the <a href="TIETOSUOJA">privacy policy</a>.</p>
 <h2>Changes</h2>
 <ul>
-<li><b>1.0.11:</b> The identifying details of a registered report are locked, and the first result of a recalculated report is shown on the verification page. Model support is shown in the app, in the report and on the verification page. Update prompt and a reminder about the phone’s battery saver for long tests.</li>
+<li><b>1.0.11:</b> The identifying details of a registered report are locked, and the first result of a recalculated report is shown on the verification page. Model support is shown in the app, in the report and on the verification page. Update prompt and a reminder about the phone’s battery saver for long tests. The private use setting is now kept.</li>
 <li><b>1.0.10:</b> More accurate handling of gaps and breaks in the capacity test, and stricter combining of two conflicting results.</li>
 <li><b>1.0.9:</b> The report and the verification page state whether the health was measured or is the battery management system’s estimate. Braking while driving no longer starts the charging phase.</li>
 </ul>
@@ -266,7 +266,7 @@ const TEKSTIT = {
 <p>Uppgifterna i en registrerad rapport sparas så att rapporten kan kontrolleras. Anonyma data utan chassinummer, registreringsnummer och namn sparas för utvecklingen. Mer information finns i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>.</p>
 <h2>Ändringar</h2>
 <ul>
-<li><b>1.0.11:</b> Identifieringsuppgifterna i en registrerad rapport låses, och det första resultatet för en omräknad rapport visas på kontrollsidan. Modellstödet visas i appen, i rapporten och på kontrollsidan. Uppdateringsfråga och en påminnelse om telefonens batterisparläge vid långa tester.</li>
+<li><b>1.0.11:</b> Identifieringsuppgifterna i en registrerad rapport låses, och det första resultatet för en omräknad rapport visas på kontrollsidan. Modellstödet visas i appen, i rapporten och på kontrollsidan. Uppdateringsfråga och en påminnelse om telefonens batterisparläge vid långa tester. Valet privat användning sparas nu.</li>
 <li><b>1.0.10:</b> Noggrannare hantering av avbrott och uppehåll i kapacitetstestet och striktare sammanslagning av två motstridiga resultat.</li>
 <li><b>1.0.9:</b> Rapporten och kontrollsidan anger om hälsan är uppmätt eller batterihanteringssystemets uppskattning. Inbromsning under körning startar inte längre laddningsfasen.</li>
 </ul>
