@@ -1021,7 +1021,7 @@ def _analyze_capacity(res, snaps, samples, meta, chem_key, ref_kwh, nfp, buffer)
     if ah_net > 0 and e_term > 0:
         # Sarjaan kytkettyjen kennojen määrä tarkistetaan mitatusta keskijännitteestä. Osa akunhallinnoista
         # ilmoittaa kennot lohkoittain (MG), jolloin ryhmien määrä ei ole sarjakennojen määrä.
-        n_mit = e_term * 1000 / ah_net / profiles.mean_ocv(chem_key, soc0, soc1)
+        n_mit = (e_term + gap_kwh) * 1000 / ah_net / profiles.mean_ocv(chem_key, soc0, soc1)
         if abs(n_mit - n) / n > 0.15:
             n = round(n_mit)
     ah_full = ah_net / dsoc * 100
