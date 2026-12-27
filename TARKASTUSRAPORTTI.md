@@ -60,7 +60,8 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | 6 | Keskitaso | Nissan Leafin ja MG:n kapasiteettimittauksen tauko latauksen aikana johti hylkäykseen ilman ennakkovaroitusta. | Tauko-painike varoittaa ennen tallennusta, ja asia on ohjeessa ja menetelmäkuvauksessa. | käyttöliittymä |
 | 7 | Pieni | PDF-raportin muokattavuudesta ei kerrottu. | Raportin etusivulla, tarkistussivulla, ohjeessa ja menetelmäkuvauksessa kehotetaan vertaamaan lukuja tarkistussivuun. | – |
 | 8 | Pieni | Mittaustiedoston avaamisen yhteydessä epäonnistunut uudelleenlaskenta ohitettiin hiljaa. | Syy kirjataan mittauksen tapahtumiin. | – |
-| 9 | Pieni | Raportin etusivun vastuunrajausteksti oli pitkillä kielillä liian lähellä alatunnistetta. | Allekirjoitusalue nostettiin ylemmäs. | visuaalinen tarkistus |
+| 9 | Pieni | Kolme testitiedostoa puuttui julkaisun automaattitesteistä, ja yksi niistä (vioittuneet viestit ajotestissä) oli jäänyt ajamatta lähtövarausvaatimuksen jälkeen. | Testi korjattiin, ja kaikki testitiedostot ajetaan nyt jokaisessa julkaisussa. | CI |
+| 10 | Pieni | Raportin etusivun vastuunrajausteksti oli pitkillä kielillä liian lähellä alatunnistetta. | Allekirjoitusalue nostettiin ylemmäs. | visuaalinen tarkistus |
 
 ---
 

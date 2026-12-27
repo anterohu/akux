@@ -27,7 +27,7 @@ EDUSTAJAT = ["m3-lfp", "ms-85", "kona-64", "ioniq-28", "ev6-77", "leaf-40", "id3
 
 def _aja(car, tmp):
     app = _app(tmp)
-    src = _sim(car, soc=0.6, accel=20)
+    src = _sim(car, soc=0.95, accel=20)
     tid = _start(app, src, "ajotesti")
     _phase(app, "lepo_ajo_alku", 60)
     r = app.recorder
@@ -59,7 +59,7 @@ def _aja(car, tmp):
 def _aja_oikea_lahto(tmp):
     """Oikea lähtö (virta pysyy suurena) aloittaa ajon edelleen heti."""
     app = _app(tmp)
-    src = _sim("m3-lfp", soc=0.6, accel=20)
+    src = _sim("m3-lfp", soc=0.95, accel=20)
     _start(app, src, "ajotesti")
     _phase(app, "lepo_ajo_alku", 60)
     r = app.recorder
