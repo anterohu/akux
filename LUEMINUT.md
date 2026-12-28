@@ -4,7 +4,7 @@ AKVERI lukee sähköauton ajoakun kunnon ja kapasiteetin suoraan auton akunhalli
 
 Tuetut autot: Model 3 ja Model Y (kaikki vuosimallit ja akkutyypit), Model S ja Model X (2012 alkaen; vuosien 2012–2021 vanhempi viestirakenne tunnistetaan automaattisesti) sekä Cybertruck kokeellisesti. Model S/X- ja Cybertruck-tukea ei ole vielä varmistettu oikealla autolla.
 
-Muut merkit (versiosta 1.8 alkaen): Hyundai Ioniq Electric, Kona Electric, Ioniq 5 ja Ioniq 6, Kia e-Niro, e-Soul ja EV6, Nissan Leaf (24, 30, 40 ja 62 kWh) sekä Volkswagen-konsernin MEB-alustan autot (Volkswagen ID.3, ID.4 ja ID.5, Škoda Enyaq, Audi Q4 e-tron ja Cupra Born). Näiden autojen akunhallinta vastaa vain kyselyihin, joten auton on oltava mittauksen aikana päällä tai latauksessa. Muiden merkkien tukea ei ole vielä varmistettu oikealla autolla. Erot Teslaan on kuvattu ohjelman ohjeissa kohdassa Muut merkit.
+Muut merkit (versiosta 1.8 alkaen): Hyundai Ioniq Electric, Kona Electric, Ioniq 5 ja Ioniq 6, Kia e-Niro, e-Soul ja EV6, Nissan Leaf (24, 30, 40 ja 62 kWh) sekä Volkswagen-konsernin MEB-alustan autot (Volkswagen ID.3, ID.4 ja ID.5, Škoda Enyaq, Audi Q4 e-tron ja Cupra Born). Näiden autojen akunhallinta vastaa vain kyselyihin, joten auton on oltava mittauksen aikana päällä tai latauksessa. Oikeilla autoilla varmistetut mallit on lueteltu tiedostossa `TARKASTUSRAPORTTI.md`. Merkkien erot on kuvattu ohjelman ohjeissa kohdassa Automerkit.
 
 ## Asennus ja krediitit
 
@@ -18,7 +18,7 @@ Muut merkit (versiosta 1.8 alkaen): Hyundai Ioniq Electric, Kona Electric, Ioniq
 
 **Tuetut sovittimet:** OBDLink EX ja SX (USB) sekä OBDLink MX+ ja LX (Bluetooth). Bluetooth-sovitin paritetaan ensin Windowsin tai puhelimen Bluetooth-asetuksista, minkä jälkeen se näkyy AKVERIn sovitinlistassa. Tavalliset ELM327-sovittimet eivät pysy Teslan väylän perässä, joten AKVERI ei hyväksy niitä. OBDLink CX (Bluetooth Low Energy) ei ole vielä tuettu.
 
-**Kytkentä puhelimeen:** kytke OBDLink EX välikaapelilla auton diagnostiikkaliittimeen ja USB-C-sovittimella (OTG) puhelimeen ja salli AKVERIlle pääsy sovittimeen. Teslan diagnostiikkaliitin on keskikonsolin takapäässä: vuosien 2019–2020 autoissa 20-pinninen ja 2021 alkaen 26-pinninen. Jalkatilan OBD-liitäntä ei välitä akun tietoja. Kapasiteettimittaukseen (8–14 h) tarvitaan OTG-sovitin, jossa on PD-latausportti, jotta puhelin latautuu mittauksen ajan.
+**Kytkentä puhelimeen:** kytke OBDLink EX välikaapelilla auton diagnostiikkaliittimeen ja OTG-sovittimella puhelimeen ja salli AKVERIlle pääsy sovittimeen. Teslan diagnostiikkaliitin on keskikonsolin takapäässä: vuosien 2019–2020 autoissa 20-pinninen ja 2021 alkaen 26-pinninen. Jalkatilan OBD-liitäntä ei välitä akun tietoja. Kapasiteettimittaukseen (8–14 h) tarvitaan OTG-sovitin, jossa on PD-latausportti, jotta puhelin latautuu mittauksen ajan.
 
 **Päivitys:** Google Play päivittää sovelluksen. Windowsissa asenna uusi versio vanhan päälle. Autot, mittaukset, raportit ja asetukset säilyvät. Mitään tiedostoja ei tarvitse poistaa, siirtää eikä nimetä uudelleen.
 

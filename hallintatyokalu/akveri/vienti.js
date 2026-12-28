@@ -178,6 +178,35 @@ function varmenneSkripti(domain) {
   ];
 }
 
+// Käyttöjärjestelmän tietoturvapäivitykset asentuvat palvelinkoneelle itsestään (Debianin ja Ubuntun unattended-upgrades).
+// Paketti asennetaan ja otetaan käyttöön, jos se puuttuu tai on pois päältä. Paketin oma lista päivitettävistä lähteistä jätetään
+// ennalleen (oletuksena vain tietoturvapäivitykset), eikä konetta käynnistetä uudelleen automaattisesti.
+function paivitysSkripti() {
+  return [
+    'ETC="${VUORO_ETC:-/etc}"',
+    'asennettu() { dpkg-query -W -f=\'${Status}\' unattended-upgrades 2>/dev/null | grep -q "ok installed"; }',
+    'if ! command -v apt-get >/dev/null 2>&1; then echo "AUTOPAIVITYS=ei_tuettu"; exit 0; fi',
+    'if ! asennettu; then',
+    '  export DEBIAN_FRONTEND=noninteractive',
+    '  apt-get install -y -q unattended-upgrades >/dev/null 2>&1 || { apt-get update -q >/dev/null 2>&1; apt-get install -y -q unattended-upgrades >/dev/null 2>&1; } || true',
+    'fi',
+    'if ! asennettu; then echo "Automaattisten tietoturvapäivitysten asennus ei onnistunut. Yritä myöhemmin uudelleen." >&2; echo "AUTOPAIVITYS=virhe"; exit 0; fi',
+    'F="$ETC/apt/apt.conf.d/20auto-upgrades"',
+    'if grep -Eq \'^[[:space:]]*APT::Periodic::Unattended-Upgrade "[1-9]\' "$F" 2>/dev/null && grep -Eq \'^[[:space:]]*APT::Periodic::Update-Package-Lists "[1-9]\' "$F" 2>/dev/null; then echo "AUTOPAIVITYS=valmis"; exit 0; fi',
+    'mkdir -p "$(dirname "$F")"',
+    'printf \'APT::Periodic::Update-Package-Lists "1";\\nAPT::Periodic::Unattended-Upgrade "1";\\n\' > "$F.uusi" && chmod 644 "$F.uusi" && mv "$F.uusi" "$F"',
+    'systemctl enable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true',
+    'echo "AUTOPAIVITYS=otettu_kayttoon"'
+  ];
+}
+// Ei koskaan keskeytä julkaisua tai päivitystä: AKVERI toimii, vaikka tämä vaihe epäonnistuisi.
+async function automaattipaivitykset(p) {
+  try {
+    const r = await palvelin.suorita(async (vaiheet) => { await palvelin.vaihe(vaiheet, 'Käyttöjärjestelmän tietoturvapäivitykset', p, paivitysSkripti().join('\n'), { aikaraja: 420000 }); return {}; });
+    return (r && r.vaiheet) || [];
+  } catch (e) { return []; }
+}
+
 function asetusSkripti(p, envTmp, googleTmp) {
   return [
     'set -eu',
@@ -220,6 +249,7 @@ function valmistele(p, a, alkutunnus) {
     for (const x of v.vaiheet || []) vaiheet.push(x);
     if (!v.ok) throw new palvelin.VientiVirhe(v.virhe || 'Palvelimen valmistelu epäonnistui.', vaiheet);
     await kirjoitaAsetukset(vaiheet, p, a, alkutunnus);
+    vaiheet.push(...await automaattipaivitykset(p));
     return { huomiot: v.huomiot || [] };
   });
 }
@@ -228,9 +258,11 @@ function paivitaAsetukset(p, a, alkutunnus) {
 }
 
 // Vienti: tallennettu paketti palvelimelle. Varmuuskopio, terveystarkistus ja automaattinen palautus (palvelinvienti.paivita).
-function vie(p, dataDir, versio) {
+async function vie(p, dataDir, versio) {
   const t = lueJulkaisupaketti(fs.readFileSync(paketinPolku(dataDir, versio)));
-  return palvelin.paivita(p, async () => ({ tiedostot: t.tiedostot }), { uusiAsennus: false, nodeMajor: Math.max(NODE_MAJOR, t.node) });
+  const r = await palvelin.paivita(p, async () => ({ tiedostot: t.tiedostot }), { uusiAsennus: false, nodeMajor: Math.max(NODE_MAJOR, t.node) });
+  if (r && r.ok && Array.isArray(r.vaiheet)) r.vaiheet.push(...await automaattipaivitykset(p));
+  return r;
 }
 
 // Tila: palvelu, versiot, vastaako palvelu, Caddy, levytila ja lokin loppu.
@@ -246,13 +278,16 @@ function tila(p) {
       'V=ei; if command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null "http://127.0.0.1:$PORT/api/v1/tila"; then V=kylla; fi; echo "VASTAA=$V"',
       'echo "CADDY=$(systemctl is-active caddy 2>/dev/null || true)"',
       'echo "LEVY=$(df -P / 2>/dev/null | awk \'NR==2{print $5}\')"',
+      'echo "NODE=$(node -v 2>/dev/null || true)"',
+      'if command -v apt-get >/dev/null 2>&1; then if grep -Eq \'^[[:space:]]*APT::Periodic::Unattended-Upgrade "[1-9]\' "${VUORO_ETC:-/etc}/apt/apt.conf.d/20auto-upgrades" 2>/dev/null; then echo "AUTOPAIVITYS=kylla"; else echo "AUTOPAIVITYS=ei"; fi; else echo "AUTOPAIVITYS=ei_tuettu"; fi',
+      'if [ -f /var/run/reboot-required ]; then echo "UUDELLEENKAYNNISTYS=kylla"; else echo "UUDELLEENKAYNNISTYS=ei"; fi',
       'echo "---"',
       'journalctl -u "$SVC" -n 40 --no-pager -o short-iso 2>/dev/null || true'
     ].join('\n'), { aikaraja: 60000 });
     const teksti = t.stdout.toString('utf8');
     const arvo = (k) => ((teksti.match(new RegExp('^' + k + '=(.*)$', 'm')) || [])[1] || '').trim();
     return { tila: arvo('TILA'), kaynnistyyKoneenMukana: arvo('KAYNNISTYS') === 'enabled', versio: arvo('VERSIO'), edellinen: arvo('EDELLINEN'),
-      vastaa: arvo('VASTAA') === 'kylla', caddy: arvo('CADDY'), levy: arvo('LEVY'), loki: teksti.split('---\n').slice(1).join('---\n') };
+      vastaa: arvo('VASTAA') === 'kylla', caddy: arvo('CADDY'), levy: arvo('LEVY'), node: arvo('NODE'), autopaivitys: arvo('AUTOPAIVITYS'), uudelleenkaynnistys: arvo('UUDELLEENKAYNNISTYS') === 'kylla', loki: teksti.split('---\n').slice(1).join('---\n') };
   });
 }
 
@@ -363,6 +398,6 @@ function kayttajat(p, a, toiminto, { sahkoposti = '', nimi = '' } = {}) {
 
 module.exports = {
   kayttajat, PALVELU, KAYTTAJA, KANSIOT, profiili, yksikko, lueJulkaisupaketti, tallennaPaketti, listaaPaketit, paketinPolku, poistaPaketti,
-  ymparistoTiedosto, asetusSkripti, varmenneSkripti, VARMENNE_MERKKI, valmistele, paivitaAsetukset, vie, tila, palautaEdellinen, vieLataus, listaaLataukset, poistaLataus,
+  ymparistoTiedosto, asetusSkripti, varmenneSkripti, VARMENNE_MERKKI, paivitysSkripti, valmistele, paivitaAsetukset, vie, tila, palautaEdellinen, vieLataus, listaaLataukset, poistaLataus,
   tarkistaLatausnimi, dnsTila, latauskansio, paivittaisetKansio, PAKETTI_MAX, LATAUS_MAX
 };

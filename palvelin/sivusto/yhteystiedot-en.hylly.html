@@ -27,15 +27,23 @@
   <p class="paivays" id="yt-tyhja">Contact details will be added soon.</p></div>
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Send a message</h2>
-    <p class="selite">If your message concerns a test, please include the report or test ID. We reply by email.</p>
-    <p class="selite piilossa" id="y-beta" role="note"><b>Beta testing.</b> In your message, include the Google account (Gmail address) you use on Google Play, your car's make, model and year, and your OBD reader. We will add you as a tester and send the opt-in link to your email. Testing is free during the beta.</p>
+    <p class="selite" data-ei-beta>If your message concerns a test, please include the report or test ID. We reply by email.</p>
+    <div class="piilossa" id="y-beta" role="note"><p class="selite"><b>Beta testing.</b> Testing is free. You need an Android phone (Android 10 or newer), a Google account and your own OBD reader. We will send the opt-in link and instructions to your email.</p><p class="selite">We do not refund the cost of the reader, even if it does not work with your car or with AKVERI. If you do not have a reader yet, please ask us before you buy one.</p></div>
     <label for="y-nimi">Name</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">Email</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
     <label for="y-aihe">Subject</label><select id="y-aihe" name="aihe"><option value="Kysymys">Question</option><option value="Mittaus tai raportti">Test or report</option><option value="Yhteistyö">Partnership</option><option value="Tietosuoja">Privacy</option><option value="Beta-testaus" data-beta hidden disabled>Beta testing</option></select>
-    <label for="y-tunnus">Report or test ID (optional)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off">
-    <label for="y-viesti">Message</label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
+    <div data-ei-beta><label for="y-tunnus">Report or test ID (optional)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off"></div>
+    <div class="piilossa" data-vain-beta>
+      <label for="y-google">Email address of your Google account (the one used on your phone in Google Play)</label><input id="y-google" name="googleTili" type="email" autocomplete="off" maxlength="160">
+      <label for="y-auto">Car make, model and year</label><input id="y-auto" name="auto" autocomplete="off" maxlength="160">
+      <label for="y-lukulaite">OBD reader (make and model, or “not yet”)</label><input id="y-lukulaite" name="lukulaite" autocomplete="off" maxlength="160">
+      <label for="y-puhelin">Phone model (optional)</label><input id="y-puhelin" name="puhelin" autocomplete="off" maxlength="120">
+      <label for="y-maa">Country (optional)</label><input id="y-maa" name="maa" autocomplete="country-name" maxlength="80">
+    </div>
+    <label for="y-viesti"><span data-ei-beta>Message</span><span class="piilossa" data-vain-beta>Additional information (optional)</span></label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
     <div class="vh" aria-hidden="true"><label for="y-www">Leave empty</label><input id="y-www" name="www" tabindex="-1" autocomplete="off"></div>
-    <label class="valinta"><input type="checkbox" id="y-suostumus"> <span>My details may be used to reply to this message as described in the <a href="/en/privacy">privacy policy</a>.</span></label>
+    <p class="selite piilossa" data-vain-beta><b>How your address is used.</b> We add the email address of your Google account to the tester list in Google Play Console so that you can install the beta version. This means that the address is passed on to Google. We do not send Google your name, your car's details or your message.</p>
+    <label class="valinta"><input type="checkbox" id="y-suostumus"> <span data-ei-beta>My details may be used to reply to this message as described in the <a href="/en/privacy">privacy policy</a>.</span><span class="piilossa" data-vain-beta>I have read the information above and the <a href="/en/privacy">privacy policy</a>. My Google account address may be added to the tester list, and I may be sent messages about the testing.</span></label>
     <p><button class="nappi" type="submit">Send</button></p>
     <div class="ilmoitus" id="y-ilmoitus" role="status"></div>
   </form>

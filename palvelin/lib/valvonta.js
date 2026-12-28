@@ -54,9 +54,13 @@ const TYYPIT = {
   hallinta_estetty: { nimi: 'Hallintaa yritettiin avata sallittujen osoitteiden ulkopuolelta', taso: 'huomio', kynnys: 20, ikkuna: H, peruste: 'ip',
     ohje: 'Hallinta on rajattu sallittuihin IP-osoitteisiin. Yritykset muista osoitteista hylätään.' },
   levytila: { nimi: 'Liitteiden tallennustila täynnä', taso: 'vakava', kynnys: 1, ikkuna: VRK, peruste: 'jarjestelma',
-    ohje: 'Ongelmailmoitusten ja kehitystiedostojen liitteet ovat saavuttaneet enimmäiskoon, joten uusia liitteitä ei oteta vastaan. Poista vanhoja liitteitä hallinnassa (Tietosuoja) tai selvitä, lähettääkö joku liitteitä toistuvasti.' },
+    ohje: 'Ongelmailmoitusten ja kehitystiedostojen liitteet ovat saavuttaneet enimmäiskoon, joten uusia liitteitä ei oteta vastaan. Poista vanhoja liitteitä hallinnassa (Asiakkaat ja Kehitys) tai selvitä, lähettääkö joku liitteitä toistuvasti.' },
   node_paivitys: { nimi: 'Palvelimen Node.js tarvitsee tietoturvapäivityksen', taso: 'vakava', kynnys: 1, ikkuna: 7 * VRK, peruste: 'jarjestelma',
-    ohje: 'Palvelimen Node.js-versioon on julkaistu tietoturvakorjaus tai version tuki on päättynyt. Asenna uusin saman pääversion Node.js palvelinkoneelle ja käynnistä AKVERI-palvelin uudelleen.' },
+    ohje: 'Palvelimen Node.js-versioon on julkaistu tietoturvakorjaus tai version tuki on päättynyt. Asenna uusin tuettu Node.js palvelinkoneelle ja käynnistä AKVERI-palvelin uudelleen.' },
+  node_tuki: { nimi: 'Palvelimen Node.js-version tuki päättyy pian', taso: 'huomio', kynnys: 1, ikkuna: 7 * VRK, peruste: 'jarjestelma', aina: true,
+    ohje: 'Versio toimii ja saa tietoturvakorjauksia päättymispäivään asti. Sovi siirto uudempaan pitkäaikaistuettuun versioon hyvissä ajoin. Sama Node.js on käytössä kaikilla palvelinkoneen palveluilla, joten siirrä ne samalla kertaa.' },
+  katko: { nimi: 'Palvelin oli poissa käytöstä', taso: 'huomio', kynnys: 1, ikkuna: VRK, peruste: 'jarjestelma', aina: true,
+    ohje: 'Palvelin on taas käynnissä. Jos et käynnistänyt palvelinkonetta itse uudelleen, tarkista syy palvelimen lokista (Hallintatyökalu → AKVERI → Tarkista tila).' },
   kirjanpito: { nimi: 'Krediittien kirjanpitoa on muutettu palvelimen ulkopuolelta', taso: 'vakava', kynnys: 1, ikkuna: 7 * VRK, peruste: 'jarjestelma',
     ohje: 'Kirjanpidon tarkisteketju ei täsmää. Joku on muokannut palvelimen tiedostoja suoraan. Selvitä syy ja palauta tarvittaessa varmuuskopio.' }
 };

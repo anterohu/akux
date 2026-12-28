@@ -594,7 +594,7 @@ test('tietosuoja: tilin ja raportin tietojen poisto sekä säilytysajat', async 
   assert.ok(palvelin.varasto.kirjanpito({ tili: tili.tili }).length >= 2, 'kirjanpito säilyy (kirjanpitolaki)');
   // Säilytysajat: viestit 2 vuotta
   await pyynto('/api/sivusto/viesti', { method: 'POST', body: { nimi: 'Matti', sahkoposti: 'matti@example.com', viesti: 'Kysymys', suostumus: true } });
-  assert.deepEqual(palvelin.hallinta.sailytysajat(), { viestit: 0, raportit: 0, pyynnot: 0 });
+  assert.deepEqual(palvelin.hallinta.sailytysajat(), { viestit: 0, raportit: 0, pyynnot: 0, testaajat: 0 });
   aika.t += 2 * 366 * 86400000;
   assert.equal(palvelin.hallinta.sailytysajat().viestit, 1, 'yli kaksi vuotta vanha viesti poistuu');
   assert.equal(Object.keys(palvelin.varasto.get('viestit')).length, 0);
@@ -1423,29 +1423,219 @@ test('kirjanpito: kuukausiyhteenveto, testiostojen erottelu ja CSV-viennit kirja
   assert.equal((await pyynto(`/api/hallinta/kirjanpito/tapahtumat.csv?alku=${kk}&loppu=${kk}`)).status, 401);
 });
 
-test('beta-testaajahaku: hallinnan valinta näyttää aiheen ja ohjeen lomakkeella, ja ilmoittautuminen tulee viesteihin', async (t) => {
-  const { pyynto, aika } = await kaynnista(t);
-  const s = await kirjauduHallintaan(pyynto, aika);
+const SMTP = (smtp) => ({ host: '127.0.0.1', port: smtp.portti, user: 'posti', pass: 'salainen', lahettaja: 'AKVERI <noreply@akveri.fi>', lahettajaOmat: 'AKVERI <info@akveri.fi>', vastaanottaja: 'omistaja@akveri.fi' });
+const runko = (v) => Buffer.from(v.data.split('\n\n')[1].replace(/\n/g, ''), 'base64').toString('utf8');
+const odota = async (ehto) => { for (let i = 0; i < 100 && !ehto(); i++) await new Promise(r => setTimeout(r, 20)); assert.ok(ehto(), 'odotettu tila ei toteutunut'); };
+const BETA = { nimi: 'Tess Tester', sahkoposti: 'tess@example.com', aihe: 'Beta-testaus', googleTili: 'Tess.Tester@gmail.com', auto: 'Kia EV6 2022', lukulaite: 'OBDLink MX+', puhelin: 'Pixel 8', maa: 'Latvia', viesti: '', suostumus: true, kieli: 'en' };
+
+test('beta-testaajahaku: lomakkeen omat kentät ja tieto Googlesta kolmella kielellä, ilmoittautuminen tulee testaajiin eikä viesteihin', async (t) => {
+  const { pyynto, aika, palvelin } = await kaynnista(t);
   assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, false, 'oletuksena pois');
-  // Sivuilla aihe ja ohje ovat valmiina mutta piilossa kaikilla kielillä ja myös maksuttoman jakson sivuilla
-  for (const [nimi, aihe] of [['yhteystiedot', 'Beta-testaus'], ['yhteystiedot-en', 'Beta testing'], ['yhteystiedot-sv', 'Betatestning']]) {
+  // Aihe, ohje ja kentät ovat sivulla valmiina mutta piilossa, myös maksuttoman jakson sivuilla
+  for (const [nimi, aihe, google, laite] of [['yhteystiedot', 'Beta-testaus', /Osoite välittyy silloin Googlelle/, /Emme korvaa lukulaitteen hankintaa/],
+    ['yhteystiedot-en', 'Beta testing', /address is passed on to Google/, /do not refund the cost of the reader/], ['yhteystiedot-sv', 'Betatestning', /Adressen lämnas då ut till Google/, /ersätter inte kostnaden för läsaren/]]) {
     for (const loppu of ['.html', '.hylly.html']) {
       const html = fs.readFileSync(path.join(__dirname, '..', 'sivusto', nimi + loppu), 'utf8');
       assert.ok(html.includes('<option value="Beta-testaus" data-beta hidden disabled>' + aihe + '</option>'), nimi + loppu);
-      assert.ok(/<p class="selite piilossa" id="y-beta"/.test(html), nimi + loppu);
+      assert.match(html, /<div class="piilossa" id="y-beta"/); assert.match(html, /<div class="piilossa" data-vain-beta>\s*<label for="y-google">/);
+      assert.match(html, google); assert.match(html, laite); assert.doesNotMatch(html, /TIETOSUOJA/);
     }
   }
-  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { betaHaku: true } })).d.betaHaku, true);
-  assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, true);
-  const v = await pyynto('/api/sivusto/viesti', { method: 'POST', body: { nimi: 'Tester', sahkoposti: 'tester@example.com', aihe: 'Beta-testaus', viesti: 'Google: tester@gmail.com, Kia EV6 2022, OBDLink MX+', suostumus: true, kieli: 'en' } });
-  assert.equal(v.status, 200);
-  const viestit = (await pyynto('/api/hallinta/viestit', { evaste: s.evaste })).d;
-  const lista = Array.isArray(viestit) ? viestit : (viestit.viestit || viestit.rivit || []);
-  assert.ok(lista.some(x => x.aihe === 'Beta-testaus'), JSON.stringify(viestit).slice(0, 300));
-  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { betaHaku: false } })).d.betaHaku, false);
-  assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, false);
+  const lomake = (muutos = {}) => pyynto('/api/sivusto/viesti', { method: 'POST', body: { ...BETA, ...muutos } });
+  assert.equal((await lomake()).status, 409, 'haku pois: ilmoittautumista ei oteta vastaan');
+  palvelin.varasto.get('asetukset').betaHaku = true;
+  aika.t += 3600001;   // pyyntöraja nollautuu
+  // Virheet kävijän kielellä
+  assert.match((await lomake({ googleTili: 'ei osoite' })).d.virhe, /Google account/);
+  assert.match((await lomake({ auto: '', kieli: 'sv' })).d.virhe, /bilens märke/);
+  assert.match((await lomake({ suostumus: false, kieli: 'fi' })).d.virhe, /Vahvista/);
+  assert.equal((await lomake()).status, 200);
+  assert.equal((await lomake({ sahkoposti: 'uusi@example.com' })).status, 200, 'sama vastaus myös toisella kerralla');
+  assert.equal((await lomake({ googleTili: 'x@gmail.com' })).status, 429, 'pyyntöraja koskee myös beta-lomaketta');
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', ...h, body: { betaHaku: true } })).d.betaHaku, true);
+  const d = (await pyynto('/api/hallinta/testaajat', h)).d;
+  assert.equal(d.testaajat.length, 1, 'sama Google-tili vain kerran');
+  const x = d.testaajat[0];
+  assert.equal(x.googleTili, 'tess.tester@gmail.com'); assert.equal(x.sahkoposti, 'uusi@example.com'); assert.equal(x.auto, 'Kia EV6 2022'); assert.equal(x.maa, 'Latvia');
+  assert.equal(x.tila, 'uusi'); assert.equal(x.googleTieto, true); assert.equal(x.kieli, 'en');
+  assert.equal((await pyynto('/api/hallinta/viestit', h)).d.viestit.length, 0);
+  assert.equal((await pyynto('/api/hallinta/yhteenveto', h)).d.beta.kopioimatta, 1);
+  assert.equal((await pyynto('/api/hallinta/testaajat')).status, 401, 'vain kirjautuneelle');
 });
 
+test('beta-testaajat: Google-tilit Play Consoleen, ohjeet jokaiselle omana viestinä omalla kielellä, lopettaminen ja poisto', async (t) => {
+  const smtp = await smtpPalvelin(); t.after(smtp.sulje);
+  const { pyynto, aika, palvelin } = await kaynnista(t, { asetuksia: { betaHaku: true } });
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const post = (p, body) => pyynto('/api/hallinta' + p, { method: 'POST', ...h, body: body || {} });
+  const put = (p, body) => pyynto('/api/hallinta' + p, { method: 'PUT', ...h, body });
+  for (const [kieli, nimi] of [['fi', 'Aino $& Koe'], ['en', 'Bob'], ['sv', 'Cia']]) assert.equal((await pyynto('/api/sivusto/viesti', { method: 'POST', body: { ...BETA, kieli, nimi, sahkoposti: kieli + '@example.com', googleTili: kieli + '@gmail.com' } })).status, 200);
+  const lista = async () => (await pyynto('/api/hallinta/testaajat', h)).d;
+  const haeK = async (k) => (await lista()).testaajat.find(x => x.kieli === k);
+  const fi = await haeK('fi');
+  // Järjestys pakotetaan: posti, linkki ja Google-tili ennen ohjeita
+  assert.match((await post(`/testaajat/${fi.id}/laheta`, { tyyppi: 'ohje' })).d.virhe, /Sähköpostia ei ole asetettu/);
+  assert.equal((await put('/asetukset', { posti: SMTP(smtp) })).status, 200);
+  assert.match((await post(`/testaajat/${fi.id}/laheta`, { tyyppi: 'ohje' })).d.virhe, /liittymislinkki/);
+  assert.equal((await put('/asetukset', { betaLinkki: 'https://play.google.com.paha.example/apps/testing/x' })).status, 400);
+  const LINKKI = 'https://play.google.com/apps/testing/fi.akveri.app';
+  assert.equal((await put('/asetukset', { betaLinkki: LINKKI })).d.betaLinkki, LINKKI);
+  assert.match((await post(`/testaajat/${fi.id}/laheta`, { tyyppi: 'ohje' })).d.virhe, /Play Consoleen/);
+  const uudet = (await pyynto('/api/hallinta/testaajat/google?vain=uudet', h)).d.tilit;
+  assert.deepEqual(uudet.map(x => x.googleTili).sort(), ['en@gmail.com', 'fi@gmail.com', 'sv@gmail.com']);
+  assert.equal((await post('/testaajat/kopioitu', { idt: uudet.map(x => x.id) })).d.merkitty, 3);
+  assert.equal((await pyynto('/api/hallinta/testaajat/google?vain=uudet', h)).d.tilit.length, 0);
+  assert.equal((await pyynto('/api/hallinta/testaajat/google', h)).d.tilit.length, 3, 'koko luettelo CSV-tiedostoon');
+  // Oma viestipohja yhdelle kielelle, linkki vaaditaan
+  assert.equal((await put('/testaajat/viestipohja', { kieli: 'sv', otsikko: 'X', teksti: 'ilman' })).status, 400);
+  assert.equal((await put('/testaajat/viestipohja', { kieli: 'sv', otsikko: 'Egen rubrik', teksti: 'Hej {nimi}: {linkki}' })).d.viestipohjat.sv.oma, true);
+  const alku = smtp.viestit.length;
+  for (const k of ['fi', 'en', 'sv']) assert.equal((await post(`/testaajat/${(await haeK(k)).id}/laheta`, { tyyppi: 'ohje' })).status, 200);
+  const v = smtp.viestit.slice(alku);
+  assert.equal(v.length, 3);
+  for (const [i, k] of ['fi', 'en', 'sv'].entries()) {
+    assert.match(v[i].to, new RegExp(`<${k}@example\\.com>`), 'jokaisella vain oma osoite'); assert.match(v[i].from, /info@akveri\.fi/);
+    const r = runko(v[i]); assert.ok(r.includes(LINKKI)); assert.doesNotMatch(r, /\{nimi\}|\{linkki\}/);
+    for (const m of ['fi', 'en', 'sv']) if (m !== k) assert.ok(!v[i].data.includes(m + '@example.com'));
+  }
+  assert.ok(runko(v[0]).startsWith('Hei Aino $& Koe,')); assert.match(runko(v[0]), /Emme korvaa sen hankintaa/); assert.match(runko(v[1]), /at least 14 days/); assert.equal(runko(v[2]).trim(), 'Hej Cia: ' + LINKKI);
+  assert.equal((await put('/testaajat/viestipohja', { kieli: 'sv', oletus: true })).d.viestipohjat.sv.oma, false);
+  let d = await lista();
+  assert.deepEqual([d.maarat.kutsuttuja, d.maarat.uusia, d.maarat.ohjeOdottaa], [3, 0, 0]);
+  // Kutsutun testaajan osoitetta ei voi vaihtaa lomakkeelta
+  await pyynto('/api/sivusto/viesti', { method: 'POST', body: { ...BETA, googleTili: 'fi@gmail.com', sahkoposti: 'paha@example.com' } });
+  assert.equal((await haeK('fi')).sahkoposti, 'fi@example.com');
+  // Google-tilin muutos: osoite viedään uudelleen; samaa tiliä ei voi antaa toiselle
+  assert.equal((await post('/testaajat/' + fi.id, { googleTili: 'en@gmail.com' })).status, 409);
+  assert.equal((await post('/testaajat/' + fi.id, { googleTili: 'uusi@gmail.com' })).d.kopioitu, null);
+  // Lopettanut ei saa viestejä eikä ole luettelossa; palautus vie alkuun
+  assert.equal((await post('/testaajat/' + fi.id, { tila: 'lopettanut' })).d.tila, 'lopettanut');
+  assert.equal((await post(`/testaajat/${fi.id}/laheta`, { tyyppi: 'ohje' })).status, 409);
+  assert.equal((await pyynto('/api/hallinta/testaajat/google', h)).d.tilit.length, 2);
+  const en = await haeK('en');
+  assert.equal((await pyynto('/api/hallinta/testaajat/' + en.id, { method: 'DELETE', ...h })).status, 200);
+  // Säilytys: lopettaneen tiedot puoli vuotta, kaikki viimeistään kaksi vuotta
+  aika.t += 182 * 86400000; assert.equal(palvelin.hallinta.sailytysajat().testaajat, 0);
+  aika.t += 2 * 86400000; assert.equal(palvelin.hallinta.sailytysajat().testaajat, 1);
+  aika.t += 2 * 365 * 86400000; assert.equal(palvelin.hallinta.sailytysajat().testaajat, 1);
+  assert.deepEqual(palvelin.varasto.get('testaajat'), {});
+});
+
+test('beta-testaajat: ilmoitus ilman henkilötietoja, vanhat viestit siirretään ja lupa Google-tilin välittämiseen pyydetään', async (t) => {
+  const smtp = await smtpPalvelin(); t.after(smtp.sulje);
+  const { pyynto, aika, palvelin } = await kaynnista(t, { asetuksia: { betaHaku: true, posti: SMTP(smtp) } });
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  await odota(() => true); smtp.viestit.length = 0;
+  await pyynto('/api/sivusto/viesti', { method: 'POST', body: BETA });
+  await odota(() => smtp.viestit.some(v => /beta-testaaja/.test(v.data)));
+  const ilmo = smtp.viestit.find(v => /beta-testaaja/.test(v.data));
+  assert.doesNotMatch(runko(ilmo) + ilmo.data, /Tess|tess|gmail|Latvia/);
+  // Ennen versiota 1.0.16 tulleet ilmoittautumiset viesteistä
+  const V = palvelin.varasto.get('viestit');
+  const vv = (id, x) => { V[id.repeat(16)] = { aika: new Date(aika.t).toISOString(), aihe: 'Beta-testaus', testitunnus: '', kieli: 'en', kasitelty: false, ...x }; };
+  vv('a', { nimi: 'Jan', sahkoposti: 'jan@firma.de', viesti: 'Google: Jan.K@gmail.com. VW ID.4 2021, vLinker' });
+  vv('b', { nimi: 'Ieva', sahkoposti: 'ieva@inbox.lv', viesti: 'Nissan Leaf 40, no reader yet' });
+  vv('c', { nimi: 'Kysyjä', sahkoposti: 'k@example.com', viesti: 'Moi', aihe: 'Kysymys' });
+  assert.equal((await pyynto('/api/hallinta/yhteenveto', h)).d.beta.viesteissa, 2);
+  assert.equal((await pyynto('/api/hallinta/asiakkaat', h)).d.rivit.length, 1, 'beta-viestit eivät ole asiakkaissa');
+  assert.equal((await pyynto('/api/hallinta/testaajat/siirra', { method: 'POST', ...h })).d.siirretty, 2);
+  assert.deepEqual(Object.values(V).map(x => x.nimi), ['Kysyjä']);
+  let l = (await pyynto('/api/hallinta/testaajat', h)).d;
+  const jan = l.testaajat.find(x => x.nimi === 'Jan'), ieva = l.testaajat.find(x => x.nimi === 'Ieva');
+  assert.equal(jan.googleTili, 'jan.k@gmail.com'); assert.equal(ieva.googleTili, ''); assert.equal(l.maarat.lupaPuuttuu, 2);
+  assert.ok(!(await pyynto('/api/hallinta/testaajat/google', h)).d.tilit.some(x => x.googleTili === 'jan.k@gmail.com'), 'osoitetta ei viedä Googlelle ennen lupaa');
+  assert.equal((await pyynto('/api/hallinta/testaajat/kopioitu', { method: 'POST', ...h, body: { idt: [jan.id] } })).d.merkitty, 0);
+  smtp.viestit.length = 0;
+  assert.equal((await pyynto(`/api/hallinta/testaajat/${jan.id}/laheta`, { method: 'POST', ...h, body: { tyyppi: 'lupa' } })).status, 200);
+  assert.match(runko(smtp.viestit[0]), /passed on to Google/);
+  await pyynto('/api/hallinta/testaajat/' + jan.id, { method: 'POST', ...h, body: { googleTieto: true } });
+  assert.ok((await pyynto('/api/hallinta/testaajat/google?vain=uudet', h)).d.tilit.some(x => x.googleTili === 'jan.k@gmail.com'));
+  // Vanha välimuistissa oleva lomake (vain vapaa teksti): testaajiin, mutta lupa puuttuu
+  await pyynto('/api/sivusto/viesti', { method: 'POST', body: { nimi: 'Vanha', sahkoposti: 'v@example.com', aihe: 'Beta-testaus', viesti: 'vanha@gmail.com MG4', suostumus: true } });
+  const vanha = (await pyynto('/api/hallinta/testaajat', h)).d.testaajat.find(x => x.nimi === 'Vanha');
+  assert.equal(vanha.googleTili, 'vanha@gmail.com'); assert.equal(vanha.googleTieto, false);
+  // Testauksen päättäminen
+  assert.equal((await pyynto('/api/hallinta/testaajat/paata', { method: 'POST', ...h })).d.lopetettu, 4);
+});
+
+test('asiakkaat: viestit ja ongelmailmoitukset samassa listassa, ilmoitus omistajalle, vastaus asiakkaan kielellä ja tietosuojahaku osoitteella', async (t) => {
+  const smtp = await smtpPalvelin(); t.after(smtp.sulje);
+  const { pyynto, aika } = await kaynnista(t, { asetuksia: { betaHaku: true, posti: SMTP(smtp) } });
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const tili = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  smtp.viestit.length = 0;
+  await pyynto('/api/v1/palaute', { method: 'POST', auth: tili, body: { kuvaus: 'Salainen kuvaus', sahkoposti: 'Kund@example.se', merkki: 'Kia', malli: 'EV6', versio: '1.0.16', kieli: 'sv' } });
+  await odota(() => smtp.viestit.length === 1);
+  assert.match(smtp.viestit[0].data, /Subject: AKVERI: uusi ongelmailmoitus/); assert.match(runko(smtp.viestit[0]), /Kia EV6/);
+  assert.doesNotMatch(runko(smtp.viestit[0]), /Salainen|kund@/i, 'ei henkilötietoja postiin');
+  await pyynto('/api/v1/palaute', { method: 'POST', auth: tili, body: { kuvaus: 'Ilman osoitetta' } });
+  await pyynto('/api/sivusto/viesti', { method: 'POST', body: { nimi: 'Kund', sahkoposti: 'kund@example.se', aihe: 'Mittaus tai raportti', viesti: 'Hej', suostumus: true, kieli: 'sv' } });
+  await pyynto('/api/sivusto/viesti', { method: 'POST', body: { ...BETA, sahkoposti: 'kund@example.se', googleTili: 'kund@gmail.com' } });
+  const y = (await pyynto('/api/hallinta/yhteenveto', h)).d;
+  assert.deepEqual([y.uudetViestit, y.uudetIlmoitukset, y.beta.uusia, y.postiKaytossa], [1, 2, 1, true]);
+  const d = (await pyynto('/api/hallinta/asiakkaat', h)).d;
+  assert.equal(d.rivit.length, 3); assert.ok(!JSON.stringify(d.rivit).includes(tili.tili), 'tilitunnusta ei näytetä');
+  for (const p of d.vastauspohjat.POHJAT) for (const k of ['fi', 'en', 'sv']) assert.ok(p.teksti[k].length > 30, p.id + k);
+  const il = d.rivit.find(x => x.laji === 'ilmoitus' && x.sahkoposti), ilman = d.rivit.find(x => x.laji === 'ilmoitus' && !x.sahkoposti), vi = d.rivit.find(x => x.laji === 'viesti');
+  assert.equal(il.kieli, 'sv');
+  await odota(() => smtp.viestit.length >= 4); smtp.viestit.length = 0;
+  assert.equal((await pyynto(`/api/hallinta/palautteet/${ilman.id}/vastaa`, { method: 'POST', ...h, body: { teksti: 'Hei' } })).status, 409);
+  assert.equal((await pyynto(`/api/hallinta/palautteet/${il.id}/vastaa`, { method: 'POST', ...h, body: { teksti: ' ' } })).status, 400);
+  assert.equal((await pyynto(`/api/hallinta/palautteet/${il.id}/vastaa`, { method: 'POST', ...h, body: { teksti: 'Hej, tack.' } })).status, 200);
+  assert.match(smtp.viestit[0].to, /<?Kund@example\.se/); assert.match(smtp.viestit[0].data, /Subject: AKVERI: din rapport/);
+  assert.equal((await pyynto(`/api/hallinta/viestit/${vi.id}/vastaa`, { method: 'POST', ...h, body: { teksti: 'Hej Kund' } })).status, 200);
+  assert.match(smtp.viestit[1].data, /Subject: Re: AKVERI: Test eller rapport/, 'aihe asiakkaan kielellä');
+  const d2 = (await pyynto('/api/hallinta/asiakkaat', h)).d.rivit;
+  assert.equal(d2[0].id, ilman.id, 'käsittelemätön ensin'); assert.equal(d2.find(x => x.id === il.id).vastaukset[0].teksti, 'Hej, tack.'); assert.equal(d2.find(x => x.id === il.id).kasitelty, true);
+  // Tietosuoja: samalla osoitteella kaikki tiedot, myös Google-tilin osoitteella
+  const ts = (await pyynto('/api/hallinta/tietosuoja/viestit?sahkoposti=KUND@example.se', h)).d;
+  assert.deepEqual([ts.viestit.length, ts.ongelmailmoitukset.length, ts.testaajat.length], [1, 1, 1]);
+  assert.equal((await pyynto('/api/hallinta/tietosuoja/viestit?sahkoposti=kund@gmail.com', h)).d.testaajat.length, 1);
+  const p = (await pyynto('/api/hallinta/tietosuoja/viestit?sahkoposti=kund@example.se', { method: 'DELETE', ...h })).d;
+  assert.equal(p.poistettu, 3); assert.deepEqual(p.googleTilit, ['kund@gmail.com']);
+  assert.equal((await pyynto('/api/hallinta/asiakkaat', h)).d.rivit.length, 1);
+});
+
+test('tietosuojaseloste ja ehdot: beta-testaajat, Google, sähköpostin keruu ja lukulaitteen hankinta kaikilla kielillä', () => {
+  const { TEKSTIT, muokattavaTeksti } = require('../sivut');
+  const V = { fi: [/Beta-testaajat/, /välittyy silloin Googlelle/, /tallennetaan vain, jos annat sen itse/, /ei myy lukulaitteita eikä vastaa/], en: [/Beta testers/, /passed on to Google/, /stored only if you give it/, /does not sell readers/], sv: [/Betatestare/, /lämnas då ut till Google/, /sparas endast om du själv/, /säljer inte läsare/] };
+  for (const [k, [a, b, c, e]] of Object.entries(V)) for (const hylly of [false, true]) {
+    const ts = muokattavaTeksti('tietosuoja', hylly, k), eh = muokattavaTeksti('ehdot', hylly, k);
+    assert.match(ts, a); assert.match(ts, b); assert.match(ts, c); assert.match(eh, e); assert.ok(TEKSTIT.tietosuoja[k]);
+  }
+});
+
+test('muokatut ehdot ja tietosuojaseloste: hallinta kertoo, jos uudet kohdat puuttuvat', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const put = (tyyppi, kieli, teksti) => pyynto('/api/hallinta/asetukset', { method: 'PUT', ...h, body: { asiakirja: { tyyppi, kieli, teksti } } });
+  const puuttuu = async () => (await pyynto('/api/hallinta/yhteenveto', h)).d.puuttuvatKohdat.map(x => x.tyyppi + ':' + x.kieli);
+  assert.deepEqual(await puuttuu(), [], 'oletustekstit ovat ajan tasalla');
+  await put('ehdot', 'fi', '## Omat ehdot\n\nVanha teksti.'); await put('tietosuoja', 'en', '## Own policy\n\nOld text.');
+  assert.deepEqual(await puuttuu(), ['ehdot:fi', 'tietosuoja:en']);
+  const { muokattavaTeksti } = require('../sivut');
+  await put('ehdot', 'fi', muokattavaTeksti('ehdot', false, 'fi') + '\n\nLisäys.'); await put('tietosuoja', 'en', '');
+  assert.deepEqual(await puuttuu(), []);
+});
+
+test('palvelinkatko: pitkä katko kirjataan ja ilmoitetaan, lyhyt uudelleenkäynnistys ei', () => {
+  const { luoKayntiaika } = require('../lib/kayntiaika');
+  const kansio = fs.mkdtempSync(path.join(os.tmpdir(), 'akveri-katko-'));
+  try {
+    let aika = Date.parse('2026-12-29T10:00:00Z'); const kirjatut = [];
+    const k = luoKayntiaika({ kansio, nyt: () => aika, valvonta: { kirjaa: (t, x) => kirjatut.push([t, x.lisatieto]) } });
+    assert.equal(k.tarkistaKatko(), 0, 'ensimmäinen käynnistys'); k.merkitse();
+    aika += 90000; assert.equal(k.tarkistaKatko(), 0, 'päivityksen uudelleenkäynnistys');
+    k.merkitse(); aika += 3 * 3600000 + 5 * 60000; assert.ok(k.tarkistaKatko() > 0);
+    assert.equal(kirjatut.length, 1); assert.equal(kirjatut[0][0], 'katko'); assert.match(kirjatut[0][1], /noin 3 h 5 min/);
+  } finally { fs.rmSync(kansio, { recursive: true, force: true }); }
+});
 
 test('beta-vaihe erillään myynnistä: BETA-merkintä ja kehitystiedosto myös keskeytyneestä, ei poistu suostumuksen perumisella', async (t) => {
   const { pyynto, g, palvelin } = await kaynnista(t);

@@ -8,7 +8,7 @@ Palvelin hoitaa neljä asiaa:
 3. **Krediittirajapinta sovellukselle** (`/api/v1/...`) – tilit, Google Play -ostojen tarkistus, testiluvat ja raporttien rekisteröinti.
 4. **Omistajan hallinta** – `akveri.fi/hallinta`, salasana ja kaksivaiheinen tunnistus. Ei linkkiä julkisilta sivuilta.
 
-Ei ulkoisia riippuvuuksia. Vaatii Node 22:n.
+Ei ulkoisia riippuvuuksia. Vaatii Node 22:n tai uudemman (testit ajetaan versioilla 22 ja 24).
 
 ## Krediittien logiikka
 
@@ -27,11 +27,35 @@ Kirjanpito (`kirjanpito.jsonl`) on vain lisäyksiä sisältävä tiedosto, jonka
 
 Ensimmäinen käyttäjä luodaan alkutunnuksella, jonka Hallintatyökalu näyttää AKVERI-näkymässä. Muut käyttäjät lisätään ja poistetaan Hallintatyökalun AKVERI-näkymästä: palvelimella ajetaan `yllapito.js`, joka luo kertakäyttöisen kutsulinkin (24 h). Kirjautuminen: sähköposti, salasana ja kaksivaiheisen tunnistuksen koodi. Poisto katkaisee kirjautumisen heti.
 
+## Asiakkaat ja ongelmailmoitukset
+
+Hallinnan **Asiakkaat**-näkymässä ovat yhteydenottolomakkeen viestit ja sovelluksen ongelmailmoitukset samassa listassa. Uudesta ilmoituksesta lähtee sähköposti, ja avoimet näkyvät Yleiskatsauksessa ja välilehden laskurissa. Vastaus lähtee sähköpostilla asiakkaan kielellä, ja valmiit vastaukset ovat tiedostossa `lib/vastauspohjat.js`. Mittaustiedostot, autojen kokemukset ja lukulaitteet ovat **Kehitys**-näkymässä.
+
+## Beta-testaajat
+
+1. Kytke haku päälle: Sivusto ja ehdot → Beta-testaajahaku yhteydenottolomakkeella. Linkit: `akveri.fi/yhteystiedot?aihe=beta`, `akveri.fi/en/contact?aihe=beta` ja `akveri.fi/sv/kontakt?aihe=beta`.
+2. Beta-testaajat → **Kopioi uudet Google-tilit** ja liitä osoitteet Play Consolen testaajaluetteloon.
+3. **Lähetä ohjeet**. Jokainen testaaja saa oman viestin omalla kielellään. Liittymislinkki tallennetaan kerran kohtaan Liittymislinkki ja viestin teksti.
+
+Ennen versiota 1.0.16 viesteihin tulleet ilmoittautumiset siirretään näkymän yläreunan painikkeella. Niiltä testaajilta pyydetään ensin lupa osoitteen välittämiseen Googlelle (Pyydä lupa, Lupa saatu). Kun testaaja lopettaa, poista osoite myös Play Consolen luettelosta.
+
+## Käytettävyysvalvonta
+
+- **Ulkopuolinen valvonta (suositus):** luo jossakin valvontapalvelussa HTTP-valvonta osoitteelle `https://akveri.fi/api/v1/tila`, hakusana `"ok":true` ja väli 5 minuuttia. Vain ulkopuolinen palvelu ilmoittaa katkosta sen aikana.
+- **GitHub (valvonta.yml):** tarkistaa sivuston ajastetusti, mutta GitHub jättää ruuhkassa ajoja väliin. Väli voi venyä tunteihin.
+- **Palvelin itse:** kun palvelin käynnistyy yli viiden minuutin katkon jälkeen, katkon kesto kirjataan hallintaan (Tietoturva) ja siitä lähtee sähköposti.
+
+## Palvelinkoneen päivitykset
+
+- Käyttöjärjestelmän tietoturvapäivitykset asentuvat itsestään (`unattended-upgrades`). Hallintatyökalu ottaa ne käyttöön julkaisun ja palvelimen päivityksen yhteydessä. Konetta ei käynnistetä uudelleen automaattisesti: Tarkista tila kertoo, jos uudelleenkäynnistys tarvitaan.
+- Node.js: palvelin tarkistaa vuorokausittain tietoturvakorjaukset ja tuen päättymisen Node.js:n virallisesta aikataulusta. Node 22:n tuki päättyy 30.4.2027. Ilmoitus tulee 90 päivää ennen. Node on yhteinen kaikille koneen palveluille, joten Vuoropiste ja AKVERI siirretään samalla kertaa.
+
 ## Tietosuoja ja säilytysajat
 
 - Tilin tietojen poisto pyynnöstä: hallinta → Tilit ja krediitit → tili → Tilin tietojen poisto. Kirjanpito ja ostot säilyvät kirjanpitolain ajan (niissä on vain satunnainen tilitunnus).
 - Raportin tietojen poisto: Testit ja hyvitykset → Poista tiedot. Tarkistussivu kertoo, että tiedot on poistettu.
-- Automaattisesti kerran vuorokaudessa: yhteydenotot poistetaan 2 vuoden, hyvityspyyntöjen tekstit 2 vuoden ja raporttien tiedot 10 vuoden jälkeen.
+- Sähköpostiosoitteella: hallinta → Tietosuoja hakee, lataa ja poistaa kerralla yhteydenotot, ongelmailmoitukset ja beta-testaajan tiedot.
+- Automaattisesti kerran vuorokaudessa: käsitellyt yhteydenotot poistetaan puolen vuoden (viimeistään 2 vuoden), beta-testaajan tiedot puolen vuoden kuluttua lopettamisesta (viimeistään 2 vuoden), ongelmailmoitukset 12 kuukauden, hyvityspyyntöjen tekstit 2 vuoden ja raporttien tiedot 10 vuoden jälkeen.
 - Palvelimelle ei kerry turhaa dataa: päivittäisiä varmuuskopioita säilytetään 30, palvelimella on vain nykyinen ja edellinen versio, ja Hallintatyökalun versiovarastossa 10 uusinta pakettia.
 
 ## Tietoturvan valvonta
@@ -50,7 +74,7 @@ Palvelin kirjaa väärinkäytökseen tai murtoyritykseen viittaavat tapahtumat j
 | Polku | Sisältö |
 |---|---|
 | `/opt/akveri` | Ohjelma (vaihdetaan päivityksessä, edellinen versio jää kansioon `/opt/akveri.edellinen`) |
-| `/var/lib/akveri` | Tiedot: tilit, testit, ostot, viestit, asetukset, tietoturvatapahtumat, kirjanpito ja allekirjoitusavain |
+| `/var/lib/akveri` | Tiedot: tilit, testit, ostot, viestit, beta-testaajat, asetukset, tietoturvatapahtumat, kirjanpito ja allekirjoitusavain |
 | `/var/lib/akveri-paivittaiset` | Palvelimen omat päivittäiset varmuuskopiot (30 uusinta) |
 | `/var/lib/akveri-lataukset` | Omat lataukset (esim. Windows-versio), vain hallinnasta kirjautuneena |
 | `/var/lib/akveri-varmuuskopiot` | Hallintatyökalun ottamat varmuuskopiot (ennen jokaista päivitystä) |

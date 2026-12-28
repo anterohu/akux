@@ -5,6 +5,7 @@
 //   testit.json       testiluvat ja niiden rekisteröidyt raportit
 //   ostot.json        Google Play -ostot (tunnisteena ostotunnuksen tiiviste, jotta sama osto ei hyvity kahdesti)
 //   viestit.json      yhteydenottolomakkeen viestit
+//   testaajat.json    beta-testaajat (ilmoittautumiset lomakkeelta, tila ja lähetetyt ohjeet)
 //   asetukset.json    yhteystiedot, asiakirjat ja sivuston asetukset (hallinnassa muokattavat)
 //   omistaja.json     hallinnan tunnus (salasanan tiiviste ja kaksivaiheisen tunnistuksen salaisuus)
 //   tilasto.json      anonyymi mittausaineisto ohjelmiston kehittämiseen (ei tunnisteita, satunnainen järjestys)
@@ -20,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const TIEDOSTOT = ['tilit', 'testit', 'ostot', 'viestit', 'asetukset', 'omistaja', 'tilasto', 'kayrat', 'kokemukset', 'palautteet', 'kehitystiedostot', 'tapahtumat'];
+const TIEDOSTOT = ['tilit', 'testit', 'ostot', 'viestit', 'testaajat', 'asetukset', 'omistaja', 'tilasto', 'kayrat', 'kokemukset', 'palautteet', 'kehitystiedostot', 'tapahtumat'];
 const KIRJANPITO = 'kirjanpito.jsonl';
 const VARMUUSKOPIOITA = 30;
 

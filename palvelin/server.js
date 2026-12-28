@@ -125,15 +125,18 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
   const ajastimet = [];
   function ajoitetut() {
     try { varasto.varmuuskopioi(); } catch (e) { console.error('[varmuuskopio]', e.message); }
-    try { const s = hallinta.sailytysajat(); if (s.viestit || s.raportit || s.pyynnot) console.log('[säilytysajat] poistettu', JSON.stringify(s)); } catch (e) { console.error('[säilytysajat]', e.message); }
+    try { const s = hallinta.sailytysajat(); if (s.viestit || s.raportit || s.pyynnot || s.testaajat) console.log('[säilytysajat] poistettu', JSON.stringify(s)); } catch (e) { console.error('[säilytysajat]', e.message); }
     try { const s = sovellus.siivoa(); if (s.palautteita || s.kehitystiedostoja) console.log('[säilytysajat] poistettu', JSON.stringify(s)); } catch (e) { console.error('[säilytysajat]', e.message); }
     try { const n = valvonta.siivoa(); if (n) console.log('[säilytysajat] tietoturvatapahtumia poistettu', n); } catch (e) { console.error('[säilytysajat]', e.message); }
     try { if (!varasto.tarkistaKirjanpito()) valvonta.kirjaa('kirjanpito', { lisatieto: 'Havaittu ajoitetussa tarkistuksessa.' }); } catch (e) { console.error('[kirjanpito]', e.message); }
   }
   palvelin.valvonta = valvonta;
+  const kayntiaika = require('./lib/kayntiaika').luoKayntiaika({ kansio: varasto.kansio, nyt, valvonta });
+  palvelin.kayntiaika = kayntiaika;
   const paivitykset = require('./lib/paivitykset').luoSeuranta({ valvonta, nyt });
   palvelin.paivitykset = paivitykset;
   palvelin.kaynnista = () => {
+    kayntiaika.kaynnista();
     ajoitetut();
     const nodeTarkistus = () => paivitykset.tarkista().catch(e => console.error('[päivitykset]', e.message));
     ajastimet.push(setTimeout(nodeTarkistus, 5 * 60000));
@@ -144,7 +147,7 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
     ajastimet.push(setInterval(perutut, 12 * 3600000));
     for (const a of ajastimet) a.unref();
   };
-  palvelin.on('close', () => { for (const a of ajastimet) clearInterval(a); });
+  palvelin.on('close', () => { for (const a of ajastimet) clearInterval(a); kayntiaika.sammuta(); });
   palvelin.varasto = varasto;
   palvelin.sovellus = sovellus;
   palvelin.hallinta = hallinta;

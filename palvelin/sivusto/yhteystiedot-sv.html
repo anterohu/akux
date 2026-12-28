@@ -27,15 +27,23 @@
   <p class="paivays" id="yt-tyhja">Kontaktuppgifterna läggs till inom kort.</p></div>
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Skicka ett meddelande</h2>
-    <p class="selite">Om ärendet gäller ett test, ange rapportens eller testets kod. Vi svarar per e-post.</p>
-    <p class="selite piilossa" id="y-beta" role="note"><b>Betatestning.</b> Ange i meddelandet det Google-konto (Gmail-adress) som du använder på Google Play, bilens märke, modell och årsmodell samt din OBD-läsare. Vi lägger till dig som testare och skickar anslutningslänken till din e-post. Testningen är gratis under betaperioden.</p>
+    <p class="selite" data-ei-beta>Om ärendet gäller ett test, ange rapportens eller testets kod. Vi svarar per e-post.</p>
+    <div class="piilossa" id="y-beta" role="note"><p class="selite"><b>Betatestning.</b> Testningen är gratis. Du behöver en Android-telefon (Android 10 eller nyare), ett Google-konto och en egen OBD-läsare. Vi skickar anslutningslänken och anvisningarna till din e-post.</p><p class="selite">Vi ersätter inte kostnaden för läsaren, även om den inte fungerar med din bil eller med AKVERI. Fråga oss innan du köper en läsare om du inte redan har en.</p></div>
     <label for="y-nimi">Namn</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">E-post</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
     <label for="y-aihe">Ämne</label><select id="y-aihe" name="aihe"><option value="Kysymys">Fråga</option><option value="Mittaus tai raportti">Test eller rapport</option><option value="Krediitit ja ostot">Krediter och köp</option><option value="Yhteistyö">Samarbete</option><option value="Tietosuoja">Dataskydd</option><option value="Beta-testaus" data-beta hidden disabled>Betatestning</option></select>
-    <label for="y-tunnus">Rapportens eller testets kod (frivilligt)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off">
-    <label for="y-viesti">Meddelande</label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
+    <div data-ei-beta><label for="y-tunnus">Rapportens eller testets kod (frivilligt)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off"></div>
+    <div class="piilossa" data-vain-beta>
+      <label for="y-google">Google-kontots e-postadress (samma konto som i telefonens Google Play)</label><input id="y-google" name="googleTili" type="email" autocomplete="off" maxlength="160">
+      <label for="y-auto">Bilens märke, modell och årsmodell</label><input id="y-auto" name="auto" autocomplete="off" maxlength="160">
+      <label for="y-lukulaite">OBD-läsare (märke och modell, eller ”inte ännu”)</label><input id="y-lukulaite" name="lukulaite" autocomplete="off" maxlength="160">
+      <label for="y-puhelin">Telefonens modell (frivilligt)</label><input id="y-puhelin" name="puhelin" autocomplete="off" maxlength="120">
+      <label for="y-maa">Land (frivilligt)</label><input id="y-maa" name="maa" autocomplete="country-name" maxlength="80">
+    </div>
+    <label for="y-viesti"><span data-ei-beta>Meddelande</span><span class="piilossa" data-vain-beta>Mer information (frivilligt)</span></label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
     <div class="vh" aria-hidden="true"><label for="y-www">Lämna tomt</label><input id="y-www" name="www" tabindex="-1" autocomplete="off"></div>
-    <label class="valinta"><input type="checkbox" id="y-suostumus"> <span>Mina uppgifter får användas för att svara på meddelandet enligt <a href="/sv/dataskydd">dataskyddsbeskrivningen</a>.</span></label>
+    <p class="selite piilossa" data-vain-beta><b>Så används din adress.</b> Vi lägger till Google-kontots e-postadress i testarlistan i Google Play Console så att du kan installera betaversionen. Adressen lämnas då ut till Google. Vi skickar inte ditt namn, bilens uppgifter eller ditt meddelande till Google.</p>
+    <label class="valinta"><input type="checkbox" id="y-suostumus"> <span data-ei-beta>Mina uppgifter får användas för att svara på meddelandet enligt <a href="/sv/dataskydd">dataskyddsbeskrivningen</a>.</span><span class="piilossa" data-vain-beta>Jag har läst informationen ovan och <a href="/sv/dataskydd">dataskyddsbeskrivningen</a>. Google-kontots adress får läggas till i testarlistan, och jag får kontaktas om testningen.</span></label>
     <p><button class="nappi" type="submit">Skicka</button></p>
     <div class="ilmoitus" id="y-ilmoitus" role="status"></div>
   </form>

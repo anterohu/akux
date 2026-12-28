@@ -277,3 +277,24 @@ section.osio { scroll-margin-top: 76px; }
 #kaapelit .huomio { color: var(--muted); max-width: 760px; margin: 22px 0 0; }
 @media (max-width: 520px) { #kaapelit .kytkennat { grid-template-columns: 1fr; } #kaapelit .kytkenta dl { grid-template-columns: 1fr; gap: 2px; } #kaapelit .kytkenta dd { margin-bottom: 8px; } }
 tr.himmea td { opacity: .55; }
+
+/* Hallinta: asiakkaat ja beta-testaajat kortteina (puhelimessa ei vaakavieritystä) */
+.laskuri { display: inline-block; min-width: 22px; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+.laskuri[hidden] { display: none; }
+.hallinta .kortit { display: block; margin-top: 16px; }
+.hallinta .kortit .kortti { margin-bottom: 14px; padding: 18px 20px; }
+.asiakas.himmea { background: var(--panel-2); }
+.asiakas p { margin: 8px 0; overflow-wrap: anywhere; }
+.asiakas-otsikko { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.asiakas .viestiteksti { white-space: pre-wrap; }
+.asiakas details { margin: 8px 0; }
+.asiakas summary, details.kortti > summary { cursor: pointer; font-weight: 600; }
+.asiakas .toimintorivi { margin-top: 14px; }
+.asiakas .vastaus { display: grid; gap: 10px; justify-items: start; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.asiakas dl.tiedot { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 10px 0 0; }
+.asiakas dl.tiedot dt { color: var(--muted); }
+.asiakas dl.tiedot dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+ol.vaiheet { margin: 12px 0 0; padding-left: 22px; }
+ol.vaiheet > li { margin-bottom: 14px; }
+@media (max-width: 520px) { .asiakas dl.tiedot { grid-template-columns: 1fr; gap: 0; } .asiakas dl.tiedot dd { margin-bottom: 8px; } }
+#ilmoitus.nakyy { position: sticky; top: 8px; z-index: 4; }

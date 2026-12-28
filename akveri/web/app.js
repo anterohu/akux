@@ -45,7 +45,9 @@ function esc(s) {
 }
 function n(x, d = 1) {
   if (x === null || x === undefined || Number.isNaN(x)) return "–";
-  return Number(x).toLocaleString(LOKAALI, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const t = Number(x).toLocaleString(LOKAALI, { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Englanniksi tuhannet erotetaan välilyönnillä kuten raportissa: pilkku tulkittaisiin desimaalipilkuksi (235,000 → 235.000)
+  return KIELI === "en" ? t.replace(/,/g, "\u00a0") : t;
 }
 function date(ts, time = true) {
   if (!ts) return "–";
@@ -479,7 +481,7 @@ views.yleiskuva = {
         ${ports.pyserial && !ports.portit.length ? `<div class="notice"><b>Kytke sovitin, niin pääset alkuun.</b>
           <ol class="small" style="margin:8px 0 0 18px;padding:0">
             <li>Kytke lukulaite auton diagnostiikkaliittimeen. Suosittelemme OBDLink EX -lukulaitetta.</li>
-            <li>${ANDROID ? "Liitä USB-lukulaite puhelimeen USB-C-sovittimella. Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista." : "Liitä USB-lukulaite tietokoneeseen USB-kaapelilla. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
+            <li>${ANDROID ? "Liitä USB-lukulaite puhelimeen OTG-sovittimella. Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista." : "Liitä USB-lukulaite tietokoneeseen USB-kaapelilla. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
             <li>Paina Päivitä portit. Sovitin tulee näkyviin listaan.</li>
           </ol>${ports.windows ? `<p class="small muted" style="margin:8px 0 0">Windows asentaa sovittimen ajurin yleensä itse ensimmäisellä kytkentäkerralla, kun tietokone on verkossa. Jos sovitin ei näy hetken kuluttua, asenna FTDI:n VCP-ajuri osoitteesta ftdichip.com/drivers/vcp-drivers.</p>` : ""}</div>` : ""}
         <div class="grid g2">
@@ -491,7 +493,7 @@ views.yleiskuva = {
               <select id="port">${opts || `<option value="">Ei sovitinta kytkettynä</option>`}</select></label>
             <div class="row"><button class="btn primary" id="bConnect" disabled>Yhdistä autoon</button>
               <button class="btn" id="bRefresh">Päivitä portit</button></div>
-            <p class="small muted" style="margin-top:10px">${ANDROID ? "Kytke sovitin auton diagnostiikkaliittimeen ja USB-C-sovittimella puhelimeen. Kun Android kysyy lupaa käyttää sovitinta, valitse Salli." : "Kytke sovitin auton diagnostiikkaliittimeen ja tietokoneeseen."} Auton on oltava hereillä: Teslassa riittää oven avaaminen, muissa merkeissä virta päälle. <a href="#/ohjeet/yhdistaminen">Ohje</a></p>
+            <p class="small muted" style="margin-top:10px">${ANDROID ? "Kytke sovitin auton diagnostiikkaliittimeen ja OTG-sovittimella puhelimeen. Kun Android kysyy lupaa käyttää sovitinta, valitse Salli." : "Kytke sovitin auton diagnostiikkaliittimeen ja tietokoneeseen."} Auton on oltava hereillä: Teslassa riittää oven avaaminen, muissa merkeissä virta päälle. <a href="#/ohjeet/yhdistaminen">Ohje</a></p>
           </div>
           ${E && T ? `<div class="demo-paneeli">
             <div class="row" style="align-items:baseline"><h3>Esittelytila</h3><span class="spacer"></span><span class="merkinta">Testitili</span></div>
@@ -643,7 +645,7 @@ views.yleiskuva = {
       L.kunto_piilotettu
         ? stat("Kennoryhmät", L.bricks_seen ? `${L.bricks_seen}/${L.brick_count || "–"}` : "–", "", "Jännite-ero näkyy mittauksen aikana ja raportissa")
         : stat("Kennoryhmien ero", L.brick_delta_mv != null && L.kennot_valmiit ? n(L.brick_delta_mv, 0) : (L.bricks_seen ? "Luetaan" : "–"), L.brick_delta_mv != null && L.kennot_valmiit ? "mV" : "", L.bricks_seen ? `${L.bricks_seen}/${L.brick_count || "–"} ryhmää luettu` : ""),
-      stat("Mittarilukema", L.odometer_km != null ? n(L.odometer_km, 0) : "–", "km", L.vin || ""),
+      stat("Mittarilukema", L.odometer_km != null ? n(matkaksi(L.odometer_km), 0) : "–", YKSIKKO, L.vin || ""),
     ].join("") + (L.kennolukutapa ? `<div class="small muted" style="grid-column:1/-1">${esc(L.kennolukutapa)}</div>` : "");
     // tunnistettu auto
     const ac = $("#autoCard");
@@ -768,6 +770,8 @@ const AJO_AUKI = ANDROID ? "Älä sulje sovellusta ajon aikana. Mittaus jatkuu, 
 const AJO_TURVA = ANDROID ? "Älä käytä sovellusta ajon aikana. Aseta puhelin telineeseen tai paikkaan, jossa se ei liiku ajossa." : "Älä käytä ohjelmaa ajon aikana. Aseta tietokone niin, ettei se liiku ajossa.";
 // Muut merkit kuin Tesla (akunhallinta vastaa kyselyihin vain, kun auto on päällä tai latautuu)
 const PIDA_PAALLA = "Pidä auto käynnistettynä (READY tai virta päällä) tämän vaiheen ajan, muuten akunhallinta ei vastaa kyselyihin. Ilmastointi kannattaa sammuttaa, jotta akun virta pysyy pienenä.";
+// Tesla lähettää tiedot itse, kunnes auto nukahtaa: levon aikana kerrotaan, miten sen saa hereille
+const HERATA_TESLA = "Jos auto nukahtaa, herätä se avaamalla ovi tai Tesla-sovellus. Mittaus jatkuu itsestään.";
 const PHASE_TEXT_KYSELY = {
   lepo_alku: "Pidä auto pysäköitynä. Lepo tasaa kennojännitteet ja antaa tarkan lähtötason. Jos kytket latauksen jo nyt, mittaus siirtyy suoraan lataukseen.",
   odota_lataus: "Aseta latausrajaksi 100 % auton näytöllä tai sovelluksessa. Kytke latauskaapeli ja aloita lataus. Käytä tavallista vaihtovirtalatausta, enintään 11 kW. Pikalatausta ei käytetä, koska suuri virta lisää häviöitä ja lämpenemistä. Ohjelma tunnistaa latauksen alkamisen itse.",
@@ -949,7 +953,7 @@ views.mittaus = {
       this.updateNew(S);
     }).catch(() => {});
     $("#mStart").onclick = () => !$("#mWho").value.trim() ? ilmoita("Kirjoita mittauksen suorittaja (nimi tai yritys). Se näkyy raportissa.") : act(() => api("/api/mittaukset", { method: "POST", body: {
-      ajoneuvo_id: Number($("#mVeh").value), tyyppi: this.type, mittarilukema: $("#mOdo").value,
+      ajoneuvo_id: Number($("#mVeh").value), tyyppi: this.type, mittarilukema: mittaristosta($("#mOdo").value),
       mittaaja: $("#mWho").value.trim(), lisatiedot: $("#mNote").value } }), S && S.yhteys.simuloitu ? "Esittelymittaus aloitettu" : "Mittaus aloitettu").then(poll);
   },
   updateNew(S) {
@@ -1066,7 +1070,7 @@ views.mittaus = {
       // Muut merkit kuin Tesla: akunhallinta vastaa vain, kun auto on päällä tai latautuu
       if (PHASE_TEXT_KYSELY[m.vaihe]) txt = PHASE_TEXT_KYSELY[m.vaihe];
       if (/^(lepo_|kuorma_lepo|itse_loppu|keruu)/.test(m.vaihe)) txt += " " + PIDA_PAALLA;
-    }
+    } else if (/^(lepo_|itse_loppu)/.test(m.vaihe)) txt += " " + HERATA_TESLA;
     $("#aTitle").textContent = ttl;
     $("#aText").textContent = txt;
     let prog = "";
@@ -1129,7 +1133,7 @@ views.mittaus = {
       prog = `${lahto ? lahtoTeksti : ""}${jakso}<div class="row small"><span>Tavoite: ${esc(m.ajo_tavoite)}</span><span class="spacer"></span><span class="muted">alussa ${n(a)} %</span></div><div class="bar"><i style="width:${p}%"></i></div>${matka}
         <div class="grid g3" style="margin-top:14px">
           ${miniStat("Varaus nyt", n(c), "%")}
-          ${miniStat("Ajettu", m.ajo_km != null ? n(m.ajo_km, 0) : "–", "km")}
+          ${miniStat("Ajettu", m.ajo_km != null ? n(matkaksi(m.ajo_km), 0) : "–", YKSIKKO)}
           ${miniStat("Energiaa akusta", n(m.ajo_kwh, 1), "kWh")}
         </div>${m.tavoite_saavutettu ? `<div class="notice good" style="margin-top:12px"><b>Tavoite saavutettu.</b> Pysäköi auto, niin mittaus jatkuu lepojaksolla.</div>` : ""}`;
     } else if (m.tyyppi === "kuormitus" && m.vaihe === "kuormitus") {
@@ -1186,8 +1190,8 @@ views.mittaus = {
         const laheta = km => act(() => api("/api/mittaukset/aktiivinen/mittarilukema", { method: "POST", body: { mittarilukema: km } })).then(poll);
         $("#aOdoOk").onclick = () => {
           const km = $("#aOdo").value.replace(/\s/g, "");
-          if (!/^\d{1,7}$/.test(km)) return ilmoita("Kirjoita mittarilukema kilometreinä mittaristosta.");
-          laheta(km);
+          if (!/^\d{1,7}$/.test(km)) return ilmoita("Kirjoita mittarilukema numeroina samassa yksikössä kuin mittaristossa. Yksikön voi vaihtaa asetuksista.");
+          laheta(kilometreiksi(Number(km)));
         };
         $("#aOdoEi").onclick = () => laheta(null);
         $("#aOdo").focus();
@@ -1611,7 +1615,8 @@ views.krediitit = {
         : d.versiot && d.versiot.paivitys_saatavilla ? `<div class="notice kvali">Uusi versio ${esc(d.versiot.uusin)} on saatavilla.${paivitaNappi() ? `<div style="margin-top:10px">${paivitaNappi().replace("btn primary", "btn")}</div>` : ""}</div>` : ""}
       ${d.testitili ? `<div class="notice warn kvali"><b>Testitili.</b> ${maksuton ? "" : "Mittaukset eivät kuluta krediittejä. "}Raportteihin tulee TESTIMITTAUS-leima, ja tarkistussivu näyttää ne testimittauksina.</div>` : ""}
       ${maksuton ? "" : `<div class="card kvali"><h2>Osta krediittejä</h2>
-        ${ostot ? `<p class="muted">Maksu tehdään Google Playssa. Krediitit tulevat tilillesi heti, kun Google on vahvistanut maksun.</p>
+        ${ostot ? `<div class="notice"><b>Tarvitset oman lukulaitteen.</b> Tee yhteystesti autollasi ennen krediittien ostamista. Emme vastaa lukulaitteen toimivuudesta autosi tai sovelluksen kanssa emmekä korvaa sen hankintaa.</div>
+          <p class="muted">Maksu tehdään Google Playssa. Krediitit tulevat tilillesi heti, kun Google on vahvistanut maksun.</p>
           <div class="ktuotteet" id="kTuotteet">${(d.tuotteet || []).map(p => `<button class="btn ktuote" data-tuote="${esc(p.tuote)}"><span class="ktuote-n">${p.krediitit}</span><span>${p.krediitit === 1 ? "krediitti" : "krediittiä"}</span></button>`).join("")}</div>
           <p class="small muted" id="kHinnat">Hinnat näkyvät Google Playn ostoikkunassa.</p>`
         : `<p>Krediitit ostetaan AKVERIn Android-sovelluksessa Google Playn kautta. Tällä laitteella käytetään tilin krediittejä.</p>`}
@@ -1679,8 +1684,9 @@ views.asetukset = {
     view.innerHTML = `<div class="head"><div><h1>Asetukset</h1></div>
       <button class="btn primary" id="sSave">Tallenna</button></div>
     <div id="sForm">
-      <div class="card"><h2>Kieli</h2>
+      <div class="card"><h2>Kieli ja yksiköt</h2>
         <label class="f"><span>Ohjelman ja raporttien kieli</span><select id="sKieli">${[["fi", "Suomi"], ["en", "English"], ["sv", "Svenska"]].map(([k, t]) => `<option value="${k}" ${KIELI === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="f"><span>Matkan yksikkö</span><select id="sYksikko">${[["km", "Kilometrit"], ["mi", "Mailit"]].map(([k, t]) => `<option value="${k}" ${YKSIKKO === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       </div>
       <div class="card"><h2>Ulkoasu</h2>
         <label class="f"><span>Teema</span><select id="sTeema">${[["jarjestelma", "Järjestelmän mukaan"], ["vaalea", "Vaalea"], ["tumma", "Tumma"]].map(([k, t]) => `<option value="${k}" ${teemaValinta() === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -1693,7 +1699,7 @@ views.asetukset = {
         </div>
         <div id="sYritys" class="grid g2" style="margin-top:14px" ${kaytto === "yritys" ? "" : "hidden"}>
             <label class="f"><span>Yrityksen nimi</span><input name="yritys_nimi" maxlength="80" value="${esc(s.yritys_nimi)}"></label>
-            <label class="f"><span>Y-tunnus</span><input name="yritys_ytunnus" maxlength="20" value="${esc(s.yritys_ytunnus)}"></label>
+            <label class="f"><span>Y-tunnus tai muu yritystunnus</span><input name="yritys_ytunnus" maxlength="20" value="${esc(s.yritys_ytunnus)}"></label>
             <label class="f"><span>Osoite</span><input name="yritys_osoite" maxlength="120" value="${esc(s.yritys_osoite)}" placeholder="Katuosoite, postinumero ja toimipaikka"></label>
             <label class="f"><span>Puhelin</span><input name="yritys_puhelin" maxlength="40" value="${esc(s.yritys_puhelin)}"></label>
             <label class="f"><span>Sähköposti</span><input name="yritys_sahkoposti" maxlength="80" value="${esc(s.yritys_sahkoposti)}"></label>
@@ -1743,6 +1749,10 @@ views.asetukset = {
       act(() => api("/api/suostumus", { method: "POST", body: { kehitysdata: paalle } }), paalle ? "Mittaustiedostot lähetetään kehitykseen" : "Suostumus peruttu");
     };
     $("#sSave").onclick = () => act(() => api("/api/asetukset", { method: "POST", body: form($("#sForm")) }), "Asetukset tallennettu").then(() => this.render());
+    $("#sYksikko").onchange = async e => {
+      try { await api("/api/asetukset", { method: "POST", body: { matkayksikko: e.target.value } }); } catch (x) { toast(x.message, true); return; }
+      asetaYksikko(e.target.value); location.reload();
+    };
     $("#sTeema").onchange = e => asetaTeema(e.target.value);
     $("#sKieli").onchange = async e => {
       try { await api("/api/kieli", { method: "POST", body: { kieli: e.target.value } }); } catch (x) { toast(x.message, true); return; }
@@ -1892,8 +1902,9 @@ async function haeKunnes(polku) {
   }
 }
 async function kaynnista() {
-  const k = (await haeKunnes("/api/kieli")).kieli;
+  const { kieli: k, matkayksikko: yksikko } = await haeKunnes("/api/kieli");
   if (k && k !== KIELI) { asetaKieli(k); location.reload(); return; }
+  if (yksikko && yksikko !== YKSIKKO) { asetaYksikko(yksikko); location.reload(); return; }
   if (!k) { naytaKielivalinta(); return; }
   await alustaKieli();
   if (ANDROID && window.AkveriAndroid.asetaKieli) { try { window.AkveriAndroid.asetaKieli(KIELI); } catch (e) { /* vanha sovellus */ } }
@@ -1908,6 +1919,8 @@ async function kaynnista() {
 // lähettäminen on erillinen vapaaehtoinen valinta, joka ei ole käytön ehto.
 const SIVUPOLKU = { ehdot: { fi: "/ehdot", en: "/en/terms", sv: "/sv/villkor" }, tietosuoja: { fi: "/tietosuoja", en: "/en/privacy", sv: "/sv/dataskydd" } };
 const ehtolinkki = (sivu, teksti) => `<a href="https://akveri.fi${SIVUPOLKU[sivu][KIELI] || SIVUPOLKU[sivu].fi}" target="_blank" rel="noopener">${teksti}</a>`;
+// Käyttäjän kirjoittama mittarilukema kilometreiksi (asetuksen yksikkö). Muu kuin luku lähetetään sellaisenaan tarkistettavaksi.
+function mittaristosta(teksti) { const s = String(teksti || "").replace(/\s/g, ""); return /^\d{1,7}$/.test(s) ? String(kilometreiksi(Number(s))) : teksti; }
 const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen. Tiedostosta poistetaan valmistenumero, mittarilukema, sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Valinta on vapaaehtoinen, ja sen voi perua asetuksista. Peruminen poistaa jo lähetetyt tiedostot. Beta-vaiheessa mittaustiedosto lähetetään jokaisesta mittauksesta, myös keskeytyneestä, tästä valinnasta riippumatta, eikä peruminen koske beta-vaiheen tiedostoja.";
 function naytaEhdot() {
   view.innerHTML = `<div class="card" style="max-width:560px;margin:32px auto">

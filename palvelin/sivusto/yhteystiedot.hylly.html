@@ -27,15 +27,23 @@
   <p class="paivays" id="yt-tyhja">Yhteystiedot päivitetään pian.</p></div>
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Lähetä viesti</h2>
-    <p class="selite">Jos asia koskee mittausta, kirjoita mukaan raportin tai testin tunnus. Vastaamme sähköpostilla.</p>
-    <p class="selite piilossa" id="y-beta" role="note"><b>Beta-testaus.</b> Kerro viestissä Google-tili (Gmail-osoite), jota käytät Google Playssa, autosi merkki, malli ja vuosimalli sekä OBD-lukulaitteesi. Lisäämme sinut testaajaksi ja lähetämme liittymislinkin sähköpostiisi. Testaaminen on beta-vaiheessa ilmaista.</p>
+    <p class="selite" data-ei-beta>Jos asia koskee mittausta, kirjoita mukaan raportin tai testin tunnus. Vastaamme sähköpostilla.</p>
+    <div class="piilossa" id="y-beta" role="note"><p class="selite"><b>Beta-testaus.</b> Testaaminen on ilmaista. Tarvitset Android-puhelimen (Android 10 tai uudempi), Google-tilin ja oman OBD-lukulaitteen. Saat liittymislinkin ja ohjeet sähköpostiisi.</p><p class="selite">Emme korvaa lukulaitteen hankintaa, vaikka se ei toimisi autosi tai AKVERIn kanssa. Jos sinulla ei vielä ole lukulaitetta, kysy meiltä ennen ostamista.</p></div>
     <label for="y-nimi">Nimi</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">Sähköposti</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
     <label for="y-aihe">Aihe</label><select id="y-aihe" name="aihe"><option value="Kysymys">Kysymys</option><option value="Mittaus tai raportti">Mittaus tai raportti</option><option value="Yhteistyö">Yhteistyö</option><option value="Tietosuoja">Tietosuoja</option><option value="Beta-testaus" data-beta hidden disabled>Beta-testaus</option></select>
-    <label for="y-tunnus">Raportin tai testin tunnus (valinnainen)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off">
-    <label for="y-viesti">Viesti</label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
+    <div data-ei-beta><label for="y-tunnus">Raportin tai testin tunnus (valinnainen)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off"></div>
+    <div class="piilossa" data-vain-beta>
+      <label for="y-google">Google-tilin sähköpostiosoite (sama tili kuin puhelimen Google Playssa)</label><input id="y-google" name="googleTili" type="email" autocomplete="off" maxlength="160">
+      <label for="y-auto">Auton merkki, malli ja vuosimalli</label><input id="y-auto" name="auto" autocomplete="off" maxlength="160">
+      <label for="y-lukulaite">OBD-lukulaite (merkki ja malli, tai ”ei vielä”)</label><input id="y-lukulaite" name="lukulaite" autocomplete="off" maxlength="160">
+      <label for="y-puhelin">Puhelimen malli (vapaaehtoinen)</label><input id="y-puhelin" name="puhelin" autocomplete="off" maxlength="120">
+      <label for="y-maa">Maa (vapaaehtoinen)</label><input id="y-maa" name="maa" autocomplete="country-name" maxlength="80">
+    </div>
+    <label for="y-viesti"><span data-ei-beta>Viesti</span><span class="piilossa" data-vain-beta>Lisätietoja (vapaaehtoinen)</span></label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
     <div class="vh" aria-hidden="true"><label for="y-www">Jätä tyhjäksi</label><input id="y-www" name="www" tabindex="-1" autocomplete="off"></div>
-    <label class="valinta"><input type="checkbox" id="y-suostumus"> <span>Tietojani saa käyttää viestiin vastaamiseen <a href="/tietosuoja">tietosuojaselosteen</a> mukaisesti.</span></label>
+    <p class="selite piilossa" data-vain-beta><b>Osoitteesi käyttö.</b> Lisäämme ilmoittamasi Google-tilin sähköpostiosoitteen Google Play Consolen testaajaluetteloon, jotta voit asentaa beta-version. Osoite välittyy silloin Googlelle. Nimeäsi, auton tietoja tai viestiäsi emme lähetä Googlelle.</p>
+    <label class="valinta"><input type="checkbox" id="y-suostumus"> <span data-ei-beta>Tietojani saa käyttää viestiin vastaamiseen <a href="/tietosuoja">tietosuojaselosteen</a> mukaisesti.</span><span class="piilossa" data-vain-beta>Olen lukenut yllä olevat tiedot ja <a href="/tietosuoja">tietosuojaselosteen</a>. Google-tilini osoitteen saa lisätä testaajaluetteloon, ja minulle saa lähettää testausta koskevia viestejä.</span></label>
     <p><button class="nappi" type="submit">Lähetä</button></p>
     <div class="ilmoitus" id="y-ilmoitus" role="status"></div>
   </form>

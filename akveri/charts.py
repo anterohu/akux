@@ -53,7 +53,7 @@ def _fi(d=0):
 
 def _png(fig) -> bytes:
     from . import kielet
-    if kielet.nykyinen() != "fi":
+    if kielet.nykyinen() != "fi" or kielet.yksikko() != "km":
         from matplotlib.text import Text
         for teksti in fig.findobj(Text):
             s = teksti.get_text()
@@ -214,7 +214,9 @@ def spread_soc_chart(data: dict, width_mm=174, height_mm=64) -> bytes:
 def trend_chart(points: list[tuple], width_mm=174, height_mm=55) -> bytes:
     """points: (kilometrit, kunto %)"""
     fig, ax = plt.subplots(figsize=(width_mm / 25.4, height_mm / 25.4))
-    xs = [p[0] for p in points]
+    from . import kielet
+    jako = kielet.KM_MAILI if kielet.yksikko() == "mi" else 1   # akselin otsikko (km) muuttuu tekstien mukana
+    xs = [p[0] / jako for p in points]
     ys = [p[1] for p in points]
     ax.plot(xs, ys, color=ACCENT, marker="o", markersize=4, linewidth=1.4)
     ax.set_ylabel("Kunto (%)")

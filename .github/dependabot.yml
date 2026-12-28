@@ -2,8 +2,10 @@
 # työkalusta on julkaistu uusi versio, ja heti, kun siihen on julkaistu tietoturvakorjaus.
 version: 2
 updates:
+  # Julkaisu asentaa aina uusimmat yhteensopivat kirjastot, joten vähimmäisversiota nostetaan vain tarvittaessa.
   - package-ecosystem: pip
     directory: "/"
+    versioning-strategy: increase-if-necessary
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
   - package-ecosystem: gradle

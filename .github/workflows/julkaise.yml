@@ -38,7 +38,7 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          name: akveri-palvelin
+          name: akveri-hallintatyokalu
           run-id: ${{ inputs.ajo }}
           github-token: ${{ github.token }}
       - name: Lue versio
@@ -57,13 +57,14 @@ jobs:
             Sisäinen julkaisu. Asiakkaat asentavat AKVERIn Google Playsta, eikä näitä tiedostoja jaeta asiakkaille.
 
             **Google Play:** AKVERI-${{ env.VERSIO }}.aab ladataan Play Consoleen (Tuotanto → Luo uusi julkaisu).
-            **Windows (omistajalle):** AKVERI-asennus-${{ env.VERSIO }}.exe viedään akveri.fi:n Omat lataukset -kohtaan Hallintatyökalun AKVERI-välilehdeltä.
-            **akveri.fi-palvelin:** akveri-palvelin-${{ env.VERSIO }}.zip viedään palvelimelle Hallintatyökalun AKVERI-välilehdeltä.
+            **Hallintatyökalu:** akveri-${{ env.VERSIO }}.zip viedään kohdasta AKVERI → Päivitys. Se päivittää AKVERI-näkymän ja tuo akveri.fi-palvelimen uuden version pakettilistaan.
+            **Windows (omaan käyttöön):** AKVERI-asennus-${{ env.VERSIO }}.exe.
 
             Ennen julkaisua on ajettu kaikki testit, Windows-asennus ja päivitys oikealla Windows-koneella sekä Android-sovelluksen kokonaistesti emulaattorissa.
           files: |
             AKVERI-*.apk
             AKVERI-*.aab
             AKVERI-asennus-*.exe
-            akveri-palvelin-*.zip
+            akveri-*.zip
+            TARKASTUSRAPORTTI.md
           overwrite_files: true

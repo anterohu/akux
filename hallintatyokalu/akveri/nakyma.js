@@ -141,7 +141,10 @@ async function naytaAkveriNakyma() {
         <tr><th>Vastaa</th><td>${t.vastaa ? '✓ kyllä' : '✗ ei'}</td></tr>
         <tr><th>Versio</th><td>${esc(t.versio || '–')}${t.edellinen ? ` (edellinen ${esc(t.edellinen)} tallessa)` : ''}</td></tr>
         <tr><th>Caddy</th><td>${t.caddy === 'active' ? '✓ käynnissä' : '✗ ' + esc(t.caddy)}</td></tr>
-        <tr><th>Levyn käyttö</th><td>${esc(t.levy)}</td></tr></tbody></table>
+        <tr><th>Levyn käyttö</th><td>${esc(t.levy)}</td></tr>
+        <tr><th>Node.js</th><td>${esc(t.node || 'ei tiedossa')}</td></tr>
+        <tr><th>Automaattiset tietoturvapäivitykset</th><td>${t.autopaivitys === 'kylla' ? '✓ käytössä' : t.autopaivitys === 'ei_tuettu' ? 'ei tuettu tällä käyttöjärjestelmällä' : '✗ ei käytössä. Ne otetaan käyttöön, kun päivität palvelimen.'}</td></tr>
+        ${t.uudelleenkaynnistys ? '<tr><th>Uudelleenkäynnistys</th><td>Asennetut päivitykset vaativat palvelinkoneen uudelleenkäynnistyksen. Valitse hiljainen ajankohta: uudelleenkäynnistys katkaisee hetkeksi kaikki koneen palvelut.</td></tr>' : ''}</tbody></table>
         <details><summary>Loki (40 viimeistä riviä)</summary><pre class="vi-tuloste">${esc(t.loki || '')}</pre></details>`;
     } catch (e) { tulos.innerHTML = vaiheetHtml({ ok: false, virhe: e.message }); }
   });

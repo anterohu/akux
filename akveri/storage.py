@@ -25,6 +25,7 @@ def default_data_dir() -> Path:
 
 OLETUSASETUKSET = {
     "kieli": None,  # fi, en tai sv; valitaan ensimmäisellä käynnistyksellä (kielet.py)
+    "matkayksikko": "km",  # km tai mi (mailit): vain näyttö, tiedot tallennetaan kilometreinä (kielet.matkat)
     # Käyttötapa: "henkilo" (yksityinen käyttö, raportissa ei yrityksen tietoja) tai "yritys". Tyhjä = ei valittu
     # (aiemmat asennukset: yrityksen tiedot näkyvät, jos ne on täytetty).
     "kaytto": "",

@@ -106,7 +106,7 @@ class UsbBridge(private val context: Context) {
                 return
             }
             val all = drivers()
-            if (all.isEmpty()) throw IOException("Lukulaitetta ei löydy. Kytke lukulaite puhelimeen USB-C-sovittimella.")
+            if (all.isEmpty()) throw IOException("Lukulaitetta ei löydy. Kytke lukulaite puhelimeen OTG-sovittimella.")
             val driver = all.firstOrNull { name.endsWith("%04X:%04X".format(it.device.vendorId, it.device.productId)) }
                 ?: all.first()
             if (!usb.hasPermission(driver.device)) {

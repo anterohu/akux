@@ -93,6 +93,50 @@ def desimaalit(teksti, kieli: str | None = None):
     return teksti
 
 
+# Matkan yksikkö (asetus): kilometrit tai mailit. Ohjelma laskee ja tallentaa aina kilometreinä, ja muunnos tehdään vasta
+# näytettävään tekstiin, joten myös aiempien mittausten huomiot ja raportit näkyvät valitussa yksikössä. Sama muunnos on
+# käyttöliittymässä (web/kaannos.js).
+YKSIKOT = ("km", "mi")
+KM_MAILI = 1.609344
+_yksikko = "km"
+_LUKU = r"\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
+_KMH_RX = re.compile(r"(\d+)(?:–(\d+))? km/h")
+_WH_RX = re.compile(rf"({_LUKU}) Wh/km")
+_KM_RX = re.compile(rf"(\b(?:noin|about|around|approximately|cirka|ungefär|omkring) )?(?<![\d.,])({_LUKU})[ \u00a0]km(:n)?(?![\w/²])")
+
+
+def aseta_yksikko(yksikko: str | None):
+    global _yksikko
+    _yksikko = yksikko if yksikko in YKSIKOT else "km"
+
+
+def yksikko() -> str:
+    return _yksikko
+
+
+def _muunna(luku: str, kerroin: float, pyorista: bool = False) -> str:
+    puhdas = re.sub(r"[ \u00a0\u202f]", "", luku)
+    erotin = "," if "," in puhdas else "."
+    des = len(puhdas.split(erotin)[1]) if erotin in puhdas else 0
+    arvo = float(puhdas.replace(",", ".")) * kerroin
+    if pyorista:
+        arvo = round(arvo, -3)
+    return f"{arvo:,.{des}f}".replace(".", "\0").replace(",", " ").replace("\0", erotin)
+
+
+def matkat(teksti):
+    """Kilometrit maileiksi, jos asetuksissa on valittu mailit. Likimääräinen tasaluku (noin 320 000 km) pyöristetään."""
+    if _yksikko != "mi" or not isinstance(teksti, str) or "km" not in teksti:
+        return teksti
+
+    def km(m):
+        tasaluku = bool(m[1]) and re.sub(r"\D", "", m[2]).endswith("0000")
+        return (m[1] or "") + _muunna(m[2], 1 / KM_MAILI, tasaluku) + (" mailin" if m[3] else " mi")
+    s = _KMH_RX.sub(lambda m: _muunna(m[1], 1 / KM_MAILI) + ("–" + _muunna(m[2], 1 / KM_MAILI) if m[2] else "") + " mph", teksti)
+    s = _WH_RX.sub(lambda m: _muunna(m[1], KM_MAILI) + " Wh/mi", s)
+    return _KM_RX.sub(km, s).replace("(km)", "(mi)")
+
+
 def t(teksti, kieli: str | None = None):
     """Kääntää tekstin: ensin koko teksti, sitten lause kerrallaan. Merkin genetiivi (Kian, Audin…) käsitellään
     sanaston muodon "Teslan" kautta. Englanniksi desimaalipilkku muutetaan pisteeksi."""
@@ -100,14 +144,14 @@ def t(teksti, kieli: str | None = None):
         return teksti
     kieli = kieli or nykyinen()
     if kieli == "fi":
-        return teksti
+        return matkat(teksti)
     m = _MERKKI_RX.search(teksti)
     if m:
         merkki = MERKIT[m.group(1)]
         tulos = _t(_MERKKI_RX.sub("Teslan", teksti), kieli).replace("Tesla", merkki)
     else:
         tulos = _t(teksti, kieli)
-    return desimaalit(tulos, kieli)
+    return matkat(desimaalit(tulos, kieli))
 
 
 def _t(teksti, kieli):
@@ -147,7 +191,7 @@ _TAGI_RX = re.compile(r"(<[^>]+>)")
 def t_html(teksti, kieli: str | None = None):
     """Kääntää HTML-merkintää sisältävän tekstin osissa samoin kuin selain tekstisolmuina (merkinnät säilyvät)."""
     if not isinstance(teksti, str) or (kieli or nykyinen()) == "fi":
-        return teksti
+        return matkat(teksti)
     if "<" not in teksti:
         return t(teksti, kieli)
     if teksti.strip() in _kaannos(kieli or nykyinen())[0]:

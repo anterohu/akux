@@ -29,7 +29,7 @@ OHJE = [
             ("ol", [
                 "Avaa <b>Asetukset</b> ja valitse käyttötapa. Yksityisessä käytössä raporttiin tulee nimesi, yrityksellä yrityksen tiedot ja logo.",
                 ("Kytke lukulaite auton diagnostiikkaliittimeen ja USB-kaapelilla tietokoneeseen. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista.", PC),
-                ("Kytke lukulaite auton diagnostiikkaliittimeen. USB-lukulaitteen (esimerkiksi OBDLink EX) kanssa tarvitaan USB-C-sovitin (OTG). Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista.", AND),
+                ("Kytke lukulaite auton diagnostiikkaliittimeen. USB-lukulaitteen (esimerkiksi OBDLink EX) kanssa tarvitaan OTG-sovitin. Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista.", AND),
                 "Herätä auto ja paina <b>Yleiskuva</b>-sivulla <b>Yhdistä autoon</b>.",
                 "Lisää auto. Ohjelma lukee valmistenumeron autosta ja tunnistaa mallin.",
                 "Tee autolle pikatarkastus. Sen jälkeen voit tehdä kapasiteettimittauksen.",
@@ -48,6 +48,8 @@ OHJE = [
                 "<b>Kokeelliset lukulaitteet:</b> muut OBDLink-mallit (MX+, LX, SX ja MX), Vgate vLinker -mallit (FS, MC, FD, MS ja BM), "
                 "ELS27 sekä ELM327-yhteensopivat lukulaitteet. Ne käyttävät samoja komentoja, mutta niillä ei ole vielä tehty "
                 "riittävästi mittauksia oikeilla autoilla. Kokeellisen lukulaitteen sopivuus ja kunto ovat käyttäjän vastuulla.",
+                "<b>Hankinta:</b> lukulaite ja kaapelit hankitaan itse. Emme vastaa niiden toimivuudesta autosi, laitteesi tai "
+                "sovelluksen kanssa emmekä korvaa hankintakuluja. Tarkista ennen hankintaa, että automallisi on tuettu.",
                 "<b>Halvat ELM327-kopiot</b> eivät yleensä pysy Teslan väylän tahdissa, koska niissä ei ole STN-piirin suodatusta. "
                 "Kopio voi myös ilmoittaa itsestään väärää tietoa. Kyselyihin vastaavissa merkeissä (Hyundai, Kia, Nissan, "
                 "Volkswagen-konserni ja MG) ne toimivat paremmin, mutta laatu vaihtelee paljon.",
@@ -68,7 +70,7 @@ OHJE = [
             ]),
             ("ol", [
                 ("Kytke sovitin auton liitäntään ja tietokoneeseen.", PC),
-                ("Kytke sovitin auton liitäntään. USB-sovitin kytketään puhelimeen USB-C-sovittimella (OTG). Kun Android kysyy, saako AKVERI käyttää sovitinta, valitse <b>Salli</b>.", AND),
+                ("Kytke sovitin auton liitäntään. USB-sovitin kytketään puhelimeen OTG-sovittimella. Kun Android kysyy, saako AKVERI käyttää sovitinta, valitse <b>Salli</b>.", AND),
                 "Herätä auto. Teslassa riittää oven avaaminen tai ilmastoinnin käynnistys auton sovelluksesta. Muissa merkeissä kytke auto päälle (READY) tai virta päälle. Sovitin saa virtaa vain, kun auto on hereillä.",
                 "Valitse <b>Yleiskuva</b>-sivulla sovitin ja tarvittaessa auton malli ja paina <b>Yhdistä autoon</b>.",
                 "Odota, että <b>Yhteystesti</b> näyttää kaikki tarvittavat tiedot vihreinä. Tämä kestää yleensä muutaman sekunnin.",
@@ -391,7 +393,7 @@ OHJE = [
             ("p", "Android-sovelluksella koko mittauksen voi tehdä pelkällä puhelimella tai tabletilla. Sovelluksessa "
                   "on samat toiminnot, mittaukset ja raportit kuin tietokoneohjelmassa. Krediitit ostetaan sovelluksessa."),
             ("ul", [
-                "USB-sovitin (EX) kytketään puhelimeen USB-C-sovittimella (OTG). Bluetooth-sovitin (MX+, LX) paritetaan puhelimen Bluetooth-asetuksista.",
+                "USB-sovitin (EX) kytketään puhelimeen OTG-sovittimella. Bluetooth-sovitin (MX+, LX) paritetaan puhelimen Bluetooth-asetuksista.",
                 "Kapasiteettimittauksessa puhelimen on oltava laturissa koko mittauksen ajan.",
             ]),
         ],
@@ -400,18 +402,18 @@ OHJE = [
         "id": "puhelin", "otsikko": "Puhelimen käyttö", "alusta": AND,
         "osat": [
             ("ol", [
-                "<b>USB:</b> kytke lukulaite (suositus OBDLink EX) auton diagnostiikkaliittimeen ja USB-C-sovittimella (OTG) puhelimeen. Kun Android kysyy, saako AKVERI käyttää sovitinta, valitse <b>Salli</b>.",
+                "<b>USB:</b> kytke lukulaite (suositus OBDLink EX) auton diagnostiikkaliittimeen ja OTG-sovittimella puhelimeen. Kun Android kysyy, saako AKVERI käyttää sovitinta, valitse <b>Salli</b>.",
                 "<b>Bluetooth:</b> kytke lukulaite autoon ja muodosta pari puhelimen Bluetooth-asetuksista. Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus kysyy.",
                 "Paina <b>Yleiskuva</b>-sivulla <b>Yhdistä autoon</b>.",
             ]),
             ("ul", [
                 "Mittauksen aikana ilmoitusalueella näkyy merkintä <b>AKVERI mittaa</b>. Mittaus jatkuu, vaikka näyttö sammuu tai vaihdat toiseen sovellukseen.",
-                "Kapasiteettimittaus kestää 8–14 tuntia, joten puhelimen on oltava laturissa. Bluetooth-sovittimen kanssa puhelimen voi pitää suoraan laturissa. Koska EX käyttää puhelimen USB-C-portin, tarvitaan sen kanssa OTG-sovitin, jossa on latausportti (USB-C-hubi, jossa lataus läpi eli PD).",
+                "Kapasiteettimittaus kestää 8–14 tuntia, joten puhelimen on oltava laturissa. Bluetooth-sovittimen kanssa puhelimen voi pitää suoraan laturissa. Koska EX käyttää puhelimen USB-portin, tarvitaan sen kanssa OTG-sovitin, jossa on latausportti (USB-C-hubi, jossa lataus läpi eli PD).",
                 "Raportit ja mittaustiedostot tallentuvat puhelimen <b>Lataukset/AKVERI</b>-kansioon, josta ne voi jakaa sähköpostilla tai viestillä.",
-                "Jos puhelimessa on micro-USB-liitäntä, käytä micro-USB-OTG-sovitinta. Jos puhelin ei tue USB-laitteita (OTG), käytä Bluetooth-sovitinta (MX+ tai LX).",
+                "OTG-sovittimen pitää sopia puhelimen liitäntään (USB-C tai micro-USB). Jos puhelin ei tue USB-laitteita (OTG), käytä Bluetooth-sovitinta (MX+ tai LX).",
                 "Pitkissä mittauksissa salli AKVERIn toimia taustalla: valitse puhelimen virransäästöasetuksista AKVERI ja Älä optimoi (tai Rajoittamaton). Muuten virransäästö voi pysäyttää mittauksen esimerkiksi yön aikana. AKVERI muistuttaa tästä mittausta aloitettaessa.",
             ]),
-            ("note", "Kaikki USB-C-sovittimet eivät välitä dataa ja latausvirtaa yhtä aikaa. Valitse OTG-tuettu sovitin, jossa on PD-latausportti. Jos EX ei näy, kokeile toista sovitinta tai kaapelia. Lyhyeen pikatarkastukseen riittää tavallinen OTG-sovitin."),
+            ("note", "Kaikki OTG-sovittimet eivät välitä dataa ja latausvirtaa yhtä aikaa. Valitse OTG-tuettu sovitin, jossa on PD-latausportti. Jos EX ei näy, kokeile toista sovitinta tai kaapelia. Lyhyeen pikatarkastukseen riittää tavallinen OTG-sovitin."),
         ],
     },
     {
@@ -432,7 +434,7 @@ OHJE = [
                 "<b>Bluetooth-lukulaite</b> pysyy yhteydessä, kun laite on muutaman metrin päässä autosta. Lukulaitteen "
                 "omaa virransäästöä ei tarvitse kytkeä pois: yhtäjaksoinen tiedonsiirto pitää sen hereillä. Jos yhteys "
                 "katkeaa, AKVERI yhdistää uudelleen, ja mittaus jatkuu, kun yhteys palaa.",
-                ("<b>USB-lukulaite</b> varaa puhelimen USB-C-portin. Käytä OTG-sovitinta, jossa on latausportti (PD), jotta "
+                ("<b>USB-lukulaite</b> varaa puhelimen USB-portin. Käytä OTG-sovitinta, jossa on latausportti (PD), jotta "
                  "puhelin latautuu mittauksen aikana.", AND),
             ]),
             ("note", "Jos AKVERI suljetaan kesken mittauksen, sovellus kertoo siitä seuraavan kerran avattaessa. Kapasiteettimittausta "

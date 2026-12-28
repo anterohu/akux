@@ -18,6 +18,8 @@ const { json, Virhe, lueJson, ipOsoite, puhdista, yksiRivi, vakioaikainenVertail
 const kirjanpitoraportti = require('./kirjanpitoraportti');
 const { osoiteOsasta } = require('./posti');
 const kayttajat = require('./kayttajat');
+const { luoTestaajat, BETA_AIHE } = require('./testaajat');
+const vastauspohjat = require('./vastauspohjat');
 const KIELTEN_NIMET = { fi: 'suomi', en: 'englanti', sv: 'ruotsi' };
 const { normalisoiTunnus, muotoileTunnus, MITTAUSTYYPIT, OLETUSHINNAT, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, VERSIO_RE, vertaaVersioita } = require('./sovellus');
 
@@ -46,6 +48,12 @@ function salasanaKelpaa(s) {
   return '';
 }
 
+// Lomakkeen aiheet tallennetaan suomeksi. Vastauksen otsikossa aihe on asiakkaan kielellä.
+const AIHEET = (() => {
+  const { TEKSTIT } = require('../sivut');
+  const fi = TEKSTIT.yhteystiedot.fi.aiheet;
+  return Object.fromEntries(['en', 'sv'].map(k => [k, Object.fromEntries(fi.map((a, i) => [a, TEKSTIT.yhteystiedot[k].aiheet[i]]))]));
+})();
 const HUOLTOTILAT = ['pois', 'sivusto', 'kaikki'];
 const HUOLTOVIESTI = 'Palvelu on tilapäisesti huollossa. Palaamme pian.';
 
@@ -54,6 +62,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   const istunnot = new Map();
   const sallitut = ipraja.jasenna(env.HALLINTA_SALLITUT_IP || '');
   const asetukset = () => varasto.get('asetukset');
+  const testaajat = luoTestaajat({ varasto, nyt, postitus });
   // Omat lataukset (esim. Windows-versio). Tuotannossa tietokansion ulkopuolella (AKVERI_LATAUKSET), koska tiedostot ovat suuria.
   const latauskansio = path.resolve(env.AKVERI_LATAUKSET || path.join(varasto.kansio, 'lataukset'));
   let alustus = null; // { salaisuus, salasanaTiiviste, nimi, sahkoposti, vanhenee } — kesken oleva käyttöönotto (alkutunnus tai kutsu)
@@ -148,6 +157,17 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   }
 
   // ------------------------------------------------------------ näkymät
+  // Hallinnassa muokattu asiakirja korvaa oletustekstin, joten ohjelman päivityksessä tulleet uudet kohdat eivät näy sivulla.
+  // Kertoo, mistä muokatuista teksteistä puuttuu lukulaitteen hankinta tai beta-testaajan osoitteen välittäminen Googlelle.
+  const ASIAKIRJAN_KOHDAT = [
+    ['ehdot', { fi: /ei myy lukulaitteita/, en: /does not sell readers/, sv: /säljer inte läsare/ }, 'Lukulaitteen hankinta'],
+    ['tietosuoja', { fi: /Google Play Console/, en: /Google Play Console/, sv: /Google Play Console/ }, 'Beta-testaajat ja osoitteen välittäminen Googlelle']
+  ];
+  function puuttuvatKohdat() {
+    const omat = julkisetAsetukset().asiakirjat;
+    return ASIAKIRJAN_KOHDAT.flatMap(([tyyppi, kuviot, kohta]) => ASIAKIRJAKIELET.filter(k => omat[tyyppi][k] && !kuviot[k].test(omat[tyyppi][k].teksti))
+      .map(kieli => ({ tyyppi, kieli, kohta })));
+  }
   function yhteenveto() {
     const testit = Object.values(varasto.get('testit'));
     const ostot = Object.values(varasto.get('ostot'));
@@ -167,7 +187,11 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       hyvityspyynnot: testit.filter(t => t.hyvityspyynto && t.hyvityspyynto.tila === 'avoin').length,
       ostot30: ostot.filter(o => Date.parse(o.aika) > kk && !o.testiosto).length,
       testiostot30: ostot.filter(o => Date.parse(o.aika) > kk && o.testiosto).length,
-      uudetViestit: Object.values(varasto.get('viestit')).filter(v => !v.kasitelty).length,
+      uudetViestit: Object.values(varasto.get('viestit')).filter(v => !v.kasitelty && v.aihe !== BETA_AIHE).length,
+      uudetIlmoitukset: sovellus.palautteet().filter(p => !p.kasitelty).length,
+      beta: testaajat.maarat(),
+      postiKaytossa: !!(postitus && postitus.kaytossa()),
+      puuttuvatKohdat: puuttuvatKohdat(),
       tietoturva: valvonta ? valvonta.yhteenveto() : null,
       hylly: sovellus.maksutonJakso(),
       esittelyKaikille: asetukset().esittelyKaikille === true,
@@ -233,6 +257,11 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (!osoite) throw new Virhe('Anna sähköpostiosoite.');
     return Object.entries(varasto.get('viestit')).filter(([, v]) => String(v.sahkoposti || '').toLowerCase() === osoite);
   }
+  // Kaikki sähköpostiosoitteella löytyvät henkilötiedot: yhteydenotot, ongelmailmoitukset ja beta-testaajan tiedot
+  function ilmoituksetOsoitteella(kysely) {
+    const osoite = String(kysely.get('sahkoposti') || '').trim().toLowerCase();
+    return sovellus.palautteet().filter(p => String(p.sahkoposti || '').toLowerCase() === osoite);
+  }
   function poistaRaportinTiedot(tunnus, body) {
     const x = haeTesti(tunnus);
     const syy = yksiRivi(puhdista(body.syy, 200));
@@ -242,6 +271,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     return testiRiviAuki(x);
   }
   // Säilytysajat, ajetaan ajastettuna: yhteydenotot puoli vuotta käsittelyn jälkeen ja viimeistään 2 vuotta,
+  // beta-testaajat puoli vuotta lopettamisesta ja viimeistään 2 vuotta ilmoittautumisesta,
   // hyvityspyyntöjen tekstit 2 vuotta, raportit 10 vuotta.
   const KASITELTY_SAILYTYS = 183 * 86400000;
   function sailytysajat() {
@@ -260,7 +290,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     }
     if (viestit) varasto.tallenna('viestit');
     if (raportit || pyynnot) varasto.tallenna('testit');
-    return { viestit, raportit, pyynnot };
+    return { viestit, raportit, pyynnot, testaajat: testaajat.siivoa() };
   }
 
   function testit(kysely) {
@@ -308,6 +338,27 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   function ostot() {
     return Object.values(varasto.get('ostot')).sort((a, b) => String(b.aika).localeCompare(String(a.aika))).slice(0, 500);
   }
+  // Asiakkaat-näkymä: yhteydenotot ja sovelluksen ongelmailmoitukset samassa listassa. Beta-ilmoittautumiset ovat omassa näkymässään.
+  function asiakkaat() {
+    const v = Object.entries(varasto.get('viestit')).filter(([, x]) => x.aihe !== BETA_AIHE).map(([id, x]) => ({ laji: 'viesti', id, aika: x.aika, nimi: x.nimi, sahkoposti: x.sahkoposti,
+      aihe: x.aihe, testitunnus: x.testitunnus || '', kieli: x.kieli || 'fi', teksti: x.viesti, kasitelty: !!x.kasitelty, vastaukset: x.vastaukset || [] }));
+    const p = sovellus.palautteet().map(x => ({ laji: 'ilmoitus', id: x.id, aika: new Date(x.aika).toISOString(), nimi: '', sahkoposti: x.sahkoposti || '', aihe: 'Ongelmailmoitus',
+      kieli: x.kieli || 'fi', teksti: x.kuvaus, kasitelty: !!x.kasitelty, vastaukset: x.vastaukset || [], auto: [x.merkki, x.malli].filter(Boolean).join(' '),
+      mittaus: [x.mittaustyyppi, x.tila].filter(Boolean).join(', '), versio: x.versio || '', laite: x.laite || '', liite: !!x.liite, kuva: !!x.kuva }));
+    return { rivit: [...v, ...p].sort((a, b) => Number(a.kasitelty) - Number(b.kasitelty) || b.aika.localeCompare(a.aika)).slice(0, 1000),
+      vastauspohjat, postiKaytossa: !!(postitus && postitus.kaytossa()) };
+  }
+  // Vastaus sähköpostilla: sama käsittely viestille ja ongelmailmoitukselle
+  const RE_AIHE = { fi: 'ilmoituksesi', en: 'your report', sv: 'din rapport' };
+  async function lahetaVastaus(osoite, otsikko, body) {
+    const teksti = puhdista(body.teksti, 5000);
+    if (!teksti.trim()) throw new Virhe('Kirjoita vastaus.');
+    if (!osoite) throw new Virhe('Asiakas ei antanut sähköpostiosoitetta, joten hänelle ei voi vastata.', 409);
+    if (!postitus || !postitus.kaytossa()) throw new Virhe('Sähköpostia ei ole asetettu. Aseta se kohdassa Sivusto ja ehdot → Sähköposti.', 409);
+    try { await postitus.omaViesti(osoite, otsikko, teksti); }
+    catch (e) { throw new Virhe('Vastauksen lähetys epäonnistui: ' + e.message, 502); }
+    return teksti;
+  }
   function viestit() { return Object.entries(varasto.get('viestit')).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.aika.localeCompare(a.aika)).slice(0, 500); }
 
   // Hallinnassa muokattavat asetukset
@@ -339,6 +390,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       maksuton: a.maksuton === true,
       esittelyKaikille: a.esittelyKaikille === true,
       betaHaku: a.betaHaku === true,
+      betaLinkki: a.betaLinkki || '',
       betaVaihe: a.betaVaihe !== false,
       myyntiTestitileille: a.myyntiTestitileille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
@@ -397,6 +449,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (body.esittelyKaikille !== undefined) a.esittelyKaikille = body.esittelyKaikille === true;
     // Beta-testaajahaku: yhteydenottolomakkeelle aihe ja ohje beta-testiin ilmoittautumiseen
     if (body.betaHaku !== undefined) a.betaHaku = body.betaHaku === true;
+    // Google Playn liittymislinkki beta-testaajien ohjeviestiin
+    if (body.betaLinkki !== undefined) a.betaLinkki = testaajat.tarkistaLinkki(body.betaLinkki);
     // Beta-vaihe (erillään myynnistä): raporttiin BETA-merkintä ja jokaisesta mittauksesta kehitystiedosto. Oletuksena päällä.
     if (body.betaVaihe !== undefined) a.betaVaihe = body.betaVaihe === true;
     if (body.myyntiTestitileille !== undefined) a.myyntiTestitileille = body.myyntiTestitileille === true;
@@ -528,6 +582,13 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     const aihe = yksiRivi(puhdista(body.aihe, 60));
     const testitunnus = normalisoiTunnus(body.testitunnus || '').slice(0, 12);
     const kieli = ['en', 'sv'].includes(body.kieli) ? body.kieli : 'fi'; // sivun kieli: vastaus samalla kielellä
+    if (aihe === BETA_AIHE) {
+      if (rajoitin.kayta('viesti:' + ipOsoite(req, env), 5, 3600000)) throw new Virhe({ fi: 'Liian monta viestiä. Yritä myöhemmin uudelleen.', en: 'Too many messages. Please try again later.', sv: 'För många meddelanden. Försök igen senare.' }[kieli], 429);
+      const t = testaajat.ilmoittaudu(body, kieli);
+      // Ilmoituksessa ei ole henkilötietoja: testaajan tiedot luetaan hallinnasta.
+      if (t.uusi && postitus) postitus.ilmoitaTaustalla('AKVERI: uusi beta-testaaja', `Uusi beta-testaaja on ilmoittautunut. Uusia ilmoittautumisia on nyt ${testaajat.maarat().uusia}.\n\nLisää testaaja Google Playhin ja lähetä ohjeet: ${String(env.JULKINEN_OSOITE || 'https://akveri.fi').replace(/\/+$/, '')}/hallinta → Beta-testaajat.\n`);
+      return { ok: true };
+    }
     if (!nimi || !teksti) throw new Virhe('Täytä nimi ja viesti.');
     if (!SAHKOPOSTI.test(sahkoposti)) throw new Virhe('Tarkista sähköpostiosoite.');
     if (body.suostumus !== true) throw new Virhe('Hyväksy tietojen käyttö viestiin vastaamiseen.');
@@ -536,7 +597,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (Object.keys(v).length >= 5000) throw new Virhe('Viestien vastaanotto on hetkellisesti täynnä. Lähetä viesti sähköpostilla.', 503);
     v[crypto.randomBytes(8).toString('hex')] = { aika: new Date(nyt()).toISOString(), nimi, sahkoposti, aihe, testitunnus, kieli, viesti: teksti, kasitelty: false };
     varasto.tallenna('viestit');
-    if (postitus) postitus.ilmoitaTaustalla(`AKVERI: uusi yhteydenotto${aihe ? ' (' + aihe + ')' : ''}`, `Lähettäjä: ${nimi} <${sahkoposti}>\n${kieli !== 'fi' ? 'Kieli: ' + KIELTEN_NIMET[kieli] + '\n' : ''}${testitunnus ? 'Raportti: ' + muotoileTunnus(testitunnus) + '\n' : ''}\n${teksti}\n\nVastaa viestiin akveri.fi/hallinta → Viestit.\n`);
+    if (postitus) postitus.ilmoitaTaustalla(`AKVERI: uusi yhteydenotto${aihe ? ' (' + aihe + ')' : ''}`, `Lähettäjä: ${nimi} <${sahkoposti}>\n${kieli !== 'fi' ? 'Kieli: ' + KIELTEN_NIMET[kieli] + '\n' : ''}${testitunnus ? 'Raportti: ' + muotoileTunnus(testitunnus) + '\n' : ''}\n${teksti}\n\nVastaa viestiin akveri.fi/hallinta → Asiakkaat.\n`);
     return { ok: true };
   }
 
@@ -602,6 +663,18 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (m && req.method === 'POST') return json(res, 200, m[2] === 'hyvita' ? hyvita(m[1], body) : m[2] === 'mitatoi' ? mitatoi(m[1], body) : m[2] === 'poista-tiedot' ? poistaRaportinTiedot(m[1], body) : m[2] === 'poista-suorittaja' ? poistaSuorittaja(m[1]) : hylkaaHyvityspyynto(m[1], body));
       if (p === '/ostot' && req.method === 'GET') return json(res, 200, { ostot: ostot() });
       if (p === '/viestit' && req.method === 'GET') return json(res, 200, { viestit: viestit() });
+      if (p === '/asiakkaat' && req.method === 'GET') return json(res, 200, asiakkaat());
+      // Beta-testaajat
+      if (p === '/testaajat' && req.method === 'GET') return json(res, 200, testaajat.lista());
+      if (p === '/testaajat/google' && req.method === 'GET') return json(res, 200, { tilit: testaajat.googleTilit(kysely.get('vain') || '') });
+      if (p === '/testaajat/kopioitu' && req.method === 'POST') return json(res, 200, testaajat.merkitseKopioiduiksi(body.idt));
+      if (p === '/testaajat/siirra' && req.method === 'POST') return json(res, 200, testaajat.siirraViesteista());
+      if (p === '/testaajat/paata' && req.method === 'POST') return json(res, 200, testaajat.paataTestaus());
+      if (p === '/testaajat/viestipohja' && req.method === 'PUT') return json(res, 200, { viestipohjat: testaajat.tallennaViestipohja(body) });
+      m = /^\/testaajat\/([a-f0-9]{16})(\/laheta)?$/.exec(p);
+      if (m && m[2] && req.method === 'POST') return json(res, 200, await testaajat.laheta(m[1], body.tyyppi));
+      if (m && !m[2] && req.method === 'POST') return json(res, 200, testaajat.muokkaa(m[1], body));
+      if (m && !m[2] && req.method === 'DELETE') return json(res, 200, testaajat.poista(m[1]));
       // Anonyymi mittausaineisto (ohjelmiston kehittämiseen): ladataan hallinnasta CSV-tiedostona
       if (p === '/tilasto' && req.method === 'GET') return json(res, 200, { rivit: sovellus.tilasto() });
       if (p === '/kokemukset' && req.method === 'GET') return json(res, 200, { rivit: sovellus.kokemukset() });
@@ -612,7 +685,13 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         const tiliHaku = String(kysely.get('tili') || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
         return json(res, 200, { palautteet: sovellus.palautteet(tiliHaku || undefined) });
       }
-      m = /^\/palautteet\/([A-Za-z0-9]{8,20})(\/liite|\/kuva|\/kasitelty)?$/.exec(p);
+      m = /^\/palautteet\/([A-Za-z0-9]{8,20})(\/liite|\/kuva|\/kasitelty|\/vastaa)?$/.exec(p);
+      if (m && m[2] === '/vastaa' && req.method === 'POST') {
+        const r = sovellus.palautteet().find(x => x.id === m[1]);
+        if (!r) throw new Virhe('Ilmoitusta ei löytynyt.', 404);
+        sovellus.kirjaaPalautteenVastaus(r.id, await lahetaVastaus(r.sahkoposti, 'AKVERI: ' + RE_AIHE[r.kieli || 'fi'], body));
+        return json(res, 200, { ok: true });
+      }
       if (m && !m[2] && req.method === 'DELETE') return json(res, 200, sovellus.muokkaaPalautetta(m[1], { poista: true }));
       if (m && m[2] === '/kasitelty' && req.method === 'POST') return json(res, 200, sovellus.muokkaaPalautetta(m[1], { kasitelty: !!(body && body.kasitelty) }));
       if (m && m[2] === '/liite' && req.method === 'GET') {
@@ -650,23 +729,22 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         return fs.createReadStream(polku).pipe(res);
       }
       // Tietosuoja: yhteydenotot lähettäjän sähköpostiosoitteella (vienti tai kaikkien poisto)
-      if (p === '/tietosuoja/viestit' && req.method === 'GET') return json(res, 200, { viestit: viestitOsoitteella(kysely).map(([id, v]) => ({ id, ...v })) });
+      if (p === '/tietosuoja/viestit' && req.method === 'GET') return json(res, 200, { viestit: viestitOsoitteella(kysely).map(([id, v]) => ({ id, ...v })), ongelmailmoitukset: ilmoituksetOsoitteella(kysely), testaajat: testaajat.osoitteella(kysely.get('sahkoposti')) });
       if (p === '/tietosuoja/viestit' && req.method === 'DELETE') {
         const loydetyt = viestitOsoitteella(kysely);
         for (const [id] of loydetyt) delete varasto.get('viestit')[id];
         varasto.tallenna('viestit');
-        return json(res, 200, { ok: true, poistettu: loydetyt.length });
+        const ilmoitukset = ilmoituksetOsoitteella(kysely);
+        for (const x of ilmoitukset) sovellus.muokkaaPalautetta(x.id, { poista: true });
+        const betat = testaajat.osoitteella(kysely.get('sahkoposti')).map(x => x.googleTili).filter(Boolean);
+        return json(res, 200, { ok: true, poistettu: loydetyt.length + ilmoitukset.length + testaajat.poistaOsoitteella(kysely.get('sahkoposti')), googleTilit: betat });
       }
       m = /^\/viestit\/([a-f0-9]{16})$/.exec(p);
       if (m && req.method === 'POST') { const v = varasto.get('viestit')[m[1]]; if (!v) throw new Virhe('Viestiä ei löydy.', 404); v.kasitelty = body.kasitelty !== false; v.kasiteltyAika = v.kasitelty ? new Date(nyt()).toISOString() : null; varasto.tallenna('viestit'); return json(res, 200, { ok: true }); }
       const mv = /^\/viestit\/([a-f0-9]{16})\/vastaa$/.exec(p);
       if (mv && req.method === 'POST') {
         const v = varasto.get('viestit')[mv[1]]; if (!v) throw new Virhe('Viestiä ei löydy.', 404);
-        const teksti = puhdista(body.teksti, 5000);
-        if (!teksti.trim()) throw new Virhe('Kirjoita vastaus.');
-        if (!postitus || !postitus.kaytossa()) throw new Virhe('Sähköpostia ei ole asetettu. Aseta se kohdassa Sivusto ja ehdot → Sähköposti.', 409);
-        try { await postitus.omaViesti(v.sahkoposti, 'Re: AKVERI' + (v.aihe ? ': ' + v.aihe : ''), teksti); }
-        catch (e) { throw new Virhe('Vastauksen lähetys epäonnistui: ' + e.message, 502); }
+        const teksti = await lahetaVastaus(v.sahkoposti, 'Re: AKVERI' + (v.aihe ? ': ' + (AIHEET[v.kieli] && AIHEET[v.kieli][v.aihe] || v.aihe) : ''), body);
         v.vastaukset = [...(v.vastaukset || []), { aika: new Date(nyt()).toISOString(), teksti }].slice(-20); v.kasitelty = true; v.kasiteltyAika = new Date(nyt()).toISOString();
         varasto.tallenna('viestit');
         return json(res, 200, { ok: true });

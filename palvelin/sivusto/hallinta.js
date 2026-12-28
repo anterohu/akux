@@ -203,12 +203,249 @@
     var p = $('#huolto-nyt'); p.textContent = 'Nyt: ' + HUOLTO_KUVAUS[h.tila] + (h.muutettu ? ' Muutettu ' + aika(h.muutettu) + '.' : '');
     p.className = 'paivays' + (h.tila === 'pois' ? '' : ' huomio-teksti');
   }
-  document.addEventListener('submit', function (e) {
-    if (e.target && e.target.id === 'palautehaku') { e.preventDefault(); LATAA.tietosuoja(); }
-  });
-  document.addEventListener('click', function (e) {
-    if (e.target && e.target.id === 'palaute-kaikki') { $('#palaute-tili').value = ''; LATAA.tietosuoja(); }
-  });
+  // ------------------------------------------------------------ laskurit ja tehtävät
+  function asetaLaskuri(id, n) { var e = $('#' + id); e.textContent = n; e.hidden = !n; e.setAttribute('aria-label', n + ' odottaa'); }
+  function asetaLaskurit(d) {
+    asetaLaskuri('laskuri-asiakkaat', d.uudetViestit + d.uudetIlmoitukset);
+    asetaLaskuri('laskuri-testaajat', d.beta.uusia + d.beta.viesteissa);
+  }
+  function paivitaLaskurit() { api('/yhteenveto').then(asetaLaskurit).catch(function () {}); }
+  function tehtavat(d) {
+    var t = [];
+    if (!d.postiKaytossa) t.push(['Sähköpostia ei ole asetettu: ilmoituksia ei tule, eikä asiakkaille voi vastata.', 'asetukset']);
+    if (d.uudetViestit) t.push(['Viestejä odottaa vastausta: ' + d.uudetViestit + '.', 'asiakkaat']);
+    if (d.uudetIlmoitukset) t.push(['Ongelmailmoituksia odottaa käsittelyä: ' + d.uudetIlmoitukset + '.', 'asiakkaat']);
+    if (d.beta.viesteissa) t.push(['Viesteissä on beta-ilmoittautumisia, jotka voi siirtää testaajiin: ' + d.beta.viesteissa + '.', 'testaajat']);
+    if (d.beta.kopioimatta) t.push(['Beta-testaajia lisättävänä Play Consoleen: ' + d.beta.kopioimatta + '.', 'testaajat']);
+    if (d.beta.ohjeOdottaa) t.push(['Beta-testaajia odottaa ohjeita: ' + d.beta.ohjeOdottaa + '.', 'testaajat']);
+    (d.puuttuvatKohdat || []).forEach(function (p) {
+      t.push([(p.tyyppi === 'ehdot' ? 'Muokatuista käyttöehdoista' : 'Muokatusta tietosuojaselosteesta') + ' (' + KIELINIMI[p.kieli] + ') puuttuu kohta: ' + p.kohta + '. Palauta oletusteksti tai lisää kohta omaan tekstiisi.', 'asetukset']);
+    });
+    return t;
+  }
+  // Leikepöytä: jos selain ei anna kopioida, teksti jää näkyviin valittuna.
+  function kopioi(teksti, kentta) {
+    if (kentta) { kentta.value = teksti; kentta.classList.remove('piilossa'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(teksti).then(function () { return true; }, function () { if (kentta) { kentta.focus(); kentta.select(); } return false; });
+    if (kentta) { kentta.focus(); kentta.select(); }
+    return Promise.resolve(false);
+  }
+  var KIELINIMI = { fi: 'suomi', en: 'englanti', sv: 'ruotsi' };
+
+  // ------------------------------------------------------------ Asiakkaat: viestit ja ongelmailmoitukset
+  var asiakasrivit = [], pohjat = null, postiOk = false;
+  function haeAsiakkaat() {
+    return api('/asiakkaat').then(function (d) {
+      asiakasrivit = d.rivit; pohjat = d.vastauspohjat; postiOk = d.postiKaytossa;
+      $('#as-ei-postia').classList.toggle('piilossa', postiOk);
+      piirraAsiakkaat(); paivitaLaskurit();
+    }).catch(virhe());
+  }
+  function vastauspohja(p, r) {
+    var alku = r.nimi ? pohjat.TERVEHDYS[r.kieli].split('{nimi}').join(r.nimi) : pohjat.TERVEHDYS_ILMAN[r.kieli];
+    return alku + '\n\n' + (p ? p.teksti[r.kieli] + '\n\n' : '\n\n') + pohjat.LOPETUS[r.kieli];
+  }
+  function piirraAsiakkaat() {
+    var suodatin = $('#asiakas-suodatin').value, haku = $('#asiakas-haku').value.trim().toLowerCase();
+    var rivit = asiakasrivit.filter(function (r) {
+      if (haku) { if ([r.nimi, r.sahkoposti, r.teksti, r.auto, r.testitunnus].join(' ').toLowerCase().indexOf(haku) < 0) return false; }
+      return suodatin === 'avoimet' ? !r.kasitelty : !suodatin || r.laji === suodatin;
+    });
+    var lista = tyhjenna($('#asiakaslista'));
+    if (!rivit.length) lista.appendChild(el('p', suodatin === 'avoimet' && !haku ? 'Kaikki on käsitelty.' : 'Ei tuloksia.', 'paivays'));
+    rivit.forEach(function (r) { lista.appendChild(asiakaskortti(r)); });
+  }
+  function asiakaskortti(r) {
+    var viesti = r.laji === 'viesti', polku = (viesti ? '/viestit/' : '/palautteet/') + r.id;
+    var k = el('article', null, 'kortti asiakas' + (r.kasitelty ? ' himmea' : ''));
+    var o = el('div', null, 'asiakas-otsikko');
+    o.appendChild(el('span', viesti ? r.aihe || 'Viesti' : 'Ongelmailmoitus', 'merkki ' + (viesti ? 'ok' : 'varoitus')));
+    o.appendChild(el('b', r.nimi || r.sahkoposti || 'Nimetön'));
+    o.appendChild(el('span', aika(r.aika), 'paivays'));
+    k.appendChild(o);
+    var tiedot = el('p', null, 'paivays');
+    if (r.sahkoposti) { var a = el('a', r.sahkoposti); a.href = 'mailto:' + r.sahkoposti; tiedot.appendChild(a); } else tiedot.appendChild(document.createTextNode('Ei sähköpostiosoitetta'));
+    var lisat = ['Kieli: ' + (KIELINIMI[r.kieli] || r.kieli)];
+    if (r.testitunnus) lisat.push('Raportti: ' + tunnus(r.testitunnus));
+    if (r.auto) lisat.push('Auto: ' + r.auto);
+    if (r.mittaus) lisat.push('Mittaus: ' + r.mittaus);
+    if (r.versio) lisat.push('Versio: ' + r.versio + (r.laite ? ', ' + r.laite : ''));
+    tiedot.appendChild(document.createTextNode(' · ' + lisat.join(' · ')));
+    k.appendChild(tiedot);
+    k.appendChild(el('p', r.teksti, 'viestiteksti'));
+    if (r.liite || r.kuva) {
+      var l = el('p');
+      if (r.liite) { var la = el('a', 'Mittaustiedosto'); la.href = '/api/hallinta/palautteet/' + r.id + '/liite'; l.appendChild(la); }
+      if (r.liite && r.kuva) l.appendChild(document.createTextNode(' · '));
+      if (r.kuva) { var ka = el('a', 'Kuvakaappaus'); ka.href = '/api/hallinta/palautteet/' + r.id + '/kuva'; l.appendChild(ka); }
+      k.appendChild(l);
+    }
+    r.vastaukset.forEach(function (v) { var d = el('details'); d.appendChild(el('summary', 'Vastattu ' + aika(v.aika))); d.appendChild(el('p', v.teksti, 'viestiteksti')); k.appendChild(d); });
+    var muut = r.sahkoposti ? asiakasrivit.filter(function (x) { return x !== r && x.sahkoposti.toLowerCase() === r.sahkoposti.toLowerCase(); }).length : 0;
+    var t = el('div', null, 'toimintorivi'); k.appendChild(t);
+    if (r.sahkoposti && postiOk) t.appendChild(nappi('Vastaa', function () { avaaVastaus(k, r, polku); }));
+    if (muut) t.appendChild(nappi('Saman asiakkaan muut (' + muut + ')', function () { $('#asiakas-suodatin').value = ''; $('#asiakas-haku').value = r.sahkoposti; piirraAsiakkaat(); }));
+    t.appendChild(nappi(r.kasitelty ? 'Avaa uudelleen' : 'Merkitse käsitellyksi', function () { api(polku + (viesti ? '' : '/kasitelty'), { method: 'POST', body: { kasitelty: !r.kasitelty } }).then(haeAsiakkaat).catch(virhe()); }));
+    t.appendChild(nappi('Poista', function () { if (window.confirm(viesti ? 'Poistetaanko viesti pysyvästi?' : 'Poistetaanko ilmoitus ja sen liitteet pysyvästi?')) api(polku, { method: 'DELETE' }).then(haeAsiakkaat).catch(virhe()); }, 'vaara'));
+    return k;
+  }
+  function avaaVastaus(k, r, polku) {
+    if (k.querySelector('.vastaus')) { k.querySelector('.vastaus textarea').focus(); return; }
+    var v = el('div', null, 'vastaus');
+    var s = el('select'); s.setAttribute('aria-label', 'Valmis vastaus');
+    s.appendChild(new Option('Valitse valmis vastaus tai kirjoita oma', ''));
+    pohjat.POHJAT.forEach(function (p) { s.appendChild(new Option(p.nimi, p.id)); });
+    var ta = el('textarea'); ta.rows = 10; ta.maxLength = 5000; ta.value = vastauspohja(null, r); ta.setAttribute('aria-label', 'Vastaus osoitteeseen ' + r.sahkoposti);
+    var viimeksi = ta.value;
+    s.addEventListener('change', function () {
+      // Omaa tekstiä ei korvata kysymättä
+      if (ta.value !== viimeksi && !window.confirm('Korvataanko kirjoittamasi teksti valmiilla vastauksella?')) return;
+      ta.value = viimeksi = vastauspohja(pohjat.POHJAT.filter(function (p) { return p.id === s.value; })[0], r);
+    });
+    var laheta = nappi('Lähetä vastaus', function () {
+      if (ta.value.trim() === vastauspohja(null, r).trim()) return ilmoita('Kirjoita vastaus ennen lähettämistä.', false);
+      laheta.disabled = true;
+      api(polku + '/vastaa', { method: 'POST', body: { teksti: ta.value } }).then(function () { ilmoita('Vastaus lähetetty osoitteeseen ' + r.sahkoposti + '.', true); haeAsiakkaat(); })
+        .catch(function (e) { laheta.disabled = false; virhe()(e); });
+    });
+    v.appendChild(el('p', 'Vastauksen kieli: ' + (KIELINIMI[r.kieli] || r.kieli) + '.', 'paivays'));
+    v.appendChild(s); v.appendChild(ta); v.appendChild(laheta); k.appendChild(v); ta.focus();
+  }
+  function alustaAsiakkaat() {
+    $('#asiakashaku').addEventListener('submit', function (e) { e.preventDefault(); if ($('#asiakas-haku').value.trim() && $('#asiakas-suodatin').value === 'avoimet') $('#asiakas-suodatin').value = ''; piirraAsiakkaat(); });
+    $('#asiakas-suodatin').addEventListener('change', piirraAsiakkaat);
+    $('#palautehaku').addEventListener('submit', function (e) {
+      e.preventDefault();
+      api('/palautteet?tili=' + encodeURIComponent($('#palaute-tili').value.trim())).then(function (d) {
+        taulu($('#palautetaulu'), ['Aika', 'Auto', 'Kuvaus', 'Sähköposti', 'Liitteet', ''], d.palautteet, function (p) {
+          var tr = el('tr'); solu(tr, aika(p.aika)); solu(tr, [p.merkki, p.malli].filter(Boolean).join(' ') || '–');
+          solu(tr, p.kuvaus).style.whiteSpace = 'pre-wrap'; solu(tr, p.sahkoposti || '–');
+          solu(tr, [p.liite ? 'Mittaustiedosto' : '', p.kuva ? 'Kuvakaappaus' : ''].filter(Boolean).join(', ') || '–');
+          solu(tr, '').appendChild(nappi('Poista', function () { if (window.confirm('Poistetaanko ilmoitus ja sen liitteet pysyvästi?')) api('/palautteet/' + p.id, { method: 'DELETE' }).then(function () { tr.remove(); paivitaLaskurit(); }).catch(virhe()); }, 'vaara'));
+          return tr;
+        });
+      }).catch(virhe());
+    });
+  }
+
+  // ------------------------------------------------------------ Beta-testaajat
+  var bt = null, btMuokattu = false;
+  var BT_TILA = { uusi: ['Uusi', 'varoitus'], kutsuttu: ['Kutsuttu', 'ok'], lopettanut: ['Lopettanut', 'neutraali'] };
+  function haeTestaajat() {
+    return api('/testaajat').then(function (d) {
+      bt = d; var m = d.maarat;
+      $('#bt-siirto').classList.toggle('piilossa', !m.viesteissa);
+      $('#bt-siirto-teksti').textContent = 'Viesteissä on aiempia beta-ilmoittautumisia: ' + m.viesteissa + '. Siirrossa Google-tili haetaan viestin tekstistä. Näille testaajille ei ole vielä kerrottu osoitteen välittämisestä Googlelle, joten pyydä heiltä ensin lupa.';
+      $('#bt-tilanne').textContent = 'Uusia ' + m.uusia + ', kutsuttuja ' + m.kutsuttuja + ', lopettaneita ' + m.lopettaneita + '.' + (m.lupaPuuttuu ? ' Lupa puuttuu: ' + m.lupaPuuttuu + '.' : '');
+      $('#bt-kopioi').textContent = 'Kopioi uudet Google-tilit (' + m.kopioimatta + ')'; $('#bt-kopioi').disabled = !m.kopioimatta;
+      $('#bt-laheta').textContent = 'Lähetä ohjeet (' + m.ohjeOdottaa + ')'; $('#bt-laheta').disabled = !m.ohjeOdottaa;
+      if (document.activeElement !== $('#bt-linkki')) $('#bt-linkki').value = d.linkki;
+      if (!btMuokattu) naytaBetaviesti();   // kesken oleva muokkaus säilyy, kun lista päivittyy
+      piirraTestaajat(); paivitaLaskurit();
+    }).catch(virhe());
+  }
+  function testaajanVaihe(x) {
+    if (x.tila === 'lopettanut') return 'Lopetti ' + aika(x.lopetti) + '.';
+    if (x.kutsuttu) return 'Ohjeet lähetetty ' + aika(x.kutsuttu) + '.' + (x.kopioitu ? '' : ' Google-tili on muuttunut: lisää se Play Consoleen.');
+    if (!x.googleTili) return 'Google-tilin osoite puuttuu. Pyydä se testaajalta ja lisää se tähän.';
+    if (!x.googleTieto) return x.lupaPyydetty ? 'Lupa pyydetty ' + aika(x.lupaPyydetty) + '. Merkitse lupa saaduksi, kun testaaja on vastannut.' : 'Lupa osoitteen lisäämiseen puuttuu.';
+    return x.kopioitu ? 'Odottaa ohjeita (vaihe 2).' : 'Lisättävä Play Consoleen (vaihe 1).';
+  }
+  function piirraTestaajat() {
+    var lista = tyhjenna($('#testaajalista'));
+    if (!bt.testaajat.length) lista.appendChild(el('p', 'Testaajia ei ole vielä. Kun beta-testaajahaku on päällä (Sivusto ja ehdot), ilmoittautumiset tulevat tähän.', 'paivays'));
+    bt.testaajat.forEach(function (x) { lista.appendChild(testaajakortti(x)); });
+  }
+  function testaajakortti(x) {
+    var k = el('article', null, 'kortti asiakas' + (x.tila === 'lopettanut' ? ' himmea' : ''));
+    var o = el('div', null, 'asiakas-otsikko');
+    o.appendChild(el('span', BT_TILA[x.tila][0], 'merkki ' + BT_TILA[x.tila][1])); o.appendChild(el('b', x.nimi)); o.appendChild(el('span', aika(x.aika), 'paivays'));
+    k.appendChild(o);
+    k.appendChild(el('p', testaajanVaihe(x), x.tila !== 'lopettanut' && (!x.googleTili || !x.googleTieto) ? 'huomio-teksti' : ''));
+    var dl = el('dl', null, 'tiedot');
+    [['Sähköposti', x.sahkoposti], ['Google-tili', x.googleTili], ['Auto', x.auto], ['Lukulaite', x.lukulaite], ['Puhelin', x.puhelin], ['Maa ja kieli', [x.maa, KIELINIMI[x.kieli]].filter(Boolean).join(', ')], ['Viesti', x.viesti], ['Muistiinpano', x.muistiinpano]]
+      .forEach(function (r) { if (r[1]) { dl.appendChild(el('dt', r[0])); dl.appendChild(el('dd', r[1])); } });
+    k.appendChild(dl);
+    var r = el('div', null, 'toimintorivi'); k.appendChild(r);
+    var muuta = function (body) { return api('/testaajat/' + x.id, { method: 'POST', body: body }).then(haeTestaajat).catch(virhe()); };
+    var laheta = function (tyyppi, teksti) { lahetaTestaajalle(x, tyyppi).then(function () { ilmoita(teksti + ' lähetetty osoitteeseen ' + x.sahkoposti + '.', true); haeTestaajat(); }).catch(virhe()); };
+    if (x.tila !== 'lopettanut') {
+      if (!x.googleTieto) {
+        r.appendChild(nappi(x.lupaPyydetty ? 'Pyydä lupa uudelleen' : 'Pyydä lupa', function () { laheta('lupa', 'Lupapyyntö'); }));
+        r.appendChild(nappi('Lupa saatu', function () { muuta({ googleTieto: true }); }));
+      }
+      if (x.kutsuttu && x.kopioitu) r.appendChild(nappi('Lähetä ohjeet uudelleen', function () { if (window.confirm('Lähetetäänkö ohjeet uudelleen osoitteeseen ' + x.sahkoposti + '?')) laheta('ohje', 'Ohjeet'); }));
+      r.appendChild(nappi(x.googleTili ? 'Muuta Google-tiliä' : 'Lisää Google-tili', function () { var g = window.prompt('Google-tilin sähköpostiosoite', x.googleTili); if (g !== null && g.trim() && g.trim().toLowerCase() !== x.googleTili) muuta({ googleTili: g }); }));
+    }
+    r.appendChild(nappi('Muistiinpano', function () { var m = window.prompt('Muistiinpano (näkyy vain hallinnassa)', x.muistiinpano); if (m !== null) muuta({ muistiinpano: m }); }));
+    r.appendChild(nappi(x.tila === 'lopettanut' ? 'Palauta testaajaksi' : 'Merkitse lopettaneeksi', function () {
+      muuta({ tila: x.tila === 'lopettanut' ? 'uusi' : 'lopettanut' }).then(function () { if (x.tila !== 'lopettanut' && x.kopioitu) ilmoita('Poista osoite ' + x.googleTili + ' myös Play Consolen testaajaluettelosta.', false); });
+    }));
+    r.appendChild(nappi('Poista', function () {
+      if (!window.confirm('Poistetaanko testaajan ' + x.nimi + ' tiedot pysyvästi?')) return;
+      api('/testaajat/' + x.id, { method: 'DELETE' }).then(haeTestaajat).then(function () { if (x.kopioitu) ilmoita('Tiedot poistettu. Poista osoite ' + x.googleTili + ' myös Play Consolen testaajaluettelosta.', false); }).catch(virhe());
+    }, 'vaara'));
+    return k;
+  }
+  function lahetaTestaajalle(x, tyyppi) { return api('/testaajat/' + x.id + '/laheta', { method: 'POST', body: { tyyppi: tyyppi } }); }
+  // Viestit lähetetään yksi kerrallaan: eteneminen näkyy, ja yhden osoitteen virhe ei pysäytä muita.
+  function lahetaOhjeet() {
+    var jono = bt.testaajat.filter(function (x) { return x.tila === 'uusi' && x.kopioitu; });
+    if (!jono.length) return;
+    if (!bt.postiKaytossa) return ilmoita('Sähköpostia ei ole asetettu. Aseta se kohdassa Sivusto ja ehdot → Sähköposti.', false);
+    if (!bt.linkki) { $('#bt-linkki').closest('details').open = true; $('#bt-linkki').focus(); return ilmoita('Tallenna ensin Google Playn liittymislinkki.', false); }
+    if (!window.confirm('Lähetetäänkö ohjeet ' + jono.length + ' testaajalle? Varmista, että olet tallentanut osoitteet Play Consoleen. Muuten linkki ei toimi.')) return;
+    var b = $('#bt-laheta'), e = $('#bt-eteneminen'), ok = 0, virheet = [];
+    b.disabled = true;
+    jono.reduce(function (p, x, i) {
+      return p.then(function () { e.textContent = 'Lähetetään ' + (i + 1) + '/' + jono.length + '…'; return lahetaTestaajalle(x, 'ohje').then(function () { ok++; }, function (v) { virheet.push(v.message); }); });
+    }, Promise.resolve()).then(function () {
+      e.textContent = 'Lähetetty ' + ok + '/' + jono.length + '.' + (virheet.length ? ' ' + virheet.join(' ') : '');
+      ilmoita(virheet.length ? 'Osa viesteistä ei lähtenyt: ' + virheet.length + '. Voit yrittää uudelleen.' : 'Ohjeet lähetetty: ' + ok + '.', !virheet.length);
+      haeTestaajat();
+    });
+  }
+  function naytaBetaviesti() {
+    btMuokattu = false;
+    var p = bt.viestipohjat[$('#bt-kieli').value];
+    $('#bt-otsikko').value = p.otsikko; $('#bt-teksti').value = p.teksti;
+    $('#bt-viesti-tila').textContent = p.oma ? 'Käytössä on muokkaamasi teksti.' : 'Käytössä on oletusteksti.';
+  }
+  function tallennaBetaviesti(body) {
+    body.kieli = $('#bt-kieli').value;
+    api('/testaajat/viestipohja', { method: 'PUT', body: body }).then(function (d) { bt.viestipohjat = d.viestipohjat; naytaBetaviesti(); ilmoita('Viesti tallennettu.', true); }).catch(virhe());
+  }
+  function alustaTestaajat() {
+    $('#bt-siirra').addEventListener('click', function () { api('/testaajat/siirra', { method: 'POST' }).then(function (d) { ilmoita('Ilmoittautumisia siirretty: ' + d.siirretty + '.', true); haeTestaajat(); }).catch(virhe()); });
+    $('#bt-kopioi').addEventListener('click', function () {
+      api('/testaajat/google?vain=uudet').then(function (d) {
+        return kopioi(d.tilit.map(function (x) { return x.googleTili; }).join(', '), $('#bt-osoitteet')).then(function (ok) {
+          ilmoita(ok ? 'Osoitteet kopioitu leikepöydälle: ' + d.tilit.length + '. Liitä ne Play Consoleen ja tallenna luettelo.' : 'Selain ei sallinut kopiointia. Kopioi osoitteet kentästä.', ok);
+          return api('/testaajat/kopioitu', { method: 'POST', body: { idt: d.tilit.map(function (x) { return x.id; }) } });
+        });
+      }).then(haeTestaajat).catch(virhe());
+    });
+    $('#bt-laheta').addEventListener('click', lahetaOhjeet);
+    $('#bt-csv').addEventListener('click', function () {
+      api('/testaajat/google').then(function (d) {
+        if (!d.tilit.length) return ilmoita('Vietäviä osoitteita ei ole.', false);
+        // Play Console ei hyväksy UTF-8-tiedostoa, jonka alussa on tavujärjestysmerkki.
+        lataaTiedosto('akveri-testaajat.csv', d.tilit.map(function (x) { return x.googleTili; }).join('\n') + '\n', 'text/csv');
+        return api('/testaajat/kopioitu', { method: 'POST', body: { idt: d.tilit.map(function (x) { return x.id; }) } }).then(haeTestaajat);
+      }).catch(virhe());
+    });
+    $('#bt-posti').addEventListener('click', function () {
+      var o = bt.testaajat.filter(function (x) { return x.tila !== 'lopettanut'; }).map(function (x) { return x.sahkoposti; });
+      if (!o.length) return ilmoita('Testaajia ei ole.', false);
+      kopioi(o.join(', '), $('#bt-osoitteet')).then(function (ok) { ilmoita(ok ? 'Sähköpostiosoitteet kopioitu: ' + o.length + '. Liitä ne piilokopiokenttään.' : 'Selain ei sallinut kopiointia. Kopioi osoitteet kentästä.', ok); });
+    });
+    $('#bt-paata').addEventListener('click', function () { if (window.confirm('Merkitäänkö kaikki testaajat lopettaneiksi? Tiedot poistuvat puolen vuoden kuluttua. Poista osoitteet myös Play Consolen luettelosta.')) api('/testaajat/paata', { method: 'POST' }).then(function (d) { ilmoita('Lopettaneiksi merkitty: ' + d.lopetettu + '.', true); haeTestaajat(); }).catch(virhe()); });
+    $('#bt-linkkilomake').addEventListener('submit', function (e) { e.preventDefault(); api('/asetukset', { method: 'PUT', body: { betaLinkki: $('#bt-linkki').value.trim() } }).then(function (a) { bt.linkki = a.betaLinkki; ilmoita('Liittymislinkki tallennettu.', true); }).catch(virhe()); });
+    $('#bt-kieli').addEventListener('change', naytaBetaviesti);
+    ['bt-otsikko', 'bt-teksti'].forEach(function (id) { $('#' + id).addEventListener('input', function () { btMuokattu = true; }); });
+    $('#bt-viestilomake').addEventListener('submit', function (e) { e.preventDefault(); tallennaBetaviesti({ otsikko: $('#bt-otsikko').value, teksti: $('#bt-teksti').value }); });
+    $('#bt-oletus').addEventListener('click', function () { if (window.confirm('Palautetaanko oletusteksti? Muokkaamasi teksti poistetaan.')) tallennaBetaviesti({ oletus: true }); });
+  }
   var LATAA = {
     tietoturva: function () {
       var s = $('#tt-suodatin').value;
@@ -241,29 +478,10 @@
         });
       }).catch(virhe());
     },
-    tietosuoja: function () {
-      var tiliHaku = ($('#palaute-tili') && $('#palaute-tili').value || '').trim();
-      api('/palautteet' + (tiliHaku ? '?tili=' + encodeURIComponent(tiliHaku) : '')).then(function (d) {
-        taulu($('#palautetaulu'), ['Aika', 'Auto', 'Mittaus', 'Kuvaus', 'Sähköposti', 'Liitteet', ''], d.palautteet, function (p) {
-          var tr = el('tr'); if (p.kasitelty) tr.className = 'himmea';
-          solu(tr, aika(p.aika)); solu(tr, [p.merkki, p.malli].filter(Boolean).join(' ') || '–');
-          solu(tr, [p.mittaustyyppi, p.tila].filter(Boolean).join(', ') || '–');
-          var k = el('td'); k.style.whiteSpace = 'pre-wrap'; k.textContent = p.kuvaus + (p.versio ? '\n(versio ' + p.versio + (p.laite ? ', ' + p.laite : '') + ')' : ''); tr.appendChild(k);
-          var s = el('td'); if (p.sahkoposti) { var a = el('a', p.sahkoposti); a.href = 'mailto:' + p.sahkoposti + '?subject=' + encodeURIComponent('AKVERI: ilmoituksesi'); s.appendChild(a); } else s.textContent = '–'; tr.appendChild(s);
-          var l = el('td');
-          if (p.liite) { var la = el('a', 'Mittaustiedosto'); la.href = '/api/hallinta/palautteet/' + p.id + '/liite'; l.appendChild(la); }
-          if (p.kuva) { if (p.liite) l.appendChild(el('br')); var ka = el('a', 'Kuvakaappaus'); ka.href = '/api/hallinta/palautteet/' + p.id + '/kuva'; l.appendChild(ka); }
-          if (!p.liite && !p.kuva) l.textContent = '–';
-          tr.appendChild(l);
-          var t = el('td');
-          var kb = el('button', p.kasitelty ? 'Avaa uudelleen' : 'Käsitelty', 'nappi pieni'); kb.type = 'button';
-          kb.addEventListener('click', function () { api('/palautteet/' + p.id + '/kasitelty', { method: 'POST', body: { kasitelty: !p.kasitelty } }).then(LATAA.tietosuoja).catch(virhe()); });
-          var pb = el('button', 'Poista', 'nappi pieni vaara'); pb.type = 'button';
-          pb.addEventListener('click', function () { if (confirm('Poistetaanko ilmoitus ja sen liitteet?')) api('/palautteet/' + p.id, { method: 'DELETE' }).then(LATAA.tietosuoja).catch(virhe()); });
-          t.appendChild(kb); t.appendChild(document.createTextNode(' ')); t.appendChild(pb); tr.appendChild(t);
-          return tr;
-        });
-      }).catch(virhe());
+    asiakkaat: haeAsiakkaat,
+    testaajat: haeTestaajat,
+    tietosuoja: function () { tyhjenna($('#palautetaulu')); },
+    kehitys: function () {
       api('/kokemukset').then(function (d) {
         $('#kokemus-maara').textContent = 'Mittauksia ' + d.rivit.length + '.';
         var TILA = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty' };
@@ -309,15 +527,16 @@
     },
     yleiskatsaus: function () {
       api('/yhteenveto').then(function (d) {
-        asetaHylly(d.hylly);
+        asetaHylly(d.hylly); asetaLaskurit(d);
         var k = tyhjenna($('#tunnusluvut'));
-        (HYLLY ? [['Tilejä', d.tilit], ['Mittauksia 30 pv', d.testit30], ['Rekisteröityjä raportteja 30 pv', d.raportit30], ['Avoimia testilupia', d.avoimetLuvat], ['Uusia viestejä', d.uudetViestit]]
+        (HYLLY ? [['Tilejä', d.tilit], ['Mittauksia 30 pv', d.testit30], ['Rekisteröityjä raportteja 30 pv', d.raportit30], ['Avoimia testilupia', d.avoimetLuvat], ['Asiakkaita odottaa vastausta', d.uudetViestit + d.uudetIlmoitukset], ['Uusia beta-testaajia', d.beta.uusia]]
           : [['Tilejä', d.tilit], ['Krediittejä tileillä', d.krediititTileilla], ['Mittauksia 30 pv', d.testit30], ['Rekisteröityjä raportteja 30 pv', d.raportit30],
-         ['Avoimia testilupia', d.avoimetLuvat], ['Avoimia hyvityspyyntöjä', d.hyvityspyynnot], ['Ostoja 30 pv', d.ostot30], ['Uusia viestejä', d.uudetViestit]])
+         ['Avoimia testilupia', d.avoimetLuvat], ['Avoimia hyvityspyyntöjä', d.hyvityspyynnot], ['Ostoja 30 pv', d.ostot30], ['Asiakkaita odottaa vastausta', d.uudetViestit + d.uudetIlmoitukset], ['Uusia beta-testaajia', d.beta.uusia]])
           .forEach(function (x) { var c = el('div', null, 'kortti'); c.appendChild(el('b', x[1])); c.appendChild(el('span', x[0])); k.appendChild(c); });
         var h = tyhjenna($('#huomiot'));
         h.appendChild(el('h2', 'Tila'));
         var ul = el('ul', null, 'lista');
+        tehtavat(d).forEach(function (x) { var li = el('li', x[0] + ' ', 'huomio-teksti'); li.appendChild(nappi('Avaa', function () { valitse(x[1]); })); ul.appendChild(li); });
         if (!HYLLY) ul.appendChild(el('li', d.googleKaytossa ? 'Google Play -ostojen tarkistus on käytössä.' : 'Google Play -ostojen tarkistus EI ole käytössä' + (d.googleVirhe ? ': ' + d.googleVirhe : '. Lisää palvelutilin avain ja sovelluksen paketti Hallintatyökalun AKVERI-välilehdellä.')));
         if (!HYLLY) ul.appendChild(el('li', d.kirjanpitoEhja ? 'Krediittien kirjanpito on eheä (' + d.kirjanpitoRiveja + ' riviä).' : 'VAROITUS: krediittien kirjanpidon tarkisteketju ei täsmää. Kirjanpitoa on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
         else if (!d.kirjanpitoEhja) ul.appendChild(el('li', 'VAROITUS: palvelimen tietojen tarkisteketju ei täsmää. Tietoja on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));
@@ -336,32 +555,6 @@
       api('/ostot').then(function (d) {
         taulu($('#ostotaulu'), ['Aika', 'Tili', 'Tuote', '#Krediitit', 'Tilaus', 'Tila'], d.ostot, function (o) {
           var tr = el('tr'); solu(tr, aika(o.aika)); solu(tr, o.tili, 'tunnus'); solu(tr, o.tuote + (o.testiosto ? ' (testiosto)' : '')); solu(tr, o.krediitit, 'luku'); solu(tr, o.tilaus, 'tunnus'); solu(tr, o.tila === 'peruttu' ? 'Peruttu Google Playssa' : 'Hyvitetty tilille'); return tr;
-        });
-      }).catch(virhe());
-    },
-    viestit: function () {
-      api('/viestit').then(function (d) {
-        taulu($('#viestitaulu'), ['Aika', 'Lähettäjä', 'Aihe', 'Viesti', ''], d.viestit, function (v) {
-          var tr = el('tr'); if (!v.kasitelty) tr.className = 'uusi';
-          solu(tr, aika(v.aika));
-          var l = solu(tr, v.nimi); l.appendChild(el('br')); var a = el('a', v.sahkoposti); a.href = 'mailto:' + v.sahkoposti; l.appendChild(a);
-          solu(tr, v.aihe + (v.testitunnus ? ' · ' + tunnus(v.testitunnus) : '') + (v.kieli === 'en' ? ' · englanniksi' : v.kieli === 'sv' ? ' · ruotsiksi' : ''));
-          var vv = solu(tr, v.viesti); vv.style.whiteSpace = 'pre-wrap';
-          var t = solu(tr, ''); var r = el('div', null, 'toimintorivi'); t.appendChild(r);
-          if (v.vastaukset && v.vastaukset.length) { var vs = el('div', 'Vastattu ' + aika(v.vastaukset[v.vastaukset.length - 1].aika), 'paivays'); l.appendChild(vs); }
-          r.appendChild(nappi('Vastaa', function () {
-            if (t.querySelector('textarea')) return;
-            var ta = el('textarea'); ta.value = 'Hei ' + v.nimi + ',\n\n'; ta.setAttribute('aria-label', 'Vastaus osoitteeseen ' + v.sahkoposti); ta.rows = 6;
-            var laheta = nappi('Lähetä vastaus', function () {
-              if (!ta.value.trim()) return;
-              laheta.disabled = true;
-              api('/viestit/' + v.id + '/vastaa', { method: 'POST', body: { teksti: ta.value } }).then(function () { ilmoita('Vastaus lähetetty osoitteeseen ' + v.sahkoposti + '.', true); LATAA.viestit(); }).catch(function (e) { laheta.disabled = false; virhe()(e); });
-            });
-            t.appendChild(ta); t.appendChild(laheta); ta.focus();
-          }));
-          r.appendChild(nappi(v.kasitelty ? 'Merkitse uudeksi' : 'Merkitse käsitellyksi', function () { api('/viestit/' + v.id, { method: 'POST', body: { kasitelty: !v.kasitelty } }).then(LATAA.viestit).catch(virhe()); }));
-          r.appendChild(nappi('Poista', function () { if (window.confirm('Poistetaanko viesti pysyvästi?')) api('/viestit/' + v.id, { method: 'DELETE' }).then(LATAA.viestit).catch(virhe()); }, 'vaara'));
-          return tr;
         });
       }).catch(virhe());
     },
@@ -545,22 +738,24 @@
   var kutsuTunnus = '';
   function alusta() {
     document.querySelectorAll('#valilehdet button').forEach(function (b) { b.addEventListener('click', function () { valitse(b.getAttribute('data-v')); }); });
+    alustaAsiakkaat(); alustaTestaajat();
     // Tietosuoja: yhteydenotot sähköpostiosoitteella ja anonyymi mittausaineisto
     var tsOsoite = '';
     $('#tietosuoja-viestit').addEventListener('submit', function (e) {
       e.preventDefault(); tsOsoite = $('#ts-posti').value.trim();
       api('/tietosuoja/viestit?sahkoposti=' + encodeURIComponent(tsOsoite)).then(function (d) {
-        $('#ts-tulos').textContent = d.viestit.length ? 'Viestejä ' + d.viestit.length + ' (' + tsOsoite + ').' : 'Tällä osoitteella ei ole viestejä.';
-        $('#ts-toiminnot').classList.toggle('piilossa', !d.viestit.length);
+        var n = d.viestit.length + d.ongelmailmoitukset.length + d.testaajat.length;
+        $('#ts-tulos').textContent = n ? 'Osoitteella ' + tsOsoite + ' löytyi: yhteydenottoja ' + d.viestit.length + ', ongelmailmoituksia ' + d.ongelmailmoitukset.length + ', beta-testaajan tietoja ' + d.testaajat.length + '.' : 'Tällä osoitteella ei ole tietoja.';
+        $('#ts-toiminnot').classList.toggle('piilossa', !n);
       }).catch(virhe());
     });
     $('#ts-lataa').addEventListener('click', function () {
-      api('/tietosuoja/viestit?sahkoposti=' + encodeURIComponent(tsOsoite)).then(function (d) { lataaTiedosto('akveri-viestit.json', JSON.stringify(d.viestit, null, 2)); }).catch(virhe());
+      api('/tietosuoja/viestit?sahkoposti=' + encodeURIComponent(tsOsoite)).then(function (d) { lataaTiedosto('akveri-tiedot.json', JSON.stringify(d, null, 2)); }).catch(virhe());
     });
     $('#ts-poista').addEventListener('click', function () {
-      if (!window.confirm('Poistetaanko kaikki osoitteen ' + tsOsoite + ' viestit pysyvästi?')) return;
+      if (!window.confirm('Poistetaanko kaikki osoitteen ' + tsOsoite + ' tiedot pysyvästi (yhteydenotot, ongelmailmoitukset ja beta-testaajan tiedot)?')) return;
       api('/tietosuoja/viestit?sahkoposti=' + encodeURIComponent(tsOsoite), { method: 'DELETE' }).then(function (d) {
-        ilmoita('Viestejä poistettu: ' + d.poistettu + '.', true); $('#ts-tulos').textContent = ''; $('#ts-toiminnot').classList.add('piilossa');
+        ilmoita('Tietoja poistettu: ' + d.poistettu + '.' + (d.googleTilit.length ? ' Poista myös Play Consolen testaajaluettelosta: ' + d.googleTilit.join(', ') + '.' : ''), !d.googleTilit.length); $('#ts-tulos').textContent = ''; $('#ts-toiminnot').classList.add('piilossa');
       }).catch(virhe());
     });
     $('#kokemus-lataa').addEventListener('click', function () {

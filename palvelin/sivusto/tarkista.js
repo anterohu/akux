@@ -103,7 +103,7 @@
     var dl = el('dl');
     var K = S.kentat;
     [[K[0], d.tunnus, 1], [K[2], S.tyypit[d.tyyppi] || d.tyyppi], [K[3], [d.merkki, d.malli].filter(Boolean).join(' ')], [K[4], d.vin],
-     [K[5], d.mittarilukema !== null && d.mittarilukema !== undefined ? luku(d.mittarilukema, 0) + ' km' : ''],
+     [K[5], d.mittarilukema !== null && d.mittarilukema !== undefined ? luku(d.mittarilukema, 0) + ' km' + (KIELI === 'en' ? ' (' + luku(d.mittarilukema / 1.609344, 0) + ' mi)' : '') : ''],
      [K[6], aika(d.mitattu)], [K[7], aika(d.paattynyt)], [K[8], d.raporttinumero],
      [K[14], d.suorittaja], [K[15], d.sovitin],
      [K[9], d.riippumaton === true ? S.riippumaton : d.riippumaton === false ? S.sidoksissa : ''],

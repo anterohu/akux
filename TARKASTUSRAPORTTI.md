@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.15 · **Päivitetty:** 28.12.2026
+**Versio:** 1.0.16 · **Päivitetty:** 29.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -22,7 +22,7 @@ Tarkastettiin AKVERIn kaikki osat:
 Tarkastustavat:
 
 - **Koodin läpikäynti.** Tietoturvan ja raporttien luotettavuuden kannalta kriittiset osat käytiin läpi rivi riviltä: paikallinen palvelin ja sen tunnistus, testiluvat ja rekisteröinti, mittaustiedostojen tuonti, mittauksen päättäminen ja palvelimen rekisteröinti ja tarkistus. Muut osat tarkastettiin kohdennetusti (keskeneräiset kohdat, virheenkäsittely, käyttäjälle näkyvät tekstit) ja automaattitestein.
-- **Automaattitestit.** Mittausohjelmalla on 39 testitiedostoa ja palvelimella 38 testiä. Ne ajetaan jokaisessa julkaisussa.
+- **Automaattitestit.** Mittausohjelmalla on 43 testitiedostoa ja palvelimella 50 testiä. Ne ajetaan jokaisessa julkaisussa.
 - **Simulointi.** Jokainen mittaustyyppi simuloidaan 16 automallilla kaikilla tuetuilla merkeillä ja akkukemioilla (NMC, NCA, LFP, LMO). Häiriömatriisi simuloi jokaisella mallilla kymmenen tilannetta: liian pieni lähtövaraus, kylmä akku, liian lyhyt ajo, yhteyskatkot, keskeytynyt lataus, lataus seisonnan aikana, väärä auto jatkettaessa, lepo ja ajo kapasiteettimittauksen aikana, tauko täydessä akkutestissä sekä lataus ja katkot ajotestissä. Jokaisessa tarkistetaan tulos tai hylkäys, raportin siisteys ja kunnon lähteen merkintä.
 - **Oikeat autot.** Kehitysaineistoon on kertynyt mittauksia Tesla Model 3:sta (LFP), Hyundai Ioniq Electricistä ja Volkswagen ID.4:stä. Ne ajetaan uudelleen laskentaan muutosten jälkeen.
 
@@ -47,6 +47,32 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
 
 ---
+
+## 2 00. Beta-testaajat, asiakkaat ja kansainvälinen käyttö (1.0.16)
+
+**Löydökset ja korjaukset**
+
+| # | Vakavuus | Löydös | Korjaus | Testi |
+|---|---|---|---|---|
+| 1 | Keskitaso | Sovelluksen ongelmailmoituksesta ei lähtenyt omistajalle ilmoitusta, eikä se näkynyt Yleiskatsauksessa. Ilmoitukset olivat Tietosuoja-näkymässä, eikä niihin voinut vastata hallinnasta. | Asiakkaat-näkymä kokoaa viestit ja ongelmailmoitukset. Uudesta ilmoituksesta lähtee sähköposti ilman asiakkaan tietoja, ja vastaus lähetetään hallinnasta asiakkaan kielellä. | palvelin: asiakkaat |
+| 2 | Keskitaso | Beta-ilmoittautujalle ei kerrottu, että Google-tilin osoite välittyy Googlelle, eikä tietosuojaseloste maininnut testaajien tietoja. | Lomakkeella, tietosuojaselosteessa ja viestissä kerrotaan välittämisestä. Osoitetta ei voi viedä Play Consoleen, ennen kuin testaaja on saanut tiedon. | palvelin: beta-testaajat |
+| 3 | Keskitaso | Node.js-tarkistus antoi väärän hälytyksen: Node 22:n tuki pääteltiin päättyneeksi, koska kaksi uudempaa pitkäaikaistuettua versiota oli julkaistu. | Tuen päättyminen luetaan Node.js:n virallisesta aikataulusta. Päättyvästä tuesta ilmoitetaan 90 päivää ennen. Ilman aikataulua ei hälytetä. | paivitykset.test.js |
+| 4 | Keskitaso | Käytettävyysvalvonta ajettiin puolen tunnin sijasta muutaman tunnin välein, koska GitHub jättää ajastettuja ajoja väliin. | Ajastuksia lisättiin, ja palvelin ilmoittaa itse yli viiden minuutin katkoista käynnistyttyään. Katkon aikana hälyttää vain ulkopuolinen valvonta (luku 7). | palvelin: palvelinkatko |
+| 5 | Pieni | Englanninkielisessä käyttöliittymässä tuhaterotin muuttui desimaalipisteeksi (235,000 → 235.000). | Tuhannet erotetaan välilyönnillä kuten raportissa. | test_yksikot |
+| 6 | Pieni | Varajulkaisun työnkulku (Julkaise valmis ajo) haki pakettia, jota ei enää tehdä. | Työnkulku käyttää samoja tiedostoja kuin tavallinen julkaisu. | – |
+| 7 | Pieni | Kytkentäohjeissa oletettiin, että puhelimessa on USB-C-liitäntä. | Ohjeissa puhutaan OTG-sovittimesta, joka sopii puhelimen liitäntään. | test_yksikot |
+| 8 | Pieni | Teslan levon ohjeessa pyydettiin pitämään auto hereillä, mutta ei kerrottu, mitä tehdä, jos auto nukahtaa. Muilla merkeillä ohje oli. | Teslan lepovaiheissa kerrotaan, miten auto herätetään. | test_kaannoskattavuus |
+
+**Uutta**
+
+- **Beta-testaajat:** oma lomake (Google-tili, auto, lukulaite, puhelin ja maa) kolmella kielellä, oma näkymä hallinnassa, Google-tilien vienti Play Consoleen ja ohjeviesti jokaiselle erikseen. Kutsutun testaajan tietoja ei voi muuttaa lomakkeelta. Lopettaneen tiedot poistuvat puolen vuoden kuluttua.
+- **Tietosuoja:** haku, lataus ja poisto sähköpostiosoitteella kattavat yhteydenotot, ongelmailmoitukset ja beta-testaajan tiedot. Käyttöehtojen versio vaihtui (29.12.2026), joten sovellus pyytää hyväksymään ehdot uudelleen.
+- **Lukulaitteen hankinta:** käyttöehdoissa, etusivulla, lomakkeella, käyttöohjeessa ja krediittien oston yhteydessä kerrotaan, ettei AKVERI vastaa lukulaitteen hankinnasta eikä korvaa sen kuluja.
+- **Yksiköt:** matkan yksiköksi voi valita mailit. Tiedot lasketaan ja tallennetaan kilometreinä. Tarkistussivu näyttää englanniksi molemmat. Käsin syötetty mittarilukema muunnetaan kilometreiksi.
+- **Ulkomaiset käyttäjät:** yritystunnuksen, rekisterinumeron, osoitteen ja puhelinnumeron muotoa ei rajata. Laite, jonka kieltä ohjelmassa ei ole, saa ensimmäiseksi englannin. Tämä oli kunnossa jo aiemmin, ja nyt sille on testi.
+- **Palvelinkone:** käyttöjärjestelmän tietoturvapäivitykset otetaan käyttöön palvelimen päivityksen yhteydessä (paivitysskripti.test.js). Palvelimen testit ajetaan myös Node 24:llä.
+
+**Rajoitus:** lämpötilat näytetään celsiusasteina kaikilla kielillä. Myynti, verot ja kuluttajansuoja muissa maissa selvitetään ennen myynnin avaamista.
 
 ## 2 0. Varmenteen yhteensopivuus (1.0.15, vain palvelin)
 
@@ -153,7 +179,7 @@ Asetuksissa voi valita teeman: Järjestelmän mukaan, Vaalea tai Tumma. Löydös
 | Tulokset laskee sovellus. Palvelin ei laske niitä raakadatasta. | Raportti on sidottu tiliin, testilupaan, mittaustyyppiin ja raakadatan tarkisteeseen. Palvelin tarkistaa tuloksen järkevyyden ja kunnon lähteen. Tunnistetiedot lukitaan, ja muutokset näkyvät tarkistussivulla. Epäilyttävä raportti voidaan mitätöidä hallinnasta, ja väärinkäytösvalvonta ilmoittaa ristiriidoista. |
 | Heikko tai väärennetty lukulaite vääristää tuloksen. | Laatuseula jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan. Heikolla datalla mittausta ei aloiteta, ja heikkenevä mittaus keskeytetään ennen tuloksen tekemistä. Lukulaite ja sen tuki näkyvät raportissa ja tarkistussivulla. |
 | Kokeellinen lukulaite vahingoittaa autoa (esim. viallinen Konnwei KW902 -erä). | Käyttö on käyttäjän vastuulla (käyttöehdot ja vastuuhuomautus). Ohjeissa varoitetaan tunnetusta viallisesta erästä. AKVERI ei lähetä autolle muuta kuin lukukyselyitä. |
-| akveri.fi ei vastaa. | Käytettävyysvalvonta ja palvelimen automaattiset varmuuskopiot. Valmis mittaus rekisteröidään, kun yhteys palaa. |
+| akveri.fi ei vastaa. | Ajastettu käytettävyysvalvonta, palvelimen oma katkoilmoitus ja palvelimen automaattiset varmuuskopiot. Valmis mittaus rekisteröidään, kun yhteys palaa. |
 | Ajastettu valvonta pysähtyy. | GitHub keskeyttää ajastetut ajot, jos repossa ei ole muutoksia 60 päivään. Ajon voi käynnistää uudelleen Actions-välilehdeltä. |
 
 ---
@@ -165,8 +191,10 @@ Asetuksissa voi valita teeman: Järjestelmän mukaan, Vaalea tai Tumma. Löydös
 - **Kauppiastiedot:** kun AKVERI julkaistaan Y-tunnuksella, Google Play näyttää kauppiaan osoitteen ja puhelinnumeron julkisesti.
 - **Juristi:** käyttöehdot, vastuunrajaus ja beta-vaiheen kehitystiedostojen käsittelyperuste (sopimus) tarkistetaan ennen maksullisen myynnin alkua.
 - **Bluetooth-lukulaitteet oikealla autolla:** OBDLink MX+ tai LX mitataan oikeilla autoilla. Kun tuloksia on riittävästi, lukulaite merkitään hallinnassa varmistetuksi.
-- **Käyttöehdot:** jos käyttöehtoja on muokattu hallinnassa, lukulaitekohta lisätään sinne samoin kuin oletustekstiin (kohta 5).
-- **Palvelinkone:** käyttöjärjestelmän automaattiset tietoturvapäivitykset kytketään päälle (Linuxissa unattended-upgrades, Windowsissa Windows Update), ja Node.js päivitetään, kun hallinta ilmoittaa siitä.
+- **Käyttöehdot ja tietosuojaseloste:** jos tekstejä on muokattu hallinnassa, uudet kohdat lisätään niihin käsin. Hallinnan Yleiskatsaus kertoo, mistä teksteistä ne puuttuvat.
+- **Ulkopuolinen valvonta:** akveri.fi:lle luodaan valvonta ulkopuoliseen palveluun (palvelin/README.md, Käytettävyysvalvonta), jotta katkosta tulee ilmoitus sen aikana.
+- **Node.js:** palvelinkoneen Node 22 vaihdetaan uudempaan pitkäaikaistuettuun versioon ennen 30.4.2027. Vuoropiste ja AKVERI siirretään samalla kertaa.
+- **Kirjastopäivitykset:** Androidin rakennustyökalujen, Google Play -ostokirjaston ja GitHub Actions -toimintojen isot versiovaihdot (Dependabot) testataan omassa haarassaan ennen käyttöönottoa.
 - **Toistettavuus:** saman auton toistomittausten tulokset seurataan kehitysaineistosta.
 
 ---

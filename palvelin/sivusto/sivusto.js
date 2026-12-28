@@ -82,11 +82,11 @@
   // Sivun kielen tekstit (etusivu ja yhteydenottolomake suomeksi, englanniksi ja ruotsiksi).
   var KIELI = (document.documentElement.lang || 'fi').slice(0, 2);
   var TEKSTIT = {
-    fi: { saatavilla: 'Saatavilla Google Playssa · Android 10 tai uudempi', taytaNimi: 'Täytä nimi ja viesti.', hyvaksy: 'Hyväksy tietojen käyttö viestiin vastaamiseen.', kiitos: 'Kiitos viestistä. Vastaamme sähköpostilla mahdollisimman pian.',
+    fi: { saatavilla: 'Saatavilla Google Playssa · Android 10 tai uudempi', taytaNimi: 'Täytä nimi ja viesti.', hyvaksy: 'Hyväksy tietojen käyttö viestiin vastaamiseen.', kiitos: 'Kiitos viestistä. Vastaamme sähköpostilla mahdollisimman pian.', kiitosBeta: 'Kiitos ilmoittautumisesta. Lähetämme liittymislinkin ja ohjeet sähköpostiisi, kun olemme lisänneet sinut testaajaksi. Tarkista myös roskapostikansio.', taytaBeta: 'Täytä nimi, sähköposti, Google-tilin osoite ja auton tiedot.', hyvaksyBeta: 'Vahvista, että olet lukenut tiedot osoitteesi käytöstä.',
       epaonnistui: 'Lähetys epäonnistui.', verkko: 'Lähetys epäonnistui. Tarkista verkkoyhteys ja yritä uudelleen.' },
-    en: { saatavilla: 'Available on Google Play · Android 10 or newer', taytaNimi: 'Please fill in your name and message.', hyvaksy: 'Please accept the use of your details for replying to the message.', kiitos: 'Thank you for your message. We will reply by email as soon as possible.',
+    en: { saatavilla: 'Available on Google Play · Android 10 or newer', taytaNimi: 'Please fill in your name and message.', hyvaksy: 'Please accept the use of your details for replying to the message.', kiitos: 'Thank you for your message. We will reply by email as soon as possible.', kiitosBeta: 'Thank you for signing up. We will send the opt-in link and instructions to your email once we have added you as a tester. Please check your spam folder too.', taytaBeta: 'Please fill in your name, email, Google account address and car details.', hyvaksyBeta: 'Please confirm that you have read how your address is used.',
       epaonnistui: 'The message could not be sent. Please check your email address and try again later.', verkko: 'The message could not be sent. Check your network connection and try again.' },
-    sv: { saatavilla: 'Finns på Google Play · Android 10 eller nyare', taytaNimi: 'Fyll i namn och meddelande.', hyvaksy: 'Godkänn att uppgifterna används för att svara på meddelandet.', kiitos: 'Tack för ditt meddelande. Vi svarar per e-post så snart som möjligt.',
+    sv: { saatavilla: 'Finns på Google Play · Android 10 eller nyare', taytaNimi: 'Fyll i namn och meddelande.', hyvaksy: 'Godkänn att uppgifterna används för att svara på meddelandet.', kiitos: 'Tack för ditt meddelande. Vi svarar per e-post så snart som möjligt.', kiitosBeta: 'Tack för din anmälan. Vi skickar anslutningslänken och anvisningarna till din e-post när vi har lagt till dig som testare. Kontrollera även skräpposten.', taytaBeta: 'Fyll i namn, e-post, Google-kontots adress och bilens uppgifter.', hyvaksyBeta: 'Bekräfta att du har läst hur din adress används.',
       epaonnistui: 'Meddelandet kunde inte skickas. Kontrollera e-postadressen och försök igen senare.', verkko: 'Meddelandet kunde inte skickas. Kontrollera nätverksanslutningen och försök igen.' }
   };
   var T = TEKSTIT[KIELI] || TEKSTIT.fi;
@@ -134,18 +134,24 @@
       e.preventDefault();
       var nappi = f.querySelector('button[type=submit]');
       var data = { nimi: f.nimi.value, sahkoposti: f.sahkoposti.value, aihe: f.aihe.value, testitunnus: f.testitunnus.value, viesti: f.viesti.value, www: f.www.value, suostumus: document.getElementById('y-suostumus').checked, kieli: KIELI };
-      if (!data.nimi.trim() || !data.viesti.trim()) return nayta(T.taytaNimi);
-      if (!data.suostumus) return nayta(T.hyvaksy);
+      var beta = onBeta(f);
+      if (beta) {
+        ['googleTili', 'auto', 'lukulaite', 'puhelin', 'maa'].forEach(function (k) { data[k] = f[k].value; });
+        data.testitunnus = '';
+        if (!data.nimi.trim() || !data.sahkoposti.trim() || !data.googleTili.trim() || !data.auto.trim()) return nayta(T.taytaBeta);
+      } else if (!data.nimi.trim() || !data.viesti.trim()) return nayta(T.taytaNimi);
+      if (!data.suostumus) return nayta(beta ? T.hyvaksyBeta : T.hyvaksy);
       nappi.disabled = true;
       fetch('/api/sivusto/viesti', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-        .then(function (x) { if (x.ok) { f.reset(); nayta(T.kiitos, true); } else nayta(KIELI === 'fi' ? (x.d.virhe || T.epaonnistui) : T.epaonnistui); })
+        .then(function (x) { if (x.ok) { f.reset(); nayta(beta ? T.kiitosBeta : T.kiitos, true); } else nayta(KIELI === 'fi' || beta ? (x.d.virhe || T.epaonnistui) : T.epaonnistui); })
         .catch(function () { nayta(T.verkko); })
         .then(function () { nappi.disabled = false; });
     });
   }
 
-  // Beta-testaajahaku (hallinnasta päälle ja pois): aihe ja ohje lomakkeelle, ?aihe=beta valitsee aiheen valmiiksi
+  function onBeta(f) { var o = f.querySelector('option[data-beta]'); return !!o && !o.disabled && f.aihe.value === o.value; }
+  // Beta-testaajahaku (hallinnasta päälle ja pois): aihe, ohje ja testaajan omat kentät lomakkeelle, ?aihe=beta valitsee aiheen valmiiksi
   function betaHaku(paalla) {
     var f = document.getElementById('yhteyslomake');
     if (!f) return;
@@ -154,7 +160,14 @@
     if (!opt || !ohje) return;
     if (!paalla) { opt.hidden = true; opt.disabled = true; ohje.classList.add('piilossa'); return; }
     opt.hidden = false; opt.disabled = false;
-    var nayta = function () { ohje.classList.toggle('piilossa', f.aihe.value !== opt.value); };
+    var nayta = function () {
+      var beta = onBeta(f);
+      ohje.classList.toggle('piilossa', !beta);
+      f.querySelectorAll('[data-vain-beta]').forEach(function (x) { x.classList.toggle('piilossa', !beta); });
+      f.querySelectorAll('[data-ei-beta]').forEach(function (x) { x.classList.toggle('piilossa', beta); });
+      // Suostumus annetaan aina näkyvissä olevaan tekstiin: aiheen vaihto poistaa valinnan.
+      document.getElementById('y-suostumus').checked = false;
+    };
     f.aihe.addEventListener('change', nayta);
     f.addEventListener('reset', function () { setTimeout(nayta, 0); });
     if (new URLSearchParams(location.search).get('aihe') === 'beta') f.aihe.value = opt.value;

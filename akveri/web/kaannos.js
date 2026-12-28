@@ -23,6 +23,31 @@ if (TEEMA_MQ && TEEMA_MQ.addEventListener) TEEMA_MQ.addEventListener("change", (
 window.akveriJarjestelmanTeemaMuuttui = () => asetaTeema();   // Android kutsuu, kun puhelimen tila vaihtuu
 const KIELI = (() => { try { return localStorage.getItem("akveri-kieli") || "fi"; } catch (e) { return "fi"; } })();
 const LOKAALI = { fi: "fi-FI", en: "en-GB", sv: "sv-FI" }[KIELI] || "fi-FI";
+// Matkan yksikkö asetuksista: km tai mi. Tiedot ovat aina kilometreinä, ja tekstit muunnetaan vasta näytettäessä (kuten kielet.py).
+const YKSIKKO = (() => { try { return localStorage.getItem("akveri-yksikko") === "mi" ? "mi" : "km"; } catch (e) { return "km"; } })();
+function asetaYksikko(y) { try { localStorage.setItem("akveri-yksikko", y); } catch (e) { /* */ } }
+const KM_MAILI = 1.609344;
+const matkaksi = km => (km == null ? km : YKSIKKO === "mi" ? km / KM_MAILI : km);       // näytettävä luku
+const kilometreiksi = x => (YKSIKKO === "mi" ? Math.round(x * KM_MAILI) : x);             // käyttäjän syöttämä luku
+const _LUKU = "\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?";
+const _WH_RX = new RegExp(`(${_LUKU}) Wh/km`, "g");
+const _KM_RX = new RegExp(`((?:^|[^\\wåäö])(?:noin|about|around|approximately|cirka|ungefär|omkring) )?(?<![\\d.,])(${_LUKU})[ \\u00a0]km(:n)?(?![\\w/²])`, "g");
+function _muunna(luku, kerroin, pyorista) {
+  const puhdas = luku.replace(/[ \u00a0\u202f]/g, ""), erotin = puhdas.includes(",") ? "," : ".";
+  const des = puhdas.includes(erotin) ? puhdas.split(erotin)[1].length : 0;
+  let arvo = Number(puhdas.replace(",", ".")) * kerroin;
+  if (pyorista) arvo = Math.round(arvo / 1000) * 1000;
+  const [koko, murto] = arvo.toFixed(des).split(".");
+  return koko.replace(/\B(?=(\d{3})+$)/g, " ") + (murto ? erotin + murto : "");
+}
+function matkat(teksti) {
+  if (YKSIKKO !== "mi" || typeof teksti !== "string" || !teksti.includes("km")) return teksti;
+  return teksti.replace(/(\d+)(?:–(\d+))? km\/h/g, (m, a, b) => _muunna(a, 1 / KM_MAILI) + (b ? "–" + _muunna(b, 1 / KM_MAILI) : "") + " mph")
+    .replace(_WH_RX, (m, a) => _muunna(a, KM_MAILI) + " Wh/mi")
+    .replace(_KM_RX, (m, noin, a, n) => (noin || "") + _muunna(a, 1 / KM_MAILI, !!noin && a.replace(/\D/g, "").endsWith("0000")) + (n ? " mailin" : " mi"))
+    .replace(/\(km\)/g, "(mi)");
+}
+const KAANNOS = () => KIELI !== "fi" || YKSIKKO !== "km";   // muutetaanko näkyviä tekstejä lainkaan
 let SANASTO = {}, KUVIOT = [];
 
 function _rakennaKuviot() {
@@ -35,12 +60,13 @@ const _VALIMUISTI = new Map();
 // Englanniksi desimaalipilkku → piste (vain numeroiden välissä, luettelot "1, 2" säilyvät).
 const _desimaalit = s => (KIELI === "en" ? s.replace(/(?<=\d),(?=\d)/g, ".") : s);
 function tr(teksti) {
-  if (KIELI === "fi" || typeof teksti !== "string") return teksti;
+  if (typeof teksti !== "string") return teksti;
+  if (KIELI === "fi") return matkat(teksti);
   const ydin = teksti.trim();
   if (!ydin) return teksti;
   if (!/[A-Za-zÅÄÖåäö]/.test(ydin)) return _desimaalit(teksti);
   if (_VALIMUISTI.has(teksti)) return _VALIMUISTI.get(teksti);
-  const tulos = _desimaalit(_tr(teksti, ydin));
+  const tulos = matkat(_desimaalit(_tr(teksti, ydin)));
   if (_VALIMUISTI.size > 5000) _VALIMUISTI.clear();
   _VALIMUISTI.set(teksti, tulos);
   return tulos;
@@ -75,7 +101,7 @@ function _tr2(teksti, ydin) {
 }
 const _MAAREET = ["title", "placeholder", "aria-label", "label"];  // label: valintalistan ryhmän otsikko (optgroup)
 function kaannaSolmu(juuri) {
-  if (KIELI === "fi" || !juuri) return;
+  if (!KAANNOS() || !juuri) return;
   if (juuri.nodeType === 3) { const u = tr(juuri.nodeValue); if (u !== juuri.nodeValue) juuri.nodeValue = u; return; }
   if (juuri.nodeType !== 1 || juuri.tagName === "SCRIPT" || juuri.tagName === "STYLE" || juuri.tagName === "TEXTAREA") return;
   const kaynti = document.createTreeWalker(juuri, NodeFilter.SHOW_TEXT, { acceptNode: n => (n.parentNode && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
@@ -89,9 +115,9 @@ function kaannaSolmu(juuri) {
 }
 async function alustaKieli() {
   document.documentElement.lang = KIELI;
-  if (KIELI === "fi") return;
+  if (!KAANNOS()) return;
   // Sanasto haetaan ohjelmalta. Jos haku epäonnistuu, yritetään uudelleen, jottei näkymä jää osin suomeksi.
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 20 && KIELI !== "fi"; i++) {
     try { const r = await fetch("/api/kieli/sanasto?kieli=" + KIELI); if (r.ok) { SANASTO = await r.json(); break; } } catch (e) { /* uudelleen */ }
     await new Promise(ok => setTimeout(ok, 500 + i * 250));
   }

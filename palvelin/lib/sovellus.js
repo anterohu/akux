@@ -383,7 +383,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     siivoaPalautteet(pa);
     const vrk = pa.rivit.filter(r => r.tili === tili.id && r.aika > nyt() - 86400e3).length;
     if (vrk >= 10) throw new Virhe('Olet lähettänyt jo useita ilmoituksia tänään. Yritä huomenna uudelleen.', 429);
-    const rivi = { id: satunnaisTunnus(12), aika: nyt(), tili: tili.id, kuvaus, sahkoposti: sposti || null, kasitelty: false };
+    const rivi = { id: satunnaisTunnus(12), aika: nyt(), tili: tili.id, kuvaus, sahkoposti: sposti || null, kasitelty: false,
+      kieli: ['en', 'sv'].includes(b.kieli) ? b.kieli : 'fi' };   // sovelluksen kieli: vastaus samalla kielellä
     for (const [k, n] of [['versio', 20], ['alusta', 10], ['merkki', 40], ['malli', 80], ['mittaustyyppi', 20], ['tila', 30], ['laite', 60]]) {
       if (typeof b[k] === 'string') rivi[k] = yksiRivi(puhdista(b[k], n));
     }
@@ -407,6 +408,13 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (kuva) { fs.writeFileSync(path.join(PALAUTE_KANSIO, rivi.id + '.' + kuvaTyyppi), kuva, { mode: 0o600 }); rivi.kuva = { tyyppi: kuvaTyyppi, koko: kuva.length }; }
     pa.rivit.push(rivi);
     varasto.tallenna('palautteet');
+    // Ilmoituksessa ei ole asiakkaan osoitetta eikä kuvausta: ne luetaan hallinnasta, joten postilaatikkoon ei jää henkilötietoja.
+    if (postitus) postitus.ilmoitaTaustalla('AKVERI: uusi ongelmailmoitus', [
+      'Sovelluksesta tuli uusi ongelmailmoitus.', '', `Auto: ${[rivi.merkki, rivi.malli].filter(Boolean).join(' ') || 'ei tiedossa'}`,
+      `Mittaus: ${[rivi.mittaustyyppi, rivi.tila].filter(Boolean).join(', ') || 'ei liity mittaukseen'}`, `Versio: ${rivi.versio || 'ei tiedossa'}`,
+      `Liitteet: ${[rivi.liite ? 'mittaustiedosto' : '', rivi.kuva ? 'kuvakaappaus' : ''].filter(Boolean).join(' ja ') || 'ei liitteitä'}`,
+      sposti ? 'Asiakas antoi sähköpostiosoitteen ja odottaa vastausta.' : 'Asiakas ei antanut sähköpostiosoitetta.', '',
+      `Lue ilmoitus ja vastaa: ${julkinenOsoite()}/hallinta → Asiakkaat.`].join('\n') + '\n');
     return { ok: true, tunnus: rivi.id };
   }
   // Hallinnan lista. Tilitunnuksella haettaessa (tietosuojapyyntö) näytetään vain sen tilin ilmoitukset.
@@ -450,6 +458,15 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     else pa.rivit[i].kasitelty = !!kasitelty;
     varasto.tallenna('palautteet');
     return { ok: true };
+  }
+
+  // Vastaus lähetetään hallinnasta (hallinta.js), ja se tallennetaan ilmoitukseen.
+  function kirjaaPalautteenVastaus(id, teksti) {
+    const r = (varasto.get('palautteet').rivit || []).find(x => x.id === id);
+    if (!r) return;
+    r.vastaukset = [...(r.vastaukset || []), { aika: new Date(nyt()).toISOString(), teksti }].slice(-20);
+    r.kasitelty = true;
+    varasto.tallenna('palautteet');
   }
 
   function kokemukset() { const ko = varasto.get('kokemukset'); return Array.isArray(ko.rivit) ? ko.rivit : []; }
@@ -765,7 +782,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
         mittaus: muotoileTunnus(r.tunnus), mittaustyyppi: r.mittaustyyppi || '', koko: r.koko })),
       ongelmailmoitukset: ((varasto.get('palautteet') || {}).rivit || []).filter(r => r.tili === t.id).map(r => ({
         aika: new Date(r.aika).toISOString(), kuvaus: r.kuvaus, sahkoposti: r.sahkoposti || '', merkki: r.merkki || '', malli: r.malli || '',
-        mittaustiedosto: !!r.liite, kuvakaappaus: !!r.kuva, kasitelty: !!r.kasitelty })),
+        mittaustiedosto: !!r.liite, kuvakaappaus: !!r.kuva, kasitelty: !!r.kasitelty, vastaukset: r.vastaukset || [] })),
       tietoturvatapahtumat: valvonta ? valvonta.tilinTapahtumat(t.id) : []
     };
   }
@@ -848,7 +865,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     return maara;
   }
 
-  return { kasittele, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitysnippu, kehitysLiput, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, palautteenKuva, muokkaaPalautetta, siivoa };
+  return { kasittele, kirjaaPalautteenVastaus, maksutonJakso, tarkistaPerutut, google, julkinenAvain: avain.julkinen, tuotteet, tyhjennaRaportti, poistaTiliTiedot, tilinTiedot, tilasto, kayrat, kokemukset, kehitystiedostot, kehitysnippu, kehitysLiput, kehitystiedostonPolku, poistaKehitystiedosto, palautteet, palautteenLiite, palautteenKuva, muokkaaPalautetta, siivoa };
 }
 
 module.exports = { luoSovellusRajapinta, MITTAUSTYYPIT, OLETUSHINTA, OLETUSHINNAT, muotoileTunnus, normalisoiTunnus, TUNNUS_RE, TILI_RE, OLETUSTUOTTEET, OLETUS_VAHIMMAISVERSIO, vertaaVersioita, VERSIO_RE };

@@ -59,7 +59,9 @@
     <button type="button" data-v="tilit" data-myynti="Tilit ja krediitit" data-hylly="Tilit">Tilit ja krediitit</button>
     <button type="button" data-v="testit" data-myynti="Testit ja hyvitykset" data-hylly="Testit">Testit ja hyvitykset</button>
     <button type="button" data-v="ostot" class="myynti">Ostot</button>
-    <button type="button" data-v="viestit">Viestit</button>
+    <button type="button" data-v="asiakkaat">Asiakkaat<span class="laskuri" id="laskuri-asiakkaat" hidden></span></button>
+    <button type="button" data-v="testaajat">Beta-testaajat<span class="laskuri" id="laskuri-testaajat" hidden></span></button>
+    <button type="button" data-v="kehitys">Kehitys</button>
     <button type="button" data-v="tietosuoja">Tietosuoja</button>
     <button type="button" data-v="tietoturva">Tietoturva</button>
     <button type="button" data-v="asetukset">Sivusto ja ehdot</button>
@@ -95,7 +97,50 @@
     <div class="taulukko"><table id="ostotaulu"></table></div>
   </div>
 
-  <div data-nakyma="viestit" class="piilossa"><div class="taulukko"><table id="viestitaulu"></table></div></div>
+  <div data-nakyma="asiakkaat" class="piilossa">
+    <p class="paivays">Lomakkeen viestit ja sovelluksen ongelmailmoitukset samassa listassa, vastausta odottavat ensin. Vastaus lähtee sähköpostilla ja merkitsee asian käsitellyksi. Beta-ilmoittautumiset ovat omassa näkymässään.</p>
+    <p class="huomio-teksti piilossa" id="as-ei-postia">Sähköpostia ei ole asetettu, joten täältä ei voi vastata. Aseta se kohdassa Sivusto ja ehdot → Sähköposti.</p>
+    <form class="rivi-lomake" id="asiakashaku"><label class="vh" for="asiakas-suodatin">Näytä</label><select id="asiakas-suodatin"><option value="avoimet">Käsittelemättömät</option><option value="">Kaikki</option><option value="viesti">Viestit</option><option value="ilmoitus">Ongelmailmoitukset</option></select>
+      <label class="vh" for="asiakas-haku">Hae</label><input id="asiakas-haku" placeholder="Nimi, sähköposti tai teksti"><button class="nappi" type="submit">Hae</button></form>
+    <div id="asiakaslista" class="kortit"></div>
+  </div>
+
+  <div data-nakyma="testaajat" class="piilossa">
+    <div class="kortti piilossa" id="bt-siirto"><p id="bt-siirto-teksti"></p><p><button class="nappi" type="button" id="bt-siirra">Siirrä beta-testaajiin</button></p></div>
+    <div class="kortti">
+      <h2>Uusi testaaja mukaan</h2>
+      <p id="bt-tilanne"></p>
+      <ol class="vaiheet">
+        <li><b>Lisää Google-tilit Play Consoleen.</b> Kopioi osoitteet ja liitä ne Play Consolessa kohtaan Testaus → Suljettu testaus → Testaajat, sähköpostiluettelon osoitekenttään. Tallenna luettelo.
+          <p><button class="nappi" type="button" id="bt-kopioi">Kopioi uudet Google-tilit</button></p>
+          <textarea id="bt-osoitteet" class="piilossa" rows="3" readonly aria-label="Google-tilit"></textarea></li>
+        <li><b>Lähetä ohjeet.</b> Jokainen saa oman viestin sillä kielellä, jolla ilmoittautui. Viestissä on liittymislinkki ja ohjeet.
+          <p><button class="nappi" type="button" id="bt-laheta">Lähetä ohjeet</button></p>
+          <p class="paivays" id="bt-eteneminen" role="status"></p></li>
+      </ol>
+    </div>
+    <div id="testaajalista" class="kortit"></div>
+    <details class="kortti"><summary>Liittymislinkki ja viestin teksti</summary>
+      <form id="bt-linkkilomake"><label for="bt-linkki">Google Playn liittymislinkki</label><input id="bt-linkki" placeholder="https://play.google.com/apps/testing/fi.akveri.app">
+        <p class="paivays">Kopioi linkki Play Consolesta: Testaus → Suljettu testaus → Testaajat → Miten testaajat liittyvät testiin. Linkki on käytettävissä vasta, kun Google on hyväksynyt testijulkaisun.</p>
+        <p><button class="nappi" type="submit">Tallenna linkki</button></p></form>
+      <form id="bt-viestilomake"><label for="bt-kieli">Viestin kieli</label><select id="bt-kieli"><option value="fi">Suomi</option><option value="en">Englanti</option><option value="sv">Ruotsi</option></select>
+        <label for="bt-otsikko">Otsikko</label><input id="bt-otsikko" maxlength="150">
+        <label for="bt-teksti">Teksti</label><textarea id="bt-teksti" rows="16" maxlength="5000"></textarea>
+        <p class="paivays"><span id="bt-viesti-tila"></span> {nimi} ja {linkki} täytetään jokaiseen viestiin automaattisesti.</p>
+        <p><button class="nappi" type="submit">Tallenna viesti</button> <button class="nappi toissijainen" type="button" id="bt-oletus">Palauta oletusteksti</button></p></form>
+    </details>
+    <details class="kortti"><summary>Koko luettelo ja testauksen päättäminen</summary>
+      <p><button class="nappi pieni toissijainen" type="button" id="bt-csv">Lataa Google-tilit (CSV)</button> <button class="nappi pieni toissijainen" type="button" id="bt-posti">Kopioi sähköpostiosoitteet</button> <button class="nappi pieni vaara" type="button" id="bt-paata">Merkitse kaikki lopettaneiksi</button></p>
+      <ul class="lista">
+        <li><b>CSV-tiedosto</b> sisältää kaikki testaajat, koska Play Consoleen ladattu tiedosto korvaa aiemmin lisätyt osoitteet.</li>
+        <li><b>Sähköpostiosoitteet</b> voi liittää omaan sähköpostiohjelmaan. Käytä aina piilokopiokenttää, jotta testaajat eivät näe toistensa osoitteita.</li>
+        <li><b>Lopettaminen:</b> poista osoite myös Play Consolen luettelosta. Lopettaneen tiedot poistuvat täältä puolen vuoden kuluttua.</li>
+        <li><b>Liittyneiden määrä</b> näkyy vain Play Consolessa. Tuotantojulkaisun hakemiseen tarvitaan vähintään 12 testaajaa, jotka ovat olleet mukana 14 päivää yhtäjaksoisesti.</li>
+        <li><b>Maksuttomat testit</b> osallistujille annat tilikohtaisesti kohdasta Tilit, kun myynti on käytössä. Pyydä testaajalta sovelluksen tilitunnus.</li>
+      </ul>
+    </details>
+  </div>
 
   <div data-nakyma="tietoturva" class="piilossa">
     <div class="kortti">
@@ -155,7 +200,7 @@
       <label for="po-lahettaja">Ilmoitusten lähettäjä</label><input id="po-lahettaja" maxlength="200" placeholder="AKVERI &lt;osoite@gmail.com&gt;">
       <p class="paivays">Sama osoite kuin käyttäjätunnus, nimen kanssa. Automaattiset ilmoitukset (uudet yhteydenotot<span class="myynti"> ja hyvityspyynnöt</span>); vastaukset niihin ohjataan omien viestien osoitteeseen.</p>
       <label for="po-omat">Omien viestien lähettäjä</label><input id="po-omat" maxlength="200" placeholder="Jätä tyhjäksi, jos sama kuin yllä">
-      <p class="paivays">Vastaukset, jotka lähetät itse Viestit-näkymästä. Jätä tyhjäksi, niin käytetään ilmoitusten lähettäjää. Webhotellissa tähän voi antaa toisen saman verkkotunnuksen postilaatikon, esimerkiksi AKVERI &lt;info@akveri.fi&gt;.</p>
+      <p class="paivays">Vastaukset asiakkaille ja ohjeet beta-testaajille. Jätä tyhjäksi, niin käytetään ilmoitusten lähettäjää. Webhotellissa tähän voi antaa toisen saman verkkotunnuksen postilaatikon, esimerkiksi AKVERI &lt;info@akveri.fi&gt;.</p>
       <label for="po-vastaus">Vastausosoite (valinnainen)</label><input id="po-vastaus" type="email" maxlength="200" placeholder="info@akveri.fi">
       <p class="paivays">Asiakkaan vastaukset tulevat tähän osoitteeseen. Tarpeen, kun lähetät Gmailista.</p>
       <label for="po-vastaanottaja">Ilmoitukset tähän osoitteeseen</label><input id="po-vastaanottaja" type="email" maxlength="200">
@@ -184,9 +229,9 @@
       <label class="valinta-rivi"><input type="checkbox" id="as-esittely"> Esittelytila kaikille sovelluksille</label>
       <p class="paivays">Kun valinta on päällä, jokainen sovellus voi kokeilla esittelytilaa ilman autoa: Yleiskuva → Yhdistä-kortti → Kokeile ilman autoa (esittelytila). Auto ja mittaus ovat simuloituja, raporttiin tulee ESIMERKKI-leima, eikä raporttia voi tarkistaa akveri.fi:ssä. Esittely ei käytä testilupia eikä krediittejä. Testitilin oikeudet (raakadata, maksuttomat oikeat mittaukset) eivät tule tämän mukana. Pidä valinta päällä: Google Playn tarkastajat käyttävät tätä reittiä jokaisen päivityksen tarkastuksessa.</p>
       <label class="valinta-rivi"><input type="checkbox" id="as-betavaihe"> Beta-vaihe</label>
-      <p class="paivays">Kun valinta on päällä, uusiin raportteihin ja niiden tarkistussivulle tulee BETA-merkintä (mittaajan omaan käyttöön, ei todistukseksi), ja jokaisesta mittauksesta, myös keskeytyneestä, tulee kehitystiedosto ilman tunnistetietoja (Tietosuoja → Mittaustiedostot kehitykseen). Valinta on erillään myynnistä: beta-vaihe voi olla päällä tai pois riippumatta siitä, onko myynti käytössä. Muutos koskee heti uusia mittauksia, eikä sovellusta tarvitse päivittää. Ennen kytkentää aloitetut mittaukset säilyvät ennallaan. Testitilien mittaukset ovat aina testimittauksia.</p>
+      <p class="paivays">Kun valinta on päällä, uusiin raportteihin ja niiden tarkistussivulle tulee BETA-merkintä (mittaajan omaan käyttöön, ei todistukseksi), ja jokaisesta mittauksesta, myös keskeytyneestä, tulee kehitystiedosto ilman tunnistetietoja (Kehitys → Mittaustiedostot kehitykseen). Valinta on erillään myynnistä: beta-vaihe voi olla päällä tai pois riippumatta siitä, onko myynti käytössä. Muutos koskee heti uusia mittauksia, eikä sovellusta tarvitse päivittää. Ennen kytkentää aloitetut mittaukset säilyvät ennallaan. Testitilien mittaukset ovat aina testimittauksia.</p>
       <label class="valinta-rivi"><input type="checkbox" id="as-beta"> Beta-testaajahaku yhteydenottolomakkeella</label>
-      <p class="paivays">Kun valinta on päällä, yhteydenottolomakkeella on aihe Beta-testaus ja ohje siitä, mitä viestiin kirjoitetaan (Google-tili, auto ja lukulaite). Linkki valitsee aiheen valmiiksi: akveri.fi/yhteystiedot?aihe=beta, akveri.fi/en/contact?aihe=beta ja akveri.fi/sv/kontakt?aihe=beta. Ilmoittautumiset näkyvät Viestit-näkymässä aiheella Beta-testaus. Poista valinta, kun haku päättyy: aihe ja ohje poistuvat lomakkeelta.</p>
+      <p class="paivays">Kun valinta on päällä, yhteydenottolomakkeella on aihe Beta-testaus ja kentät testaajan tiedoille (Google-tili, auto, lukulaite, puhelin ja maa). Linkki valitsee aiheen valmiiksi: akveri.fi/yhteystiedot?aihe=beta, akveri.fi/en/contact?aihe=beta ja akveri.fi/sv/kontakt?aihe=beta. Ilmoittautumiset näkyvät Beta-testaajat-näkymässä. Poista valinta, kun haku päättyy: aihe ja ohje poistuvat lomakkeelta.</p>
       <label for="as-play">Google Play -linkki</label><input id="as-play" placeholder="https://play.google.com/store/apps/details?id=fi.akveri.app">
       <p class="paivays">Kun linkki on asetettu, etusivun latauspainikkeet vievät Google Playhin. Ilman linkkiä ne vievät etusivun lataus-osioon, joten aseta linkki heti kun sovellus on julkaistu. Asennustiedostoja ei jaeta sivustolla.</p>
       <div class="myynti">
@@ -232,38 +277,34 @@
         <li class="myynti"><b>Tilin tiedot ja poisto:</b> Tilit ja krediitit → avaa tili → Lataa tilin tiedot tai Poista tilin tiedot. Asiakas voi tehdä saman itse sovelluksen Krediitit-näkymässä.</li>
         <li class="vain-hylly"><b>Tilin tiedot ja poisto:</b> Tilit → avaa tili → Lataa tilin tiedot tai Poista tilin tiedot. Asiakas voi tehdä saman itse sovelluksen Tili-näkymässä.</li>
         <li><b>Raportin tiedot:</b> Testit<span class="myynti"> ja hyvitykset</span> → Poista tiedot (koko raportti tarkistuspalvelusta) tai Poista suorittajan nimi (raportti pysyy tarkistettavana).</li>
-        <li><b>Yhteydenotot:</b> hae alla lähettäjän sähköpostiosoitteella.</li>
-        <li><b>Ongelmailmoitukset:</b> hae Ongelmailmoitukset-kohdassa tilitunnuksella. Tilin tiedot ja poisto sisältävät myös tilin ilmoitukset liitteineen.</li>
+        <li><b>Yhteydenotot, ongelmailmoitukset ja beta-testaajat:</b> hae alla sähköpostiosoitteella. Haku löytää testaajan myös Google-tilin osoitteella.</li>
+        <li><b>Oma postilaatikkosi:</b> yhteydenoton ilmoitus ja asiakkaan vastaukset jäävät sähköpostiisi, eikä automaattinen poisto ulotu niihin. Poista ne itse, kun asia on käsitelty tai asiakas pyytää poistoa.</li>
+        <li><b>Ongelmailmoitukset:</b> hae sivun lopussa tilitunnuksella, jos asiakas ei antanut sähköpostiosoitetta. Tilin tiedot ja poisto sisältävät myös tilin ilmoitukset liitteineen.</li>
         <li><b>Oikaisu:</b> raportin tietoja ei muuteta jälkikäteen, koska raportti on todiste mittauksesta. Virheellinen suorittajan nimi poistetaan tai raportin tiedot poistetaan, ja asiakas tekee uuden mittauksen.</li>
         <li><b>Käsittelyn rajoittaminen:</b> avaa tili ja sulje se. Suljettu tili ei voi aloittaa mittauksia eikä rekisteröidä raportteja, mutta sen tiedot säilyvät.</li>
-        <li><b>Automaattinen poisto:</b> käsitellyt yhteydenotot puolen vuoden kuluttua (viimeistään kahden vuoden kuluttua), ongelmailmoitukset ja kehitystiedostot 12 kuukauden kuluttua, tietoturvatapahtumat 90 päivän kuluttua, raportit 10 vuoden kuluttua. Tilin poisto poistaa myös tilin tietoturvatapahtumat, ja ne ovat mukana tilin tiedoissa.</li>
+        <li><b>Automaattinen poisto:</b> käsitellyt yhteydenotot puolen vuoden kuluttua (viimeistään kahden vuoden kuluttua), beta-testaajan tiedot puolen vuoden kuluttua lopettamisesta (viimeistään kahden vuoden kuluttua ilmoittautumisesta), ongelmailmoitukset ja kehitystiedostot 12 kuukauden kuluttua, tietoturvatapahtumat 90 päivän kuluttua, raportit 10 vuoden kuluttua. Tilin poisto poistaa myös tilin tietoturvatapahtumat, ja ne ovat mukana tilin tiedoissa.</li>
       </ul>
       <form class="rivi-lomake" id="tietosuoja-viestit"><label class="vh" for="ts-posti">Sähköpostiosoite</label><input id="ts-posti" type="email" placeholder="Pyytäjän sähköpostiosoite" required>
-        <button class="nappi" type="submit">Hae viestit</button></form>
+        <button class="nappi" type="submit">Hae tiedot</button></form>
       <p class="paivays" id="ts-tulos"></p>
-      <p id="ts-toiminnot" class="piilossa"><button class="nappi pieni toissijainen" type="button" id="ts-lataa">Lataa viestit</button> <button class="nappi pieni vaara" type="button" id="ts-poista">Poista kaikki viestit</button></p>
+      <p id="ts-toiminnot" class="piilossa"><button class="nappi pieni toissijainen" type="button" id="ts-lataa">Lataa tiedot</button> <button class="nappi pieni vaara" type="button" id="ts-poista">Poista tiedot</button></p>
     </div>
     <div class="kortti">
-      <h2>Anonyymi mittausaineisto</h2>
-      <p class="paivays">Jokaisesta rekisteröidystä mittauksesta tallennetaan rivi ohjelmiston kehittämistä varten: merkki, malli, vuosimalli, akkutyyppi, mittaustyyppi, kuukausi, mittarilukema tuhansina kilometreinä ja tulokset. Rivillä ei ole raportin tunnusta, tiliä, valmistenumeroa, rekisterinumeroa, suorittajaa eikä tarkkaa aikaa, ja rivit ovat satunnaisessa järjestyksessä. Siksi aineisto ei poistu tietojen poiston yhteydessä. Testitilien mittaukset on merkitty.</p>
-      <p class="paivays" id="tilasto-maara"></p>
-      <p><button class="nappi pieni" type="button" id="tilasto-lataa">Lataa CSV-tiedostona</button></p>
-      <p class="paivays">Mittauskäyrät: rekisteröityjen mittausten aikasarjat (aika mittauksen alusta, jännite, virta, varaus, lämpötilat ja kennoryhmien ääriarvot) ilman tunnisteita ja kellonaikaa.</p>
-      <p class="paivays" id="kayra-maara"></p>
-      <p><button class="nappi pieni" type="button" id="kayra-lataa">Lataa mittauskäyrät JSON-tiedostona</button></p>
+      <h2>Ongelmailmoitukset tilitunnuksella</h2>
+      <p class="paivays">Tietosuojapyyntöä varten. Ongelmailmoitukset luetaan ja niihin vastataan Asiakkaat-näkymässä. Ilmoitukset ja liitteet poistuvat automaattisesti 12 kuukauden kuluttua sekä tilin poiston yhteydessä.</p>
+      <form id="palautehaku" class="rivi-lomake"><label class="vh" for="palaute-tili">Tilitunnus</label><input id="palaute-tili" placeholder="Tilitunnus" autocomplete="off" required><button class="nappi" type="submit">Hae</button></form>
+      <div class="taulukko"><table id="palautetaulu"></table></div>
     </div>
+  </div>
+
+  <div data-nakyma="kehitys" class="piilossa">
+    <p class="paivays">Mittauksista kertyvä aineisto, jolla korjataan vikoja ja varmistetaan automallien ja lukulaitteiden tuki.</p>
     <div class="kortti">
       <h2>Mittaustiedostot kehitykseen</h2>
       <p class="paivays">Mittaustiedostot ilman tunnisteita (ei valmistenumeroa, mittarilukemaa, nimiä eikä kellonaikoja). Tiedosto tulee, kun käyttäjä on antanut suostumuksen, mittaus on tehty testitilillä tai mittaus on tehty beta-vaiheessa (Sivusto ja ehdot → Beta-vaihe). Beta-vaiheessa tiedosto tulee myös keskeytyneestä mittauksesta, ja se on merkitty sanalla keskeytynyt ja keskeytyksen syyllä. Tiedostot poistuvat 12 kuukauden kuluttua sekä silloin, kun käyttäjä poistaa tilinsä tai raportin tiedot. Suostumuksen peruminen poistaa suostumuksella lähetetyt tiedostot.</p>
       <p><a class="nappi pieni" id="kehitysnippu" href="/api/hallinta/kehitysnippu" download>Lataa kehitysnippu (zip)</a></p>
       <p class="paivays">Kehitysnippu sisältää kaikki alla olevat mittaustiedostot, mittauskäyrät ja kokemukset sekä hakemiston, jossa jokaisesta mittauksesta on merkitty lataus ajon aikana, mahdoton tulos, yhteyskatkot ja tarkkuusvaatimuksen täyttyminen.</p>
       <div class="taulukko"><table id="kehitystaulu"></table></div>
-    </div>
-    <div class="kortti">
-      <h2>Ongelmailmoitukset</h2>
-      <p class="paivays">Asiakkaiden ilmoitukset sovelluksen Ilmoita ongelmasta -kohdasta. Sähköpostiosoite, mittaustiedosto ja kuvakaappaus ovat mukana vain, jos asiakas on antanut ne. Mittaustiedoston voi avata omassa AKVERIssa kohdasta Avaa mittaustiedosto. Ilmoitukset ja liitteet poistuvat automaattisesti 12 kuukauden kuluttua sekä tilin poiston yhteydessä.</p>
-      <form id="palautehaku" class="rivi"><input id="palaute-tili" placeholder="Tilitunnus (tietosuojapyyntö)" autocomplete="off"><button class="nappi" type="submit">Hae</button><button class="nappi" type="button" id="palaute-kaikki">Näytä kaikki</button></form>
-      <div class="taulukko"><table id="palautetaulu"></table></div>
     </div>
     <div class="kortti">
       <h2>Autojen kokemukset</h2>
@@ -279,6 +320,15 @@
       <h2>Mittaukset malleittain</h2>
       <p class="paivays">Rekisteröidyt mittaukset anonyymistä aineistosta. Poikkeava kunto tai kapasiteetti uudella mallilla kertoo, että mallin tiedot kannattaa tarkistaa.<span class="myynti"> Tulokset, jotka eivät läpäisseet ohjelman järkevyystarkistusta, eivät ole tässä: niistä tulee automaattinen hyvityspyyntö kohtaan Testit ja hyvitykset.</span><span class="vain-hylly"> Tulokset, jotka eivät läpäisseet ohjelman järkevyystarkistusta, eivät ole tässä: sovellus peruu tällaisen mittauksen automaattisesti, ja syy näkyy kohdassa Testit.</span></p>
       <div class="taulukko"><table id="mallitaulu"></table></div>
+    </div>
+    <div class="kortti">
+      <h2>Anonyymi mittausaineisto</h2>
+      <p class="paivays">Jokaisesta rekisteröidystä mittauksesta tallennetaan rivi ohjelmiston kehittämistä varten: merkki, malli, vuosimalli, akkutyyppi, mittaustyyppi, kuukausi, mittarilukema tuhansina kilometreinä ja tulokset. Rivillä ei ole raportin tunnusta, tiliä, valmistenumeroa, rekisterinumeroa, suorittajaa eikä tarkkaa aikaa, ja rivit ovat satunnaisessa järjestyksessä. Siksi aineisto ei poistu tietojen poiston yhteydessä. Testitilien mittaukset on merkitty.</p>
+      <p class="paivays" id="tilasto-maara"></p>
+      <p><button class="nappi pieni" type="button" id="tilasto-lataa">Lataa CSV-tiedostona</button></p>
+      <p class="paivays">Mittauskäyrät: rekisteröityjen mittausten aikasarjat (aika mittauksen alusta, jännite, virta, varaus, lämpötilat ja kennoryhmien ääriarvot) ilman tunnisteita ja kellonaikaa.</p>
+      <p class="paivays" id="kayra-maara"></p>
+      <p><button class="nappi pieni" type="button" id="kayra-lataa">Lataa mittauskäyrät JSON-tiedostona</button></p>
     </div>
   </div>
 

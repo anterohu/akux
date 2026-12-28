@@ -59,7 +59,7 @@ KEHITTAJAN_ASETUKSET = ("lepo_alku_min", "lepo_loppu_min", "kapasiteetti_lahto_s
                         "logo_koko", "raportin_alatunniste", "mittaus_tallennus", "mittaus_kansio", "puhelin_kaytossa",
                         "ilmoitukset_kaytossa", "ilmoitus_osoite", "ilmoitus_vaiheet", "ilmoitus_valmis", "ilmoitus_ongelmat")
 # Asiakkaan muutettavat asetukset (Asetukset-sivu). Muut avaimet hylätään.
-ASIAKKAAN_ASETUKSET = ("kieli", "kaytto", "mittaaja", "yritys_nimi", "yritys_ytunnus", "yritys_osoite", "yritys_puhelin",
+ASIAKKAAN_ASETUKSET = ("kieli", "matkayksikko", "kaytto", "mittaaja", "yritys_nimi", "yritys_ytunnus", "yritys_osoite", "yritys_puhelin",
                        "yritys_sahkoposti", "yritys_www", "portti", "yhteys_malli")
 
 
@@ -699,6 +699,7 @@ class Api:
         t = st.test(tid) if tid else None
         v = st.vehicle(t.get("vehicle_id")) if t and t.get("vehicle_id") else None
         lahetys = {"kuvaus": kuvaus[:3000], "sahkoposti": sposti, "versio": VERSIO, "laite": platform_name(),
+                   "kieli": kielet.nykyinen(),   # vastaus lähetetään samalla kielellä
                    "alusta": self.app.decoder.state.platform or "",
                    "merkki": (v or {}).get("merkki") or "", "malli": (v or {}).get("malli") or "",
                    "mittaustyyppi": (t or {}).get("tyyppi") or "", "tila": (t or {}).get("tila") or ""}
@@ -963,7 +964,7 @@ class Api:
     # Kieli valitaan ensimmäisellä käynnistyksellä ja sitä voi vaihtaa asetuksista. Sama kieli koskee raportteja.
     def kieli(self, q, body):
         k = self.app.settings.get("kieli")
-        return {"kieli": k if k in kielet.KIELET else None, "kielet": kielet.KIELET}
+        return {"kieli": k if k in kielet.KIELET else None, "kielet": kielet.KIELET, "matkayksikko": kielet.yksikko()}
 
     def aseta_kieli(self, q, body):
         k = str(body.get("kieli") or "")
@@ -1026,6 +1027,11 @@ class Api:
                 body.pop("kieli")
             else:
                 kielet.aseta(body["kieli"])
+        if "matkayksikko" in body:
+            if body["matkayksikko"] not in kielet.YKSIKOT:
+                body.pop("matkayksikko")
+            else:
+                kielet.aseta_yksikko(body["matkayksikko"])
         # Mittausten raja-arvot: virheellinen tai tyhjä arvo jätetään pois, muut rajataan järkevälle välille
         limits = {"lepo_alku_min": (0, 240), "lepo_loppu_min": (0, 240), "kapasiteetti_lahto_soc_max": (5, 60),
                   "lampotila_min": (-20, 40), "lampotila_max": (0, 60), "ajo_lepo_min": (0, 240),

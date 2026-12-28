@@ -1,4 +1,5 @@
-# Käytettävyysvalvonta: akveri.fi tarkistetaan puolen tunnin välein. Jos palvelu ei vastaa, ajo epäonnistuu ja
+# Käytettävyysvalvonta: akveri.fi tarkistetaan ajastetusti. GitHub jättää ruuhkassa ajastettuja ajoja väliin, joten väli voi
+# venyä tunteihin. Nopea hälytys vaatii ulkopuolisen valvontapalvelun (palvelin/README.md, Käytettävyysvalvonta). Jos palvelu ei vastaa, ajo epäonnistuu ja
 # GitHub lähettää siitä sähköposti-ilmoituksen (GitHubin ilmoitusasetus "Actions: failed workflows").
 # Huom: GitHub keskeyttää ajastetut ajot, jos repossa ei ole ollut muutoksia 60 päivään. Ajon voi käynnistää
 # uudelleen Actions-välilehdeltä.
@@ -6,7 +7,9 @@ name: Käytettävyysvalvonta
 
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    # Useampi ajastus tasatuntien ruuhkan ulkopuolella: osa ajoista jää väliin, mutta väli lyhenee.
+    - cron: "11,41 * * * *"
+    - cron: "26,56 * * * *"
   workflow_dispatch:
 
 permissions:

@@ -24,10 +24,10 @@ const KIELET = {
     tarvitset: ['Android-puhelin (Android 10 tai uudempi)', 'OBD-lukulaite, suositus OBDLink EX', 'Teslaan lisäksi mallille sopiva OBD-välikaapeli. Muissa merkeissä lukulaite kytketään suoraan.', 'Sähköauto, esimerkiksi:'],
     kaapelit: {
       otsikko: 'Lukulaite ja kaapelit',
-      johdanto: 'Akun tiedot luetaan auton OBD-liitännästä lukulaitteella. Useimpiin autoihin lukulaite kytketään suoraan. Teslaan tarvitaan lisäksi mallille sopiva välikaapeli.',
+      johdanto: 'Akun tiedot luetaan auton OBD-liitännästä lukulaitteella. Useimpiin autoihin lukulaite kytketään suoraan. Teslaan tarvitaan lisäksi mallille sopiva välikaapeli. Lukulaite hankitaan itse, emmekä vastaa sen toimivuudesta autosi tai sovelluksen kanssa. Tarkista ennen ostamista, että automallisi on tuettu.',
       laiteOtsikko: 'Lukulaite',
       laitteet: [
-        ['OBDLink EX (USB), varmistettu', 'Suosittelemme. Kytketään puhelimeen USB-C-sovittimella (OTG). Pitkässä mittauksessa sovittimessa pitää olla latausportti (PD).'],
+        ['OBDLink EX (USB), varmistettu', 'Suosittelemme. Kytketään puhelimeen sen liitäntään sopivalla USB-sovittimella (OTG). Pitkässä mittauksessa sovittimessa pitää olla latausportti (PD).'],
         ['Kokeelliset', 'Muut OBDLink-mallit (MX+, LX, SX), Vgate vLinker, ELS27 ja ELM327-yhteensopivat lukulaitteet. Käyttö on käyttäjän vastuulla. AKVERI tarkistaa tiedonsiirron jokaisessa mittauksessa ja keskeyttää mittauksen, jos tiedot eivät tule luotettavasti.'],
         ['Ei käy', 'Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä (esimerkiksi OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta.']
       ],
@@ -68,10 +68,10 @@ const KIELET = {
     tarvitset: ['Android phone (Android 10 or newer)', 'OBD reader, OBDLink EX recommended', 'For a Tesla, also an OBD adapter cable for the model. On other makes the reader plugs in directly.', 'An electric car, for example:'],
     kaapelit: {
       otsikko: 'Reader and cables',
-      johdanto: 'Battery data is read from the car’s OBD port with an OBD reader. On most cars the reader plugs in directly. A Tesla also needs an adapter cable that fits the model.',
+      johdanto: 'Battery data is read from the car’s OBD port with an OBD reader. On most cars the reader plugs in directly. A Tesla also needs an adapter cable that fits the model. You obtain the reader yourself, and we are not responsible for whether it works with your car or the app. Before buying one, check that your car model is supported.',
       laiteOtsikko: 'Reader',
       laitteet: [
-        ['OBDLink EX (USB), verified', 'Recommended. Connects to the phone with a USB-C adapter (OTG). For long tests the adapter needs a charging port (PD).'],
+        ['OBDLink EX (USB), verified', 'Recommended. Connects to the phone with a USB adapter (OTG) that fits the phone’s port. For long tests the adapter needs a charging port (PD).'],
         ['Experimental', 'Other OBDLink models (MX+, LX, SX), Vgate vLinker, ELS27 and ELM327-compatible readers. Used at the user’s own responsibility. AKVERI checks the data transfer in every test and stops the test if the data does not come through reliably.'],
         ['Not suitable', 'Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Readers that only use Bluetooth Low Energy (for example the OBDLink CX) and Wi-Fi readers are not supported.']
       ],
@@ -112,10 +112,10 @@ const KIELET = {
     tarvitset: ['Android-telefon (Android 10 eller nyare)', 'OBD-läsare, OBDLink EX rekommenderas', 'För Tesla dessutom en OBD-adapterkabel för modellen. På andra märken ansluts läsaren direkt.', 'En elbil, till exempel:'],
     kaapelit: {
       otsikko: 'Läsare och kablar',
-      johdanto: 'Batteridata läses från bilens OBD-uttag med en OBD-läsare. På de flesta bilar ansluts läsaren direkt. En Tesla behöver dessutom en mellankabel som passar modellen.',
+      johdanto: 'Batteridata läses från bilens OBD-uttag med en OBD-läsare. På de flesta bilar ansluts läsaren direkt. En Tesla behöver dessutom en mellankabel som passar modellen. Du skaffar läsaren själv, och vi ansvarar inte för att den fungerar med din bil eller appen. Kontrollera före köpet att din bilmodell stöds.',
       laiteOtsikko: 'Läsare',
       laitteet: [
-        ['OBDLink EX (USB), verifierad', 'Rekommenderas. Ansluts till telefonen med en USB-C-adapter (OTG). Vid långa tester behöver adaptern en laddningsport (PD).'],
+        ['OBDLink EX (USB), verifierad', 'Rekommenderas. Ansluts till telefonen med en USB-adapter (OTG) som passar telefonens uttag. Vid långa tester behöver adaptern en laddningsport (PD).'],
         ['Experimentella', 'Andra OBDLink-modeller (MX+, LX, SX), Vgate vLinker, ELS27 och ELM327-kompatibla läsare. Används på användarens eget ansvar. AKVERI kontrollerar dataöverföringen vid varje test och avbryter testet om uppgifterna inte kommer fram tillförlitligt.'],
         ['Passar inte', 'Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.']
       ],

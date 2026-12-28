@@ -75,7 +75,7 @@ def _t(text):
     if not isinstance(text, str):
         return text
     if kielet.nykyinen() == "fi":
-        return text.replace("Teslan ", _BRAND["gen"] + " ") if _BRAND["gen"] != "Teslan" else text
+        return kielet.matkat(text.replace("Teslan ", _BRAND["gen"] + " ") if _BRAND["gen"] != "Teslan" else text)
     lahde = text.replace(_BRAND["gen"] + " ", "Teslan ") if _BRAND["gen"] != "Teslan" else text
     tulos = kielet.t(lahde)
     return tulos.replace("Tesla", _BRAND["nimi"]) if _BRAND["nimi"] != "Tesla" else tulos

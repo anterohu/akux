@@ -66,6 +66,7 @@ class App:
         self.notifier = Notifier(lambda: self.storage.settings())
         from . import kielet
         kielet.aseta(self.storage.settings().get("kieli"))
+        kielet.aseta_yksikko(self.storage.settings().get("matkayksikko"))
         self.last_frame_wall = 0.0
         self._outage_notified = False
         self._katko_halytetty = False
