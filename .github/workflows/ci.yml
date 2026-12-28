@@ -446,7 +446,7 @@ jobs:
           echo "VERSIO=$V" >> $GITHUB_ENV
           ls -la
       - name: Julkaise
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSIO }}
           name: AKVERI ${{ env.VERSIO }}
