@@ -339,6 +339,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       maksuton: a.maksuton === true,
       esittelyKaikille: a.esittelyKaikille === true,
       betaHaku: a.betaHaku === true,
+      betaVaihe: a.betaVaihe !== false,
       myyntiTestitileille: a.myyntiTestitileille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
       varmistetutMallit: Array.isArray(a.varmistetutMallit) ? a.varmistetutMallit : [],
@@ -396,6 +397,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (body.esittelyKaikille !== undefined) a.esittelyKaikille = body.esittelyKaikille === true;
     // Beta-testaajahaku: yhteydenottolomakkeelle aihe ja ohje beta-testiin ilmoittautumiseen
     if (body.betaHaku !== undefined) a.betaHaku = body.betaHaku === true;
+    // Beta-vaihe (erillään myynnistä): raporttiin BETA-merkintä ja jokaisesta mittauksesta kehitystiedosto. Oletuksena päällä.
+    if (body.betaVaihe !== undefined) a.betaVaihe = body.betaVaihe === true;
     if (body.myyntiTestitileille !== undefined) a.myyntiTestitileille = body.myyntiTestitileille === true;
     if (body.hyvitysaikaMin !== undefined) {
       const m = Number(body.hyvitysaikaMin);

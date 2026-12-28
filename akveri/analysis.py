@@ -416,21 +416,23 @@ def uskottavuus(r: dict | None) -> list[str]:
 
 
 def parse_date(txt):
-    """Hyväksyy muodot 2020-05-14, 14.5.2020 ja 5/2020. Palauttaa (vuosi, kuukausi, päivä)."""
+    """Hyväksyy muodot 2020-05-14, 14.5.2020, 14/05/2020, 14-05-2020 ja 5/2020. Palauttaa (vuosi, kuukausi, päivä).
+    Mahdoton päivämäärä (kuukausi tai päivä yli rajan) hylätään."""
     import re
     if not txt:
         return None
     txt = str(txt).strip()
-    for pat, order in ((r"(\d{4})-(\d{1,2})-(\d{1,2})$", "ymd"), (r"(\d{1,2})\.(\d{1,2})\.(\d{4})$", "dmy"),
+    # Päivä ensin myös kauttaviivoilla ja väliviivoilla (15/03/2021, 15-03-2021), kuten Euroopassa kirjoitetaan.
+    # Sovellus antaa päivämäärävalitsimesta muodon 2021-03-15.
+    for pat, order in ((r"(\d{4})-(\d{1,2})-(\d{1,2})$", "ymd"), (r"(\d{1,2})[./-](\d{1,2})[./-](\d{4})$", "dmy"),
                        (r"(\d{1,2})[./](\d{4})$", "my")):
         m = re.match(pat, txt)
         if m:
             g = [int(x) for x in m.groups()]
-            if order == "ymd":
-                return g[0], g[1], g[2]
-            if order == "dmy":
-                return g[2], g[1], g[0]
-            return g[1], g[0], 1
+            y, mth, day = (g[0], g[1], g[2]) if order == "ymd" else (g[2], g[1], g[0]) if order == "dmy" else (g[1], g[0], 1)
+            if not (1 <= mth <= 12 and 1 <= day <= 31):
+                return None
+            return y, mth, day
     return None
 
 

@@ -365,6 +365,7 @@ class Krediitit:
         self.storage.update_test(tid, lupa=lupa["tunnus"], lupa_tila="varattu", lupa_varattu=time.time(),
                                  lupa_testi=1 if lupa.get("testi") else None,
                                  lupa_maksuton=1 if lupa.get("maksuton") else None,
+                                 lupa_beta=1 if lupa.get("beta") and not lupa.get("testi") else None,
                                  lupa_peruttavissa=time.time() + perumisaika - 120)  # pieni varmuusmarginaali kellolle
 
     def peru_mittauksen_lupa(self, tid: int, syy: str) -> str:
@@ -382,6 +383,8 @@ class Krediitit:
             self.storage.update_test(tid, lupa_tila="peru_odottaa")
             return "peru_odottaa"
         self.storage.update_test(tid, lupa_tila="peruttu")
+        from . import kehitysdata  # noqa: PLC0415
+        kehitysdata.beta_keskeytynyt(self.storage, tid)
         return "peruttu"
 
     def hylkaa_epauskottava(self, tid: int, syyt: list[str]) -> str:
@@ -417,6 +420,8 @@ class Krediitit:
             return "tarkistettava"
         self.storage.update_test(tid, lupa_tila="peruttu")
         self.storage.add_event(tid, time.time(), "Testilupa peruttiin." if self.hylly(t) else "Testilupa peruttiin, krediitit palautuivat tilille.")
+        from . import kehitysdata  # noqa: PLC0415
+        kehitysdata.beta_keskeytynyt(self.storage, tid)
         return "peruttu"
 
     def yhteenveto(self, t: dict) -> dict:

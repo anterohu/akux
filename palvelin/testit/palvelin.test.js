@@ -178,6 +178,12 @@ test('testilupa, rekisteröinti ja julkinen tarkistus', async (t) => {
   // Lukulaite ja sen tuki näkyvät tarkistussivulla (yksirivisenä, ilman merkintöjä)
   assert.equal(v2.sovittimenTuki, 'kokeellinen');
   assert.ok(v2.sovitin.startsWith('Vgate vLinker FS (STN2120 v5.6.19)') && !v2.sovitin.includes('\n'), v2.sovitin);
+  // Malli varmistetaan myöhemmin: uudempi versio rekisteröi tuloksen varmistettuna, ja historiaan jää kokeellinen tuki
+  assert.equal((await pyynto('/api/v1/testi/raportti', { method: 'POST', auth: a, body: { tunnus: lupa2.tunnus, tarkiste: 'ef'.repeat(32), yhteenveto: { ...yv, mallin_tuki: 'varmistettu', sovitin: 'Toinen' }, versio: '2.0.1' } })).status, 200);
+  const v3 = (await pyynto('/api/v1/vahvistus/' + lupa2.tunnus)).d;
+  assert.equal(v3.mallinTuki, 'varmistettu');
+  assert.equal(v3.alkuperainen && v3.alkuperainen.mallinTuki, 'kokeellinen', JSON.stringify(v3.alkuperainen));
+  assert.ok(v3.sovitin.startsWith('Vgate vLinker FS'), 'lukulaite on tunnistetieto, jota uudelleenrekisteröinti ei muuta');
   // Rekisteröityä lupaa ei voi perua
   assert.equal((await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, body: { tunnus: lupa.tunnus } })).status, 409);
   assert.equal((await pyynto('/api/v1/vahvistus/AK0000000000')).d.loytyi, false);
@@ -418,6 +424,8 @@ test('maksuton jakso: mittaukset eivät kuluta krediittejä, raportti on aito ja
   const v = await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: { tyyppi: 'ajotesti' } });
   assert.equal(v.status, 200); assert.equal(v.d.hinta, 0); assert.equal(v.d.maksuton, true); assert.equal(v.d.testi, false);
   assert.equal((await pyynto('/api/v1/saldo', { auth: tili })).d.saldo, 0);
+  // Beta-vaiheen mittaus merkitään tarkistussivulla (ei kelpaa todistukseksi)
+  assert.equal((await pyynto('/api/v1/vahvistus/' + v.d.tunnus)).d.beta, true);
   // Peruminen onnistuu myöhemminkin eikä lisää krediittejä; hyvitettävää ei ole
   aika.t += 3 * 3600000;
   const v2 = await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: tili, body: { tyyppi: 'pikatarkastus' } });
@@ -1122,6 +1130,7 @@ test('kehitysnippu: kaikki kehitystiedostot, käyrät ja kokemukset yhtenä zipi
 
 test('kehitystiedostot: vain rekisteröidystä mittauksesta, hallinnassa ilman tilitunnusta, poisto suostumuksen perumisella, raportin ja tilin poistolla', async (t) => {
   const { pyynto, g, palvelin, aika } = await kaynnista(t);
+  palvelin.varasto.get('asetukset').betaVaihe = false;     // suostumuksella lähetetyt (beta-vaihe erikseen alla)
   const V = { 'X-AKVERI-Versio': '2.0.25' };
   const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
   const b = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
@@ -1435,4 +1444,45 @@ test('beta-testaajahaku: hallinnan valinta näyttää aiheen ja ohjeen lomakkeel
   assert.ok(lista.some(x => x.aihe === 'Beta-testaus'), JSON.stringify(viestit).slice(0, 300));
   assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { betaHaku: false } })).d.betaHaku, false);
   assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, false);
+});
+
+
+test('beta-vaihe erillään myynnistä: BETA-merkintä ja kehitystiedosto myös keskeytyneestä, ei poistu suostumuksen perumisella', async (t) => {
+  const { pyynto, g, palvelin } = await kaynnista(t);
+  const A = palvelin.varasto.get('asetukset');
+  const V = { 'X-AKVERI-Versio': '2.0.25' };
+  const a = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  osto(g, 'tok-b', 'akveri_testi_5', a.tili);
+  await pyynto('/api/v1/osto', { method: 'POST', auth: a, body: { tuote: 'akveri_testi_5', ostotunnus: 'tok-b' } });
+  const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(100, 2)]).toString('base64');
+  const varaa = async () => (await pyynto('/api/v1/testi/varaa', { method: 'POST', auth: a, otsakkeet: V, body: { versio: '2.0.25', tyyppi: 'ajotesti' } })).d;
+  const laheta = (tunnus) => pyynto('/api/v1/kehitystiedosto', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus, versio: '2.0.25', mittaustyyppi: 'ajotesti', merkki: 'Tesla', malli: 'Model S', sisalto: zip } });
+  // Oletuksena beta on päällä ja myynti käytössä (krediitit kuluvat): kytkimet ovat toisistaan riippumattomat
+  assert.equal(A.maksuton, undefined);
+  assert.equal((await pyynto('/api/v1/tila')).d.beta, true);
+  assert.equal((await pyynto('/api/v1/saldo', { auth: a })).d.beta, true);
+  const l1 = await varaa();
+  assert.equal(l1.beta, true); assert.equal(l1.maksuton, false); assert.ok(l1.hinta > 0, 'myynti käytössä betan aikana');
+  assert.equal((await pyynto('/api/v1/vahvistus/' + l1.tunnus)).d.beta, true);
+  // Keskeytynyt beta-mittaus: kehitystiedosto otetaan vastaan ja merkitään
+  assert.equal((await laheta(l1.tunnus)).status, 409, 'kesken olevasta ei vielä');
+  assert.equal((await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l1.tunnus, syy: 'Sovitin ei pysy mukana' } })).status, 200);
+  assert.equal((await laheta(l1.tunnus)).status, 200);
+  const rivit = palvelin.sovellus.kehitystiedostot();
+  assert.equal(rivit.length, 1); assert.equal(rivit[0].keskeytynyt, true); assert.equal(rivit[0].beta, true); assert.match(rivit[0].syy, /Sovitin/);
+  // Suostumuksen peruminen ei poista beta-vaiheen tiedostoa
+  assert.equal((await pyynto('/api/v1/kehitystiedosto/poista', { method: 'POST', auth: a, otsakkeet: V, body: {} })).d.poistettu, 0);
+  // Beta pois, myynti edelleen käytössä: ei merkintää, keskeytyneestä ei oteta tiedostoa
+  A.betaVaihe = false;
+  const l2 = await varaa();
+  assert.equal(l2.beta, false); assert.equal((await pyynto('/api/v1/vahvistus/' + l2.tunnus)).d.beta, false);
+  await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l2.tunnus, syy: 'x' } });
+  assert.equal((await laheta(l2.tunnus)).status, 409);
+  // Myynti pois ja beta pois: maksuton ilman merkintää; beta takaisin päälle: maksuton ja merkitty
+  A.maksuton = true;
+  const l3 = await varaa();
+  assert.equal(l3.maksuton, true); assert.equal(l3.beta, false);
+  A.betaVaihe = true;
+  const l4 = await varaa();
+  assert.equal(l4.maksuton, true); assert.equal(l4.beta, true);
 });

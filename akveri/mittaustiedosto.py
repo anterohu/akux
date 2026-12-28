@@ -180,7 +180,7 @@ def import_file(storage, data: bytes, merkitse: bool = True) -> dict:
                         raakadata=str(raw_path) if raw_path else None, tarkiste=t.get("tarkiste"),
                         # Testilupa kulkee tiedoston mukana, jotta raportin QR-koodi ja tarkistus säilyvät.
                         # Rekisteröimätöntä lupaa ei rekisteröidä tällä laitteella: se kuuluu mittauksen tehneen laitteen tilille.
-                        lupa=t.get("lupa"), demo=t.get("demo"), lupa_testi=t.get("lupa_testi"),
+                        lupa=t.get("lupa"), demo=t.get("demo"), lupa_testi=t.get("lupa_testi"), lupa_beta=t.get("lupa_beta"),
                         lupa_tila=("tuotu" if t.get("lupa") and (t.get("lupa_tila") or "varattu") in ("varattu", "peru_odottaa")
                                    else t.get("lupa_tila")))
     cols = ["t", "vaihe", "v", "i", "soc_ui", "soc_avg", "nfp", "ner", "t_min", "t_max",

@@ -188,7 +188,7 @@ class Storage:
         # 2.0: testilupa (akveri.fi) ja esittelytilan merkintä. Vanhoilla mittauksilla sarakkeet jäävät tyhjiksi.
         for col, typ in (("lupa", "TEXT"), ("lupa_tila", "TEXT"), ("lupa_varattu", "REAL"),
                          ("lupa_peruttavissa", "REAL"), ("lupa_testi", "INTEGER"), ("demo", "INTEGER"),
-                         ("lupa_maksuton", "INTEGER")):
+                         ("lupa_maksuton", "INTEGER"), ("lupa_beta", "INTEGER")):
             if col not in tcols:
                 self.db.execute(f"ALTER TABLE tests ADD COLUMN {col} {typ}")
 
@@ -358,6 +358,8 @@ class Storage:
                  t.get("lupa"), "osa" if t.get("lupa") else None, t.get("demo")))
             if t.get("lupa_testi"):
                 self.db.execute("UPDATE tests SET lupa_testi=1 WHERE id=?", (cur.lastrowid,))
+            if t.get("lupa_beta"):
+                self.db.execute("UPDATE tests SET lupa_beta=1 WHERE id=?", (cur.lastrowid,))
             new = cur.lastrowid
             for table in ("samples", "snapshots", "events"):
                 cols = [r[1] for r in self.db.execute(f"PRAGMA table_info({table})") if r[1] != "test_id"]

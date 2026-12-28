@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.13 · **Päivitetty:** 28.12.2026
+**Versio:** 1.0.14 · **Päivitetty:** 28.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -47,6 +47,17 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
 
 ---
+
+## 2 a. Beta-raportit, laitteen valvonta ja kansainvälisyys (1.0.14)
+
+- **Beta-vaihe:** hallinnassa on oma Beta-vaihe-valinta, joka on erillään myynnistä. Beta voi olla päällä myynnin kanssa tai ilman sitä, ja myynnin voi pitää pois päältä ilman betaa. Valinta on oletuksena päällä, ja muutos koskee heti uusia mittauksia ilman sovelluspäivitystä. Beta-vaiheen luvalla tehdyn mittauksen raporttiin tulee BETA-leima ja etusivulle maininta, että raportti on mittaajan omaan käyttöön eikä kelpaa todistukseksi kaupassa tai muussa luovutuksessa. Tarkistussivu näyttää saman merkinnän, joten leiman poistaminen PDF:stä ei muuta tarkistuksen tulosta. Merkintä kulkee mittaustiedoston ja osaraporttien mukana. Testitilien mittaukset ovat aina testimittauksia.
+- **Beta-vaiheen kehitystiedostot:** jokaisesta beta-mittauksesta lähetetään kehitystiedosto ilman tunnistetietoja, myös keskeytyneestä mittauksesta, jolloin lukulaitteen tai auton ongelma nähdään tiedonsiirron laadusta, tapahtumista ja raakadatasta. Hallinta merkitsee keskeytyneet tiedostot keskeytyksen syyn kanssa. Lähettäminen on osa beta-testausta (peruste sopimus), ja siitä kerrotaan käyttöehdoissa, tietosuojaselosteessa, asetuksissa ja mittausta aloitettaessa. Suostumuksen peruminen ei poista beta-vaiheen tiedostoja, mutta raportin tietojen tai tilin poisto poistaa ne. Käyttöehtojen versio vaihtui (28.12.2026). Rajoitus: jos myynti on käytössä ja mittaus keskeytyy vasta perumisajan jälkeen, lupaa ei voi perua, eikä keskeytyneestä mittauksesta tule tiedostoa. Testit: test_laite.py, palvelin.test.js (beta-vaihe erillään myynnistä).
+- **Keskeytynyt mittaus:** jos sovellus suljetaan kesken mittauksen (akunsäästö, uudelleenkäynnistys tai pakkosulku), Yleiskuva kertoo siitä seuraavalla avauskerralla, kertoo voiko mittausta jatkaa ja miten keskeytyksen voi jatkossa välttää. Ilmoitus näkyy, kunnes käyttäjä kuittaa sen.
+- **Laitteen akku ja lataus:** ennen pitkää mittausta näytetään varoitus, jos puhelin tai kannettava ei lataudu. Windowsissa varoitetaan myös, jos kannettava on asetettu lepotilaan kannen sulkeutuessa (powercfg, luetaan kielestä riippumatta), ja muistutetaan odottavista Windows-päivityksistä. Mittauksen aikana hälytetään kerran äänellä ja ilmoituksella, jos laitteen akku on alle 20 % eikä laite lataudu. Android lukee tilan BatteryManagerista. Vanha Android-sovellus ilman siltaa ohittaa tarkistuksen.
+- **Käyttöohje:** uusi osio Laitteen käyttö mittauksen aikana (muu käyttö, akunsäästö, kannen sulkeminen, päivitykset, Bluetooth-yhteys ja OTG-sovitin, jossa on latausportti).
+- **Päivämäärät:** käyttöönottopäivä valitaan kalenterista. Raakadatan päiväys hyväksyy myös muodot pp/kk/vvvv ja pp-kk-vvvv, ja mahdottomat päiväykset (esim. 13/13/2021) hylätään. Englanninkielisessä raportissa ja sovelluksessa kuukausi kirjoitetaan nimellä (28 Dec 2026), jotta päivän ja kuukauden järjestys ei sekoitu. Ensimmäisen käynnistyksen kielivalinnassa laitteen kieli on ensimmäisenä.
+- **Varmistettu myöhemmin:** jos kokeellisella mallilla tehty raportti lasketaan myöhemmin uudelleen versiolla, jossa malli on varmistettu, tarkistussivu kertoo, että alkuperäinen raportti tehtiin kokeellisella tuella ja tulos on varmistettu myöhemmin. Alkuperäinen tieto säilyy.
+- **Tietoturvaseuranta:** Dependabot ehdottaa viikoittain päivityksiä Python-, Gradle- ja GitHub Actions -riippuvuuksiin. Viikoittainen haavoittuvuustarkistus (pip-audit, OSV) ajetaan julkaisun kirjastoille, ja löydös epäonnistuttaa ajon, jolloin GitHub lähettää omistajalle sähköpostin. akveri.fi tarkistaa vuorokausittain, onko palvelimen Node.js-versioon julkaistu tietoturvakorjaus tai onko version tuki päättynyt, ja ilmoittaa siitä hallinnan Tietoturva-näkymässä ja sähköpostilla enintään kerran viikossa. Testi: paivitykset.test.js.
 
 ## 2 b. Beta-testaajahaku (1.0.13, vain palvelin)
 
@@ -148,9 +159,10 @@ Asetuksissa voi valita teeman: Järjestelmän mukaan, Vaalea tai Tumma. Löydös
 - **Oikeiden autojen testaajat:** kokeellisille malleille mittauksia oikeilla autoilla, esimerkiksi sähköautoilijoiden yhdistysten kautta.
 - **Julkaisut:** uusi versio julkaistaan Google Playssa vaiheittain, esimerkiksi ensin 20 %:lle käyttäjistä. Play Consolen Android vitals -näkymä käydään läpi jokaisen julkaisun jälkeen.
 - **Kauppiastiedot:** kun AKVERI julkaistaan Y-tunnuksella, Google Play näyttää kauppiaan osoitteen ja puhelinnumeron julkisesti.
-- **Juristi:** käyttöehdot ja vastuunrajaus tarkistetaan ennen maksullisen myynnin alkua.
+- **Juristi:** käyttöehdot, vastuunrajaus ja beta-vaiheen kehitystiedostojen käsittelyperuste (sopimus) tarkistetaan ennen maksullisen myynnin alkua.
 - **Bluetooth-lukulaitteet oikealla autolla:** OBDLink MX+ tai LX mitataan oikeilla autoilla. Kun tuloksia on riittävästi, lukulaite merkitään hallinnassa varmistetuksi.
 - **Käyttöehdot:** jos käyttöehtoja on muokattu hallinnassa, lukulaitekohta lisätään sinne samoin kuin oletustekstiin (kohta 5).
+- **Palvelinkone:** käyttöjärjestelmän automaattiset tietoturvapäivitykset kytketään päälle (Linuxissa unattended-upgrades, Windowsissa Windows Update), ja Node.js päivitetään, kun hallinta ilmoittaa siitä.
 - **Toistettavuus:** saman auton toistomittausten tulokset seurataan kehitysaineistosta.
 
 ---

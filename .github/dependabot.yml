@@ -1,0 +1,16 @@
+# Riippuvuuksien päivitysten seuranta: GitHub avaa viikoittain päivityspyynnön, kun käytetystä kirjastosta tai
+# työkalusta on julkaistu uusi versio, ja heti, kun siihen on julkaistu tietoturvakorjaus.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: gradle
+    directory: "/android"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5

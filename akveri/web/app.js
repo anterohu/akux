@@ -49,9 +49,19 @@ function n(x, d = 1) {
 }
 function date(ts, time = true) {
   if (!ts) return "–";
-  const o = { day: "numeric", month: "numeric", year: "numeric" };
+  // Englanniksi kuukauden nimi: 28 Dec 2026 on yksiselitteinen kaikissa maissa (03/12 olisi eri päivä Euroopassa ja Yhdysvalloissa)
+  const o = { day: "numeric", month: KIELI === "en" ? "short" : "numeric", year: "numeric" };
   if (time) Object.assign(o, { hour: "2-digit", minute: "2-digit" });
   return new Date(ts * 1000).toLocaleString(LOKAALI, o);
+}
+// Päivämäärä vvvv-kk-pp-muotoon päivämäärävalitsinta varten. Aiemmin tallennetut 15.3.2021 ja 3/2021 muunnetaan.
+function isoPvm(x) {
+  const t = String(x || "").trim();
+  let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if ((m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(t))) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if ((m = /^(\d{1,2})[./](\d{4})$/.exec(t))) return `${m[2]}-${m[1].padStart(2, "0")}-01`;
+  return "";
 }
 function dur(s) {
   if (s == null) return "–";
@@ -328,6 +338,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-virransaasto]") && ANDROID && window.AkveriAndroid.avaaVirransaasto) window.AkveriAndroid.avaaVirransaasto();
 });
 // Mittaukset, jotka kestävät tunteja: puhelimen virransäästö ei saa pysäyttää niitä
+const BETA_VIHJE = "Beta-vaihe: raporttiin tulee BETA-merkintä, ja raportti on omaan käyttöösi eikä kelpaa todistukseksi kaupassa. Mittauksesta lähetetään kehitystiedosto ilman tunnistetietoja, myös jos mittaus keskeytyy.";
 const PITKAT_TESTIT = ["kapasiteetti", "taysi", "ajotesti", "itsepurkaus"];
 
 // ---------- valikko puhelimessa ----------
@@ -409,6 +420,7 @@ views.yleiskuva = {
   render() {
     view.innerHTML = `
       <div class="head"><div><h1>Yleiskuva</h1><div class="muted">Yhteys autoon ja akun tiedot reaaliajassa</div></div></div>
+      <div id="keskeytynytCard"></div>
       <div id="startCard"></div>
       <div id="connCard" class="card"></div>
       <div id="autoCard"></div>
@@ -554,6 +566,21 @@ views.yleiskuva = {
       ${r.viestit.length ? `<table class="t"><tr><th>Tunniste</th><th class="num">Taajuus</th><th>Tieto</th></tr>
       ${r.viestit.map(v => `<tr><td>${esc(v.tunniste)}</td><td class="num">${n(v.taajuus_hz, 1)} Hz</td><td class="small ${v.kuvaus ? "" : "muted"}">${esc(v.kuvaus || "Ei käytössä AKVERIssa")}${v.pituus ? ` <span class="muted">· <span>${v.pituus} tavua</span></span>` : ""}${v.vastaamatta ? ` <span class="pill warn">Ei vastausta</span>` : ""}</td></tr>`).join("")}</table>` : ""}`;
   },
+  // Mittaus pysähtyi, koska sovellus suljettiin (akunsäästö, uudelleenkäynnistys tai pakkosulku): kerrotaan kerran.
+  renderKeskeytyneet(lista) {
+    const k = $("#keskeytynytCard");
+    if (!k) return;
+    const avain = lista.map(x => x.id).join(",");
+    if (k.dataset.avain === avain) return;
+    k.dataset.avain = avain;
+    if (!lista.length) { k.innerHTML = ""; return; }
+    const jatkettava = lista.some(x => x.jatkettava);
+    k.innerHTML = `<div class="notice warn" style="margin-bottom:16px"><b>Mittaus pysähtyi, koska sovellus suljettiin kesken mittauksen.</b>
+      ${jatkettava ? "Mittausta voi jatkaa Mittaus-sivulta, kun lukulaite on kytketty samaan autoon." : "Mittausta ei voi jatkaa, joten tee se uudelleen."}
+      ${ANDROID ? "Ennen seuraavaa pitkää mittausta ota AKVERI pois puhelimen akunsäästöstä ja pidä puhelin latauksessa." : "Ennen seuraavaa pitkää mittausta varmista, ettei tietokone mene lepotilaan eikä käynnisty uudelleen päivitysten takia."}
+      <div style="margin-top:8px"><button class="btn" id="kKuittaa">Selvä</button></div></div>`;
+    $("#kKuittaa").onclick = async () => { try { await api("/api/keskeytyneet/kuittaa", { method: "POST", body: {} }); } catch (e) { /* */ } k.innerHTML = ""; };
+  },
   updateConn() {
     const y = S.yhteys, el = $("#connInfo");
     if (!el) return;
@@ -585,6 +612,7 @@ views.yleiskuva = {
   },
   update(S) {
     this.renderConnCard();
+    this.renderKeskeytyneet(S.keskeytyneet || []);
     const L = S.live || {};
     const st = $("#stats");
     if (!S.yhteys.kaynnissa) {
@@ -914,7 +942,7 @@ views.mittaus = {
     // Mittausten hinnat haetaan palvelimelta: hallinnassa tehty muutos näkyy tässä heti.
     this.hinnat = null; this.maksuton = maksutonJakso();
     if (!(S && S.yhteys.simuloitu)) api("/api/krediitit").then(d => {
-      this.hinnat = d.hinnat || null; this.saldo = d.saldo; this.testitili = !!d.testitili; this.maksuton = "maksuton" in d ? !!d.maksuton : maksutonJakso();
+      this.hinnat = d.hinnat || null; this.saldo = d.saldo; this.testitili = !!d.testitili; this.maksuton = "maksuton" in d ? !!d.maksuton : maksutonJakso(); this.beta = !!d.beta;
       // Hinta näkyy jokaisessa mittaustyypin kortissa, jotta valinnan voi tehdä hinnan perusteella (maksuttomalla
       // jaksolla hintoja ei näytetä)
       $$("[data-hinta]").forEach(e => { const h = !this.maksuton && this.hinnat && this.hinnat[e.dataset.hinta]; e.innerHTML = h ? ` · <b>${h}</b> ${h === 1 ? "krediitti" : "krediittiä"}` : ""; });
@@ -967,6 +995,16 @@ views.mittaus = {
       try { vapaa = window.AkveriAndroid.virransaastoPoissa(); } catch (e) { /* vanha sovellus */ }
       if (!vapaa) msg += `<div class="notice warn"><b>Salli AKVERIn toimia taustalla.</b> Puhelimen virransäästö voi pysäyttää pitkän mittauksen esimerkiksi yön aikana. Valitse virransäästöasetuksista AKVERI ja Älä optimoi (tai Rajoittamaton).<div style="margin-top:8px"><button class="btn" type="button" data-virransaasto>Avaa virransäästöasetukset</button></div></div>`;
     }
+    // Mittaavan laitteen tila ennen pitkää mittausta: lataus ja kannettavan kannen sulkeminen
+    const lt = S.laite || {};
+    if (!vanha && !S.yhteys.simuloitu && PITKAT_TESTIT.includes(this.type)) {
+      if (lt.lataa === false)
+        msg += `<div class="notice warn"><b>${ANDROID ? "Puhelin ei ole latauksessa." : "Tietokone ei ole verkkovirrassa."}</b> Pitkä mittaus kestää useita tunteja. Kytke laite laturiin, jotta mittaus ei keskeydy akun loppuessa.${ANDROID ? " Jos lukulaite on kytketty USB-porttiin, käytä sovitinta, jossa on erillinen latausportti, tai Bluetooth-lukulaitetta." : ""}</div>`;
+      if (lt.kansi_lepo === true)
+        msg += `<div class="notice warn"><b>Älä sulje kannettavan kantta mittauksen aikana.</b> Tietokone on asetettu menemään lepotilaan, kun kansi suljetaan, ja mittaus pysähtyisi. Näytön saa sammua: AKVERI pitää tietokoneen hereillä mittauksen ajan.</div>`;
+      if (lt.alusta === "windows")
+        msg += `<div class="notice">Jos Windows-päivityksiä odottaa asennusta, asenna ne ennen pitkää mittausta, jotta tietokone ei käynnisty uudelleen kesken mittauksen.</div>`;
+    }
     // Verrataan edelliseen piirrettyyn tekstiin (selaimen muotoilu ja käännös muuttavat innerHTML:ää): ei turhaa uudelleenpiirtoa
     if (this._wmsg !== msg || !w.isConnected || w.dataset.p !== "1") { w.innerHTML = msg; this._wmsg = msg; w.dataset.p = "1"; }
     const ready = S.yhteys.kaynnissa && S.vaylatesti && S.vaylatesti.kunnossa && this.type && !vinEri && !vanha && !(puuttuu && ["pikatarkastus", "pika_ajo"].includes(this.type));
@@ -979,6 +1017,11 @@ views.mittaus = {
       : this.testitili ? "Testitili: mittaus ei käytä krediittejä."
       : hinta ? `Hinta ${hinta} ${hinta === 1 ? "krediitti" : "krediittiä"}${this.saldo != null ? ` (sinulla ${this.saldo})` : ""}. Jos mittaus keskeytyy heti alussa, krediitit palautuvat.`
       : "Mittauksen hinta näytetään, kun yhteys AKVERI-palveluun on muodostettu.";
+    // Beta-vaihe (akveri.fi:n hallinnassa, erillään myynnistä): BETA-merkintä ja kehitystiedosto jokaisesta mittauksesta
+    if (this.type && this.beta && !S.yhteys.simuloitu && !this.testitili) {
+      const h = $("#mStartHint");
+      h.textContent = (h.textContent ? h.textContent + " " : "") + BETA_VIHJE;
+    }
   },
   renderActive() {
     $("#mBody").innerHTML = `
@@ -1235,7 +1278,7 @@ views.autot = {
             <label class="f"><span>Rekisterinumero</span><input name="rekisteri" value="${esc(v ? v.rekisteri || "" : "")}"></label>
             <label class="f"><span>Omistaja tai tilaaja</span><input name="omistaja" value="${esc(v ? v.omistaja || "" : "")}"></label>
             <label class="f"><span>Vuosimalli</span><input name="vuosimalli" inputmode="numeric" value="${esc(v ? v.vuosimalli || "" : "")}"></label>
-            <label class="f"><span>Käyttöönottopäivä</span><input name="kayttoonotto" value="${esc(v ? v.kayttoonotto || "" : "")}" placeholder="pp.kk.vvvv"><small class="muted">Rekisteriotteesta. Tarvitaan akkutakuun laskemiseen.</small></label>
+            <label class="f"><span>Käyttöönottopäivä</span><input name="kayttoonotto" type="date" min="2008-01-01" max="${new Date().toISOString().slice(0, 10)}" value="${esc(isoPvm(v ? v.kayttoonotto : ""))}"><small class="muted">Rekisteriotteesta. Tarvitaan akkutakuun laskemiseen.</small></label>
             <label class="f"><span>Väri</span><input name="vari" value="${esc(v ? v.vari || "" : "")}"></label>
           </div>
           <div class="grid g2">
@@ -1299,7 +1342,7 @@ views.autot = {
         <div class="card"><h2>Perustiedot</h2><dl class="kv">
           <dt>Valmistenumero</dt><dd>${esc(v.vin || "–")}</dd><dt>Rekisteri</dt><dd>${esc(v.rekisteri || "–")}</dd>
           <dt>Omistaja</dt><dd>${esc(v.omistaja || "–")}</dd><dt>Vuosimalli</dt><dd>${esc(v.vuosimalli || "–")}</dd>
-          <dt>Käyttöönottopäivä</dt><dd>${esc(v.kayttoonotto || "–")}</dd>
+          <dt>Käyttöönottopäivä</dt><dd>${esc(isoPvm(v.kayttoonotto) ? date(Date.parse(isoPvm(v.kayttoonotto) + "T12:00:00") / 1000, false) : (v.kayttoonotto || "–"))}</dd>
           <dt>Tehdas</dt><dd>${esc((v.vin_tiedot || {}).tehdas || "–")}</dd><dt>Voimalinja</dt><dd>${esc((v.vin_tiedot || {}).voimalinja || "–")}</dd></dl></div>
         <div class="card"><h2>Akku</h2><dl class="kv">
           <dt>Akkutyyppi</dt><dd>${esc(m.kennotyyppi || m.kemia || o.kemia || "–")}</dd>
@@ -1865,7 +1908,7 @@ async function kaynnista() {
 // lähettäminen on erillinen vapaaehtoinen valinta, joka ei ole käytön ehto.
 const SIVUPOLKU = { ehdot: { fi: "/ehdot", en: "/en/terms", sv: "/sv/villkor" }, tietosuoja: { fi: "/tietosuoja", en: "/en/privacy", sv: "/sv/dataskydd" } };
 const ehtolinkki = (sivu, teksti) => `<a href="https://akveri.fi${SIVUPOLKU[sivu][KIELI] || SIVUPOLKU[sivu].fi}" target="_blank" rel="noopener">${teksti}</a>`;
-const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen. Tiedostosta poistetaan valmistenumero, mittarilukema, sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Valinta on vapaaehtoinen, ja sen voi perua asetuksista. Peruminen poistaa jo lähetetyt tiedostot.";
+const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen. Tiedostosta poistetaan valmistenumero, mittarilukema, sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Valinta on vapaaehtoinen, ja sen voi perua asetuksista. Peruminen poistaa jo lähetetyt tiedostot. Beta-vaiheessa mittaustiedosto lähetetään jokaisesta mittauksesta, myös keskeytyneestä, tästä valinnasta riippumatta, eikä peruminen koske beta-vaiheen tiedostoja.";
 function naytaEhdot() {
   view.innerHTML = `<div class="card" style="max-width:560px;margin:32px auto">
     <h1>Käyttöehdot ja tietosuoja</h1>
@@ -1884,11 +1927,17 @@ function naytaEhdot() {
     route(); poll(); pollTimer = setInterval(poll, 1000);
   };
 }
+// Laitteen kieli ensimmäiseksi: suomi tai ruotsi, jos laite on niillä, muuten englanti (muut kielet käyttävät englantia).
+function kieliJarjestys() {
+  const l = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+  const eka = l.startsWith("fi") ? "fi" : l.startsWith("sv") ? "sv" : "en";
+  return [eka, ...["fi", "en", "sv"].filter(k => k !== eka)];
+}
 function naytaKielivalinta() {
   view.innerHTML = `<div class="card kielivalinta" style="max-width:460px;margin:40px auto;text-align:center">
     <h1>AKVERI</h1><p class="muted">Valitse kieli · Choose your language · Välj språk</p>
     <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap">
-      <button class="btn primary" data-kieli="fi">Suomi</button><button class="btn primary" data-kieli="en">English</button><button class="btn primary" data-kieli="sv">Svenska</button>
+      ${kieliJarjestys().map(k => `<button class="btn ${k === kieliJarjestys()[0] ? "primary" : ""}" data-kieli="${k}">${{ fi: "Suomi", en: "English", sv: "Svenska" }[k]}</button>`).join("")}
     </div><p class="small muted" style="margin-top:14px">Kielen voi vaihtaa myöhemmin asetuksista. · You can change it later in Settings. · Du kan ändra det senare i inställningarna.</p></div>`;
   $$("[data-kieli]").forEach(b => (b.onclick = async () => {
     try { await api("/api/kieli", { method: "POST", body: { kieli: b.dataset.kieli } }); } catch (e) { toast(e.message, true); return; }

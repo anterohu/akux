@@ -131,8 +131,13 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
     try { if (!varasto.tarkistaKirjanpito()) valvonta.kirjaa('kirjanpito', { lisatieto: 'Havaittu ajoitetussa tarkistuksessa.' }); } catch (e) { console.error('[kirjanpito]', e.message); }
   }
   palvelin.valvonta = valvonta;
+  const paivitykset = require('./lib/paivitykset').luoSeuranta({ valvonta, nyt });
+  palvelin.paivitykset = paivitykset;
   palvelin.kaynnista = () => {
     ajoitetut();
+    const nodeTarkistus = () => paivitykset.tarkista().catch(e => console.error('[päivitykset]', e.message));
+    ajastimet.push(setTimeout(nodeTarkistus, 5 * 60000));
+    ajastimet.push(setInterval(nodeTarkistus, 24 * 3600000));
     ajastimet.push(setInterval(ajoitetut, 3 * 3600000));
     const perutut = () => sovellus.tarkistaPerutut().then(n => { if (n) console.log(`[google] perutuista ostoista vähennetty: ${n}`); }).catch(e => console.error('[google]', e.message));
     ajastimet.push(setTimeout(perutut, 60000));

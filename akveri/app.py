@@ -70,6 +70,9 @@ class App:
         self._outage_notified = False
         self._katko_halytetty = False
         self.halytys: dict | None = None     # käyttöliittymälle: voimassa oleva hälytys (otsikko, teksti, aika)
+        # Mittaukset, jotka pysähtyivät, koska sovellus suljettiin (puhelimen akunsäästö, uudelleenkäynnistys,
+        # pakkosulku). Käyttöliittymä kertoo niistä seuraavalla avauskerralla, kunnes käyttäjä kuittaa.
+        self.keskeytyneet: list[dict] = []
         self._mark_interrupted()
 
     @property
@@ -84,8 +87,10 @@ class App:
                 self.storage.update_test(t["id"], tila="kesken")
                 self.storage.add_event(t["id"], time.time(),
                                        "Ohjelma suljettiin kesken mittauksen. Mittausta voi jatkaa.")
+                self.keskeytyneet.append({"id": t["id"], "tyyppi": t["tyyppi"], "jatkettava": True})
                 continue
             if t["tila"] == "käynnissä":
+                self.keskeytyneet.append({"id": t["id"], "tyyppi": t["tyyppi"], "jatkettava": False})
                 self.storage.update_test(t["id"], tila="keskeytynyt")
                 self.storage.add_event(t["id"], t["aloitettu"],
                                        "Ohjelma suljettiin kesken mittauksen. Mittaus merkittiin keskeytyneeksi.")
@@ -125,6 +130,10 @@ class App:
         except Exception:  # noqa: BLE001
             import traceback  # noqa: PLC0415
             traceback.print_exc()
+        try:
+            self.laitevahti()
+        except Exception:  # noqa: BLE001
+            pass
         r = self.recorder
         if not (r.active and r.vaihe in AJO_VAIHEET and self.source and not self.source.simulated):
             self._katko_halytetty = False
@@ -141,6 +150,22 @@ class App:
             self._katko_halytetty = False
             if self.halytys and self.halytys.get("vanhenee") is None:
                 self.halytys = None
+
+    def laitevahti(self):
+        """Mittauksen aikana: hälytetään kerran, jos mittaavan laitteen akku on vähissä eikä laite lataudu."""
+        from . import laite  # noqa: PLC0415
+        r = self.recorder
+        if not r.active:
+            self._laite_halytetty = False
+            return
+        t = laite.tila()
+        if laite.hairio(t) == "akku":
+            if not getattr(self, "_laite_halytetty", False):
+                self._laite_halytetty = True
+                self.storage.add_event(r.test_id, time.time(), "Mittaavan laitteen akku on vähissä eikä laite lataudu")
+                self.halyta("Laitteen akku on vähissä", "Kytke laite laturiin, jotta mittaus ei keskeydy.", kesto_s=600)
+        elif t.get("lataa"):
+            self._laite_halytetty = False
 
     def voimassa_oleva_halytys(self) -> dict | None:
         h = self.halytys

@@ -134,6 +134,9 @@ def start(data_dir: str, bridge, port: int = 8765):
         if f is not None:
             f(str(otsikko), str(teksti))
     app_module.ALERT_HOOK = halyta
+    from . import laite as laite_module
+    if getattr(_bridge, "akkuTila", None) is not None:
+        laite_module.AKKU_HOOK = lambda: str(_bridge.akkuTila())
     from . import server as server_module
 
     def istunto(avain):

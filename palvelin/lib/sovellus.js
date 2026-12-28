@@ -91,6 +91,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   const tuotteet = () => (Array.isArray(asetukset().tuotteet) && asetukset().tuotteet.length ? asetukset().tuotteet : OLETUSTUOTTEET);
   const vahimmaisversio = () => (VERSIO_RE.test(String(asetukset().vahimmaisversio)) ? asetukset().vahimmaisversio : OLETUS_VAHIMMAISVERSIO);
   const maksutonJakso = () => asetukset().maksuton === true;
+  const betaVaihe = () => asetukset().betaVaihe !== false;
   // Esittelytila kaikille (Googlen tarkastus ja kokeilu ilman autoa). Testitilin oikeudet (raakadata, maksuttomat
   // oikeat mittaukset, TESTIMITTAUS-leima) eivät tule tämän mukana.
   const esittelyKaikille = () => asetukset().esittelyKaikille === true;
@@ -140,7 +141,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   }
 
   function saldo(tili) {
-    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, esittely: !!tili.testitili || esittelyKaikille(), hinnat: hinnat(), maksuton: maksutonJakso() && !(tili.testitili && myyntiTestitileille()) };
+    return { tili: tili.id, saldo: varasto.saldo(tili.id), avoimetLuvat: vapaatLuvat(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000, testitili: !!tili.testitili, esittely: !!tili.testitili || esittelyKaikille(), hinnat: hinnat(), maksuton: maksutonJakso() && !(tili.testitili && myyntiTestitileille()), beta: betaVaihe() && !tili.testitili };
   }
 
   async function osto(tili, body) {
@@ -180,10 +181,10 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     do { tunnus = 'AK' + satunnaisTunnus(10); } while (testit()[tunnus]);
     const varattu = new Date(nyt()).toISOString();
     const allekirjoitus = allekirjoita(`AKVERI-LUPA|${tunnus}|${tili.id}|${varattu}`);
-    testit()[tunnus] = { tunnus, tili: tili.id, tila: 'varattu', varattu, alusta: puhdista(body.alusta, 20), sovellusversio: puhdista(body.versio, 20), allekirjoitus, ...(tyyppi ? { mittaustyyppi: tyyppi } : {}), ...(testi ? { testi: true } : maksuton ? { krediitit: 0, maksuton: true } : { krediitit: hinta }) };
+    testit()[tunnus] = { tunnus, tili: tili.id, tila: 'varattu', varattu, alusta: puhdista(body.alusta, 20), sovellusversio: puhdista(body.versio, 20), allekirjoitus, ...(tyyppi ? { mittaustyyppi: tyyppi } : {}), ...(testi ? { testi: true } : maksuton ? { krediitit: 0, maksuton: true } : { krediitit: hinta }), ...(!testi && betaVaihe() ? { beta: true } : {}) };
     varasto.tallenna('testit');
     if (!testi && !maksuton) varasto.kirjaa({ tili: tili.id, muutos: -hinta, syy: 'testi', viite: tunnus, ...(tyyppi ? { selite: tyyppi } : {}) });
-    return { testi, maksuton, hinta: testi || maksuton ? 0 : hinta, tunnus, tunnusNaytto: muotoileTunnus(tunnus), varattu, allekirjoitus, osoite: julkinenOsoite() + '/v/' + tunnus, saldo: varasto.saldo(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000 };
+    return { testi, maksuton, beta: !testi && betaVaihe(), hinta: testi || maksuton ? 0 : hinta, tunnus, tunnusNaytto: muotoileTunnus(tunnus), varattu, allekirjoitus, osoite: julkinenOsoite() + '/v/' + tunnus, saldo: varasto.saldo(tili.id), hyvitysaikaMin: hyvitysaikaMs() / 60000 };
   }
 
   function haeOmaTesti(tili, tunnus) {
@@ -523,7 +524,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       }
       if (!edellinen.alkuperainen) {
         edellinen.alkuperainen = { kuntoPct: edellinen.kuntoPct, kapasiteettiKwh: edellinen.kapasiteettiKwh,
-          kuntoLahde: edellinen.kuntoLahde || '', versio: edellinen.versio || '' };
+          kuntoLahde: edellinen.kuntoLahde || '', versio: edellinen.versio || '', mallinTuki: edellinen.mallinTuki || '' };
       }
       Object.assign(edellinen, { kuntoPct: raportti.kuntoPct, kapasiteettiKwh: raportti.kapasiteettiKwh,
         kuntoLahde: raportti.kuntoLahde, versio: raportti.versio });
@@ -542,7 +543,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!TUNNUS_RE.test(normalisoiTunnus(tunnus)) || !t) { kirjaaTapahtuma('raportin_haku', { ip: ipOsoite(req, env), lisatieto: 'Haettu tunnus: ' + String(tunnus).slice(0, 20) }); return { loytyi: false }; }
     const r = t.raportti || {};
     const ulos = {
-      loytyi: true, tunnus: muotoileTunnus(t.tunnus), tila: t.tila, testi: !!t.testi, varattu: t.varattu, rekisteroity: t.rekisteroity || null, paivitetty: t.paivitetty || null,
+      loytyi: true, tunnus: muotoileTunnus(t.tunnus), tila: t.tila, testi: !!t.testi, beta: !!t.beta && !t.testi, varattu: t.varattu, rekisteroity: t.rekisteroity || null, paivitetty: t.paivitetty || null,
       mitatoinninSyy: t.tila === 'mitatoity' ? (t.mitatoinninSyy || '') : undefined
     };
     if (t.tila === 'poistettu') ulos.poistonSyy = 'Raportin tiedot on poistettu.';
@@ -552,8 +553,10 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       raporttinumero: r.raporttinumero, tarkiste: r.tarkiste.slice(0, 16), versio: r.versio, suorittaja: r.suorittaja || '', riippumaton: r.riippumaton,
       mallinTuki: r.mallinTuki || '', sovitin: r.sovitin || '', sovittimenTuki: r.sovittimenTuki || '',
       // Uudelleen lasketun raportin ensimmäinen tulos näkyy aina: tulosta ei voi muuttaa huomaamatta
-      alkuperainen: r.alkuperainen && (r.alkuperainen.kuntoPct !== r.kuntoPct || r.alkuperainen.kapasiteettiKwh !== r.kapasiteettiKwh)
-        ? { kuntoPct: r.alkuperainen.kuntoPct, kapasiteettiKwh: r.alkuperainen.kapasiteettiKwh, versio: r.alkuperainen.versio } : null
+      alkuperainen: r.alkuperainen && (r.alkuperainen.kuntoPct !== r.kuntoPct || r.alkuperainen.kapasiteettiKwh !== r.kapasiteettiKwh
+        || (r.alkuperainen.mallinTuki && r.alkuperainen.mallinTuki !== r.mallinTuki))
+        ? { kuntoPct: r.alkuperainen.kuntoPct, kapasiteettiKwh: r.alkuperainen.kapasiteettiKwh, versio: r.alkuperainen.versio,
+          ...(r.alkuperainen.mallinTuki ? { mallinTuki: r.alkuperainen.mallinTuki } : {}) } : null
     });
     if (vinKysely && t.tila === 'valmis' && r.vinTiiviste) {
       rajoita(req, 'vin', 20, 3600000);
@@ -605,13 +608,16 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     const b = body && typeof body === 'object' ? body : {};
     const x = testit()[normalisoiTunnus(String(b.tunnus || ''))];
     if (!x || x.tili !== tili.id) throw new Virhe('Mittausta ei löydy tältä tililtä.', 404);
-    if (x.tila !== 'valmis' || !x.raportti) throw new Virhe('Kehitystiedoston voi lähettää vain rekisteröidystä mittauksesta.', 409);
+    // Beta-vaiheen (maksuton) mittauksesta tiedosto otetaan vastaan myös keskeytyneenä: lukulaitteen tai auton ongelma selvitetään sen avulla.
+    const keskeytynyt = !!x.beta && x.tila === 'peruttu';
+    if (!keskeytynyt && (x.tila !== 'valmis' || !x.raportti)) throw new Virhe('Kehitystiedoston voi lähettää vain rekisteröidystä mittauksesta.', 409);
     const data = Buffer.from(String(b.sisalto || ''), 'base64');
     if (data.length > 25 * 1024 * 1024) throw new Virhe('Mittaustiedosto on liian suuri.', 413);
     if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50) throw new Virhe('Tiedosto ei ole AKVERIn mittaustiedosto.');
     tarkistaLevytila(data.length - kehitysRivit().rivit.filter(r => r.tunnus === x.tunnus).reduce((a, r) => a + (r.koko || 0), 0), tili.id);
     poistaKehitys(r => r.tunnus === x.tunnus);         // sama mittaus uudelleen: uusin korvaa vanhan
-    const rivi = { id: satunnaisTunnus(16), aika: nyt(), tili: tili.id, tunnus: x.tunnus, koko: data.length, testi: !!x.testi };
+    const rivi = { id: satunnaisTunnus(16), aika: nyt(), tili: tili.id, tunnus: x.tunnus, koko: data.length, testi: !!x.testi,
+      ...(keskeytynyt ? { keskeytynyt: true, syy: yksiRivi(puhdista(x.perumisenSyy || '', 200)) } : {}), ...(x.beta ? { beta: true } : {}) };
     for (const [k, n] of [['versio', 20], ['mittaustyyppi', 20], ['merkki', 40], ['malli', 80]]) if (typeof b[k] === 'string') rivi[k] = yksiRivi(puhdista(b[k], n));
     fs.mkdirSync(KEHITYS_KANSIO, { recursive: true, mode: 0o700 });
     fs.writeFileSync(path.join(KEHITYS_KANSIO, rivi.id + '.akveri'), data, { mode: 0o600 });
@@ -775,7 +781,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   async function kasittele(req, res, polku, kysely) {
     try {
-      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso(), varmistetutMallit: Array.isArray(asetukset().varmistetutMallit) ? asetukset().varmistetutMallit : [], varmistetutSovittimet: Array.isArray(asetukset().varmistetutSovittimet) ? asetukset().varmistetutSovittimet : [] });
+      if (polku === '/api/v1/tila' && req.method === 'GET') return json(res, 200, { ok: true, palvelu: 'akveri', versio: env.AKVERI_VERSIO || '', ostot: google.kaytossa, rajapinta: 1, vahimmaisversio: vahimmaisversio(), uusinVersio: uusinVersio(), maksuton: maksutonJakso(), beta: betaVaihe(), varmistetutMallit: Array.isArray(asetukset().varmistetutMallit) ? asetukset().varmistetutMallit : [], varmistetutSovittimet: Array.isArray(asetukset().varmistetutSovittimet) ? asetukset().varmistetutSovittimet : [] });
       if (polku === '/api/v1/avain' && req.method === 'GET') return json(res, 200, { algoritmi: 'Ed25519', julkinen: avain.julkinen });
       if (polku === '/api/v1/tuotteet' && req.method === 'GET') return json(res, 200, { tuotteet: tuotteet().map(t => ({ tuote: t.tuote, krediitit: t.krediitit })), hinnat: hinnat() });
       const vm = /^\/api\/v1\/vahvistus\/([A-Za-z0-9-]{10,20})$/.exec(polku);
@@ -798,7 +804,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (polku === '/api/v1/testi/poista-tiedot') return json(res, 200, poistaOmaRaportti(tili, body));
       if (polku === '/api/v1/tili/tiedot') return json(res, 200, tilinTiedot(tili.id));
       if (polku === '/api/v1/kokemus') return json(res, 200, lisaaKokemus(tili, body));
-      if (polku === '/api/v1/kehitystiedosto/poista') return json(res, 200, { ok: true, poistettu: poistaKehitys(r => r.tili === tili.id) });
+      // Suostumuksen peruminen poistaa suostumuksella lähetetyt tiedostot. Beta-vaiheen tiedostot ovat osa beta-testausta, ja ne poistuvat tilin poiston yhteydessä.
+      if (polku === '/api/v1/kehitystiedosto/poista') return json(res, 200, { ok: true, poistettu: poistaKehitys(r => r.tili === tili.id && !r.beta) });
       if (polku === '/api/v1/tili/poista') {
         if (body.vahvista !== true) throw new Virhe('Vahvista tilin poisto.');
         return json(res, 200, poistaTiliTiedot(tili.id, { raportit: body.raportit === true, syy: 'Tilin omistajan pyyntö' }));

@@ -175,7 +175,7 @@
     <form class="kortti" id="myyntilomake">
       <h2><span class="myynti">Lataus ja hinnat</span><span class="vain-hylly">Lataus ja myynti</span></h2>
       <label class="valinta-rivi"><input type="checkbox" id="as-myynti"> Myynti käytössä</label>
-      <p class="paivays vain-hylly">Myynti ei ole käytössä. Mittaukset kirjautuvat palvelimelle kuten ennenkin, ja raportit ovat aitoja ja tarkistettavissa. Kun otat myynnin käyttöön, se näkyy sovelluksessa ja sivustolla heti, eikä sovellusta tarvitse päivittää. Lisää tuotteet Play Consoleen ennen käyttöönottoa.</p>
+      <p class="paivays vain-hylly">Myynti ei ole käytössä. Mittaukset ovat maksuttomia ja kirjautuvat palvelimelle kuten ennenkin, ja raportit ovat aitoja ja tarkistettavissa. BETA-merkintä ja kehitystiedostot määräytyvät Beta-vaihe-valinnasta. Kun otat myynnin käyttöön, se näkyy sovelluksessa ja sivustolla heti, eikä sovellusta tarvitse päivittää. Lisää tuotteet Play Consoleen ennen käyttöönottoa.</p>
       <p class="paivays myynti">Kun poistat valinnan, sovellus, sivusto ja hallinta eivät näytä hintoja eivätkä ostoja. Mittaukset kirjautuvat palvelimelle kuten ennenkin.</p>
       <div class="vain-hylly">
       <label class="valinta-rivi"><input type="checkbox" id="as-myyntikoe"> Myynnin koekäyttö testitileillä</label>
@@ -183,6 +183,8 @@
       </div>
       <label class="valinta-rivi"><input type="checkbox" id="as-esittely"> Esittelytila kaikille sovelluksille</label>
       <p class="paivays">Kun valinta on päällä, jokainen sovellus voi kokeilla esittelytilaa ilman autoa: Yleiskuva → Yhdistä-kortti → Kokeile ilman autoa (esittelytila). Auto ja mittaus ovat simuloituja, raporttiin tulee ESIMERKKI-leima, eikä raporttia voi tarkistaa akveri.fi:ssä. Esittely ei käytä testilupia eikä krediittejä. Testitilin oikeudet (raakadata, maksuttomat oikeat mittaukset) eivät tule tämän mukana. Pidä valinta päällä: Google Playn tarkastajat käyttävät tätä reittiä jokaisen päivityksen tarkastuksessa.</p>
+      <label class="valinta-rivi"><input type="checkbox" id="as-betavaihe"> Beta-vaihe</label>
+      <p class="paivays">Kun valinta on päällä, uusiin raportteihin ja niiden tarkistussivulle tulee BETA-merkintä (mittaajan omaan käyttöön, ei todistukseksi), ja jokaisesta mittauksesta, myös keskeytyneestä, tulee kehitystiedosto ilman tunnistetietoja (Tietosuoja → Mittaustiedostot kehitykseen). Valinta on erillään myynnistä: beta-vaihe voi olla päällä tai pois riippumatta siitä, onko myynti käytössä. Muutos koskee heti uusia mittauksia, eikä sovellusta tarvitse päivittää. Ennen kytkentää aloitetut mittaukset säilyvät ennallaan. Testitilien mittaukset ovat aina testimittauksia.</p>
       <label class="valinta-rivi"><input type="checkbox" id="as-beta"> Beta-testaajahaku yhteydenottolomakkeella</label>
       <p class="paivays">Kun valinta on päällä, yhteydenottolomakkeella on aihe Beta-testaus ja ohje siitä, mitä viestiin kirjoitetaan (Google-tili, auto ja lukulaite). Linkki valitsee aiheen valmiiksi: akveri.fi/yhteystiedot?aihe=beta, akveri.fi/en/contact?aihe=beta ja akveri.fi/sv/kontakt?aihe=beta. Ilmoittautumiset näkyvät Viestit-näkymässä aiheella Beta-testaus. Poista valinta, kun haku päättyy: aihe ja ohje poistuvat lomakkeelta.</p>
       <label for="as-play">Google Play -linkki</label><input id="as-play" placeholder="https://play.google.com/store/apps/details?id=fi.akveri.app">
@@ -252,7 +254,7 @@
     </div>
     <div class="kortti">
       <h2>Mittaustiedostot kehitykseen</h2>
-      <p class="paivays">Käyttäjien suostumuksella lähettämät mittaustiedostot ilman tunnisteita (ei valmistenumeroa, mittarilukemaa, nimiä eikä kellonaikoja). Tiedostot poistuvat 12 kuukauden kuluttua sekä silloin, kun käyttäjä peruu suostumuksen tai poistaa tilinsä tai raportin tiedot.</p>
+      <p class="paivays">Mittaustiedostot ilman tunnisteita (ei valmistenumeroa, mittarilukemaa, nimiä eikä kellonaikoja). Tiedosto tulee, kun käyttäjä on antanut suostumuksen, mittaus on tehty testitilillä tai mittaus on tehty beta-vaiheessa (Sivusto ja ehdot → Beta-vaihe). Beta-vaiheessa tiedosto tulee myös keskeytyneestä mittauksesta, ja se on merkitty sanalla keskeytynyt ja keskeytyksen syyllä. Tiedostot poistuvat 12 kuukauden kuluttua sekä silloin, kun käyttäjä poistaa tilinsä tai raportin tiedot. Suostumuksen peruminen poistaa suostumuksella lähetetyt tiedostot.</p>
       <p><a class="nappi pieni" id="kehitysnippu" href="/api/hallinta/kehitysnippu" download>Lataa kehitysnippu (zip)</a></p>
       <p class="paivays">Kehitysnippu sisältää kaikki alla olevat mittaustiedostot, mittauskäyrät ja kokemukset sekä hakemiston, jossa jokaisesta mittauksesta on merkitty lataus ajon aikana, mahdoton tulos, yhteyskatkot ja tarkkuusvaatimuksen täyttyminen.</p>
       <div class="taulukko"><table id="kehitystaulu"></table></div>

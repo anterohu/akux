@@ -407,10 +407,17 @@ def _bn(brutto, netto):
     return f"{fmt(brutto)} kWh / {fmt(netto)} kWh" if netto else f"{fmt(brutto)} kWh / –"
 
 
+_KUUT_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
 def _date(ts, with_time=True):
     if not ts:
         return "–"
     lt = time.localtime(ts)
+    if kielet.nykyinen() == "en":
+        # Englanniksi kuukauden nimi, jotta päivämäärä on yksiselitteinen kaikissa maissa (28 Dec 2026, 09:30)
+        p = f"{lt.tm_mday} {_KUUT_EN[lt.tm_mon - 1]} {lt.tm_year}"
+        return f"{p}, {lt.tm_hour:02d}:{lt.tm_min:02d}" if with_time else p
     return time.strftime("%d.%m.%Y klo %H.%M" if with_time else "%d.%m.%Y", lt)
 
 
@@ -642,6 +649,10 @@ def draw_seal(c, cx, cy, r, bottom_text):
     c.circle(cx + 75 * k, cy, 2.6 * k, stroke=0, fill=1)
     c.restoreState()
     draw_mark(c, cx, cy, 50 * k, ring=False)
+
+
+BETA_HUOMIO = ("Beta-vaiheen mittaus mittaajan omaan käyttöön. Raportti ei kelpaa todistukseksi auton akun kunnosta "
+               "kaupassa tai muussa luovutuksessa.")
 
 
 def draw_stamp(c, teksti):
@@ -910,6 +921,9 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
         ctx["tarkistus_teksti"] = "akveri.fi/v/" + ctx["tunnus"]
         if test.get("lupa_testi"):
             ctx["leima"] = "TESTIMITTAUS"
+        elif test.get("lupa_beta"):
+            # Beta-vaiheen mittaus: mittaajan omaan käyttöön, ei todistukseksi. Sama merkintä tarkistussivulla.
+            ctx["leima"] = "BETA"
     elif lupa_tila == "esimerkki":
         ctx["leima"] = "ESIMERKKI"
         ctx["qr_label"] = "Esimerkkiraportti, ei oikea mittaus"
@@ -948,6 +962,9 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
                                          ctx["measured"]) if x)
     E.append(TitleBand(CW, _t("AKUN KUNTORAPORTTI"), _t(test_kind).upper(), sub, meta_line,
                        qr=ctx.get("qr"), url=ctx.get("tarkistus_url")))
+    if ctx.get("leima") == "BETA":
+        E.append(Spacer(1, 3 * mm))
+        E.append(P("<b>" + _t(BETA_HUOMIO) + "</b>", "smallink"))
     E.append(Spacer(1, 6 * mm))
 
     soh = summ.get("kunto_pct")

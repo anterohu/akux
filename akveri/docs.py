@@ -415,6 +415,31 @@ OHJE = [
         ],
     },
     {
+        "id": "laite_mittauksessa", "otsikko": "Laitteen käyttö mittauksen aikana",
+        "osat": [
+            ("p", "Mittaus jatkuu, vaikka näyttö sammuu tai laitetta käytetään muuhun. Pitkä mittaus pysähtyy vain, jos "
+                  "AKVERI suljetaan, laitteen akku loppuu, laite menee lepotilaan tai käynnistyy uudelleen tai yhteys "
+                  "lukulaitteeseen katkeaa pitkäksi aikaa."),
+            ("ul", [
+                ("Puhelinta voi käyttää muihin sovelluksiin mittauksen aikana. Älä sulje AKVERIa sovellusvalikosta pyyhkäisemällä "
+                 "äläkä pakota sitä pysähtymään. Pidä puhelin laturissa pitkien mittausten ajan.", AND),
+                ("AKVERI hälyttää äänellä ja ilmoituksella, jos puhelimen akku on mittauksen aikana alle 20 % eikä puhelin lataudu.", AND),
+                ("Tietokonetta voi käyttää muuhun mittauksen aikana, ja näyttö saa sammua: AKVERI estää lepotilaan siirtymisen "
+                 "mittauksen ajaksi. Älä sulje kannettavan kantta, jos tietokone on asetettu menemään lepotilaan kannen sulkeutuessa. "
+                 "AKVERI kertoo asetuksesta mittausta aloitettaessa.", PC),
+                ("Asenna odottavat Windows-päivitykset ennen pitkää mittausta, jotta tietokone ei käynnisty uudelleen kesken mittauksen. "
+                 "Pidä kannettava verkkovirrassa. AKVERI hälyttää, jos akku on alle 20 % eikä tietokone lataudu.", PC),
+                "<b>Bluetooth-lukulaite</b> pysyy yhteydessä, kun laite on muutaman metrin päässä autosta. Lukulaitteen "
+                "omaa virransäästöä ei tarvitse kytkeä pois: yhtäjaksoinen tiedonsiirto pitää sen hereillä. Jos yhteys "
+                "katkeaa, AKVERI yhdistää uudelleen, ja mittaus jatkuu, kun yhteys palaa.",
+                ("<b>USB-lukulaite</b> varaa puhelimen USB-C-portin. Käytä OTG-sovitinta, jossa on latausportti (PD), jotta "
+                 "puhelin latautuu mittauksen aikana.", AND),
+            ]),
+            ("note", "Jos AKVERI suljetaan kesken mittauksen, sovellus kertoo siitä seuraavan kerran avattaessa. Kapasiteettimittausta "
+                     "ja muita jatkettavia mittauksia voi jatkaa samasta kohdasta Mittaus-sivulta, kun lukulaite kytketään samaan autoon."),
+        ],
+    },
+    {
         "id": "yllapito", "otsikko": "Päivitys ja varmuuskopiot",
         "osat": [
             ("p", "<b>Päivitys:</b> uusi asennusohjelma ajetaan vanhan päälle. Autot, mittaukset, raportit, asetukset "

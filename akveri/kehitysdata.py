@@ -10,7 +10,7 @@ import base64
 import time
 from pathlib import Path
 
-EHDOT_VERSIO = "2026-12-27"          # käyttöehtojen ja tietosuojaselosteen versio, joka on hyväksyttävä
+EHDOT_VERSIO = "2026-12-28"          # käyttöehtojen ja tietosuojaselosteen versio, joka on hyväksyttävä
 ENIMMAISKOKO = 25 * 1024 * 1024      # palvelun raja (versiosta 1.0.5 alkaen 25 Mt; base64 kasvattaa pyyntöä kolmanneksella)
 
 
@@ -21,8 +21,21 @@ def _kansio(storage) -> Path:
 
 
 def sallittu(storage, test: dict) -> bool:
+    """Suostumus asetuksissa, testitili tai beta-vaiheen mittaus. Beta-vaiheessa (akveri.fi:n lupa, jossa beta on päällä) kehitystiedoston
+    lähettäminen on osallistumisen ehto, ja siitä kerrotaan käyttöehdoissa ja mittausta aloitettaessa."""
     s = storage.settings()
-    return bool(s.get("kehitysdata")) or bool(test.get("lupa_testi"))
+    return bool(s.get("kehitysdata")) or bool(test.get("lupa_testi")) or bool(test.get("lupa_beta"))
+
+
+def beta_keskeytynyt(storage, tid: int) -> None:
+    """Beta-vaiheen mittaus keskeytyi tai hylättiin: kehitystiedosto lähetetään silti, jotta lukulaitteen tai auton
+    ongelma voidaan selvittää. Muilla mittauksilla keskeytyneestä ei lähetetä tiedostoa."""
+    try:
+        t = storage.test(tid) or {}
+        if t.get("lupa_beta") and not t.get("demo"):
+            (_kansio(storage) / f"{int(tid)}.odottaa").write_text(str(time.time()), encoding="ascii")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def jonoon(storage, tid: int) -> None:
@@ -44,8 +57,14 @@ def odottavia(storage) -> bool:
 
 
 def tyhjenna_jono(storage) -> None:
+    """Suostumuksen peruminen: jonosta poistetaan suostumuksen varassa olevat. Beta-vaiheen mittaukset jäävät."""
     for p in _kansio(storage).glob("*.odottaa"):
-        p.unlink(missing_ok=True)
+        try:
+            t = storage.test(int(p.stem)) or {}
+        except (ValueError, Exception):  # noqa: BLE001
+            t = {}
+        if not t.get("lupa_beta"):
+            p.unlink(missing_ok=True)
 
 
 def laheta(krediitit, storage) -> None:
@@ -66,6 +85,7 @@ def laheta(krediitit, storage) -> None:
             krediitit._kutsu("POST", "/api/v1/kehitystiedosto", {
                 "tunnus": t["lupa"], "versio": VERSIO, "mittaustyyppi": t.get("tyyppi") or "",
                 "merkki": ajo.get("merkki") or "", "malli": ajo.get("malli") or "",
+                "keskeytynyt": t.get("tila") != "valmis",
                 "sisalto": base64.b64encode(data).decode("ascii")}, aikaraja=120.0)
             p.unlink(missing_ok=True)
         except Exception as e:  # noqa: BLE001

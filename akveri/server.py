@@ -27,6 +27,14 @@ WEB = Path(__file__).parent / "web"
 FONTS = Path(__file__).parent / "data" / "fonts"
 
 
+def _laitetila():
+    try:
+        from . import laite  # noqa: PLC0415
+        return laite.tila()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def platform_name() -> str:
     import os
     import sys
@@ -279,6 +287,8 @@ class Api:
             "tiedot_ika_s": a.decoder.tiedon_ika(src.now()) if src else None,
             # Voimassa oleva hälytys (esim. yhteys autoon katkesi ajotestin aikana)
             "halytys": a.voimassa_oleva_halytys(),
+            "keskeytyneet": list(getattr(a, "keskeytyneet", []) or []),
+            "laite": _laitetila(),
         }
 
     def _live_reference(self, snap, vehicle):
@@ -984,6 +994,11 @@ class Api:
         from . import kehitysdata  # noqa: PLC0415
         return kehitysdata.tila(self.app)
 
+    def kuittaa_keskeytyneet(self, q, body):
+        """Käyttäjä on nähnyt ilmoituksen mittauksesta, joka pysähtyi sovelluksen sulkeutuessa."""
+        self.app.keskeytyneet = []
+        return {"ok": True}
+
     def tallenna_suostumus(self, q, body):
         """Käyttöehtojen hyväksyntä (pakollinen) ja kehitystiedostojen suostumus (vapaaehtoinen, peruttavissa)."""
         from . import kehitysdata  # noqa: PLC0415
@@ -1108,6 +1123,7 @@ ROUTES = [
     ("GET", r"/api/kieli", "kieli"), ("POST", r"/api/kieli", "aseta_kieli"), ("GET", r"/api/kieli/sanasto", "kielen_sanasto"),
     ("GET", r"/api/asetukset", "asetukset"), ("POST", r"/api/asetukset", "tallenna_asetukset"),
     ("GET", r"/api/suostumus", "suostumus"), ("POST", r"/api/suostumus", "tallenna_suostumus"),
+    ("POST", r"/api/keskeytyneet/kuittaa", "kuittaa_keskeytyneet"),
     ("POST", r"/api/vaylakartoitus", "aloita_kartoitus"), ("GET", r"/api/vaylakartoitus", "kartoitus"),
     ("POST", r"/api/esimerkit", "esimerkit"),
     ("POST", r"/api/logo", "logo"), ("POST", r"/api/sulje", "sulje"), ("POST", r"/api/uudelleen", "uudelleen"),

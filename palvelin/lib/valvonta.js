@@ -55,6 +55,8 @@ const TYYPIT = {
     ohje: 'Hallinta on rajattu sallittuihin IP-osoitteisiin. Yritykset muista osoitteista hylätään.' },
   levytila: { nimi: 'Liitteiden tallennustila täynnä', taso: 'vakava', kynnys: 1, ikkuna: VRK, peruste: 'jarjestelma',
     ohje: 'Ongelmailmoitusten ja kehitystiedostojen liitteet ovat saavuttaneet enimmäiskoon, joten uusia liitteitä ei oteta vastaan. Poista vanhoja liitteitä hallinnassa (Tietosuoja) tai selvitä, lähettääkö joku liitteitä toistuvasti.' },
+  node_paivitys: { nimi: 'Palvelimen Node.js tarvitsee tietoturvapäivityksen', taso: 'vakava', kynnys: 1, ikkuna: 7 * VRK, peruste: 'jarjestelma',
+    ohje: 'Palvelimen Node.js-versioon on julkaistu tietoturvakorjaus tai version tuki on päättynyt. Asenna uusin saman pääversion Node.js palvelinkoneelle ja käynnistä AKVERI-palvelin uudelleen.' },
   kirjanpito: { nimi: 'Krediittien kirjanpitoa on muutettu palvelimen ulkopuolelta', taso: 'vakava', kynnys: 1, ikkuna: 7 * VRK, peruste: 'jarjestelma',
     ohje: 'Kirjanpidon tarkisteketju ei täsmää. Joku on muokannut palvelimen tiedostoja suoraan. Selvitä syy ja palauta tarvittaessa varmuuskopio.' }
 };

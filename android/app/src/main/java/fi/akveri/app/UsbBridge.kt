@@ -210,6 +210,16 @@ class UsbBridge(private val context: Context) {
      */
     fun setMeasuring(on: Boolean): Boolean = AkveriService.asetaMittaus(context, on)
 
+    /** Puhelimen akun varaus ja lataustila muodossa "prosentti,lataa" (lataa 1/0). Mittauksen aikainen akkuvahti. */
+    fun akkuTila(): String = try {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        val pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val lataa = bm.isCharging
+        "${if (pct in 0..100) pct else -1},${if (lataa) 1 else 0}"
+    } catch (e: Exception) {
+        "-1,0"
+    }
+
     /** Hälytys äänellä (esim. yhteys autoon katkesi ajotestin aikana). Teksti on jo käännetty ohjelman kielelle. */
     fun halyta(otsikko: String, teksti: String) = AkveriService.halyta(context, otsikko, teksti)
 

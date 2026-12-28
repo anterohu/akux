@@ -12,7 +12,8 @@
         peruttu: ['Mittaus on peruttu', 'Mittaus on keskeytetty ja peruttu. Tällä tunnuksella tehty raportti ei ole kelvollinen.'],
         mitatoity: ['Raportti on mitätöity', 'AKVERI on mitätöinyt tämän raportin. Raporttia ei pidä käyttää.'],
         poistettu: ['Raportin tiedot on poistettu', 'Raportin tiedot on poistettu palvelusta (säilytysaika päättyi tai tiedot poistettiin pyynnöstä). Raporttia ei voi enää tarkistaa.'],
-        testi: ['Testimittaus – ei kelpaa todistukseksi', 'Tämä mittaus on tehty AKVERIn omassa testauksessa. Tiedot näytetään testausta varten, mutta raporttia ei voi käyttää auton akun kunnon todistuksena.']
+        testi: ['Testimittaus – ei kelpaa todistukseksi', 'Tämä mittaus on tehty AKVERIn omassa testauksessa. Tiedot näytetään testausta varten, mutta raporttia ei voi käyttää auton akun kunnon todistuksena.'],
+        beta: ['Beta-vaiheen mittaus – ei kelpaa todistukseksi', 'Tämä mittaus on tehty AKVERIn maksuttomassa beta-vaiheessa mittaajan omaan käyttöön. Tulokset on luettu auton akunhallinnasta ja rekisteröity, mutta raporttia ei voi käyttää auton akun kunnon todistuksena kaupassa tai muussa luovutuksessa.']
       },
       eiLoydy: 'Raporttia ei löydy',
       eiLoydyTeksti: 'Tunnuksella {} ei ole rekisteröityä mittausta. Tarkista tunnus raportin ensimmäiseltä sivulta. Jos tunnus on oikein, raporttia ei ole tehty AKVERIlla tai sitä on muutettu.',
@@ -21,7 +22,7 @@
       riippumaton: 'Riippumaton mittaaja', sidoksissa: 'Mittaaja on kaupan osapuoli tai sidoksissa siihen',
       haetaan: 'Haetaan…', eiOnnistu: 'Tarkistus ei onnistunut.', verkko: 'Tarkistus ei onnistunut. Tarkista verkkoyhteys ja yritä uudelleen.',
       vinMuoto: 'Valmistenumerossa on 17 merkkiä (ei kirjaimia I, O eikä Q).', vinOk: 'Valmistenumero täsmää: raportti on tehty tästä autosta.',
-      vinEi: 'Valmistenumero ei täsmää. Raportti ei koske tätä autoa.', vinVirhe: 'Vertailu ei onnistunut.', alkuperainen: 'Ensimmäinen tulos', alkuperainenTeksti: 'Raportti on laskettu uudelleen uudemmalla AKVERI-versiolla samasta mittausdatasta. Rekisteröinnin yhteydessä tallennettu ensimmäinen tulos: {}.', kokeellinen: 'Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Tulos on laskettu samalla menetelmällä kuin muillakin malleilla, mutta poikkeamat ovat mahdollisia.', sovitinKokeellinen: 'Mittaus on tehty kokeellisella lukulaitteella: sillä ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. AKVERI tarkisti tiedonsiirron ennen mittausta ja koko mittauksen ajan. Jos tiedot eivät olisi tulleet luotettavasti, mittaus olisi keskeytetty eikä raporttia olisi tehty.', pdf: 'Vertaa raportin lukuja tähän sivuun. PDF-tiedostoa voi muokata, mutta tämän sivun tietoja ei. Jos luvut eroavat, luota tähän sivuun.', tyypit: {}
+      vinEi: 'Valmistenumero ei täsmää. Raportti ei koske tätä autoa.', vinVirhe: 'Vertailu ei onnistunut.', alkuperainen: 'Ensimmäinen tulos', alkuperainenTeksti: 'Raportti on laskettu uudelleen uudemmalla AKVERI-versiolla samasta mittausdatasta. Rekisteröinnin yhteydessä tallennettu ensimmäinen tulos: {}.', kokeellinen: 'Tämän automallin tuki on kokeellinen: mallilla ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. Tulos on laskettu samalla menetelmällä kuin muillakin malleilla, mutta poikkeamat ovat mahdollisia.', varmistettuMyohemmin: 'Mittaus tehtiin, kun automallin tuki oli vielä kokeellinen. Malli on sittemmin varmistettu oikeilla autoilla, ja tulos on laskettu uudelleen versiolla {}.', sovitinKokeellinen: 'Mittaus on tehty kokeellisella lukulaitteella: sillä ei ole vielä tehty riittävästi mittauksia oikeilla autoilla. AKVERI tarkisti tiedonsiirron ennen mittausta ja koko mittauksen ajan. Jos tiedot eivät olisi tulleet luotettavasti, mittaus olisi keskeytetty eikä raporttia olisi tehty.', pdf: 'Vertaa raportin lukuja tähän sivuun. PDF-tiedostoa voi muokata, mutta tämän sivun tietoja ei. Jos luvut eroavat, luota tähän sivuun.', tyypit: {}
     },
     en: {
       tilat: {
@@ -30,7 +31,8 @@
         peruttu: ['The test was cancelled', 'The test was interrupted and cancelled. A report with this ID is not valid.'],
         mitatoity: ['The report has been invalidated', 'AKVERI has invalidated this report. It should not be used.'],
         poistettu: ['The report details have been deleted', 'The report details have been deleted from the service (the retention period ended or the details were deleted on request). The report can no longer be verified.'],
-        testi: ['Test measurement – not valid as a certificate', 'This test was made in AKVERI’s own testing. The details are shown for testing purposes, but the report cannot be used as evidence of the battery’s condition.']
+        testi: ['Test measurement – not valid as a certificate', 'This test was made in AKVERI’s own testing. The details are shown for testing purposes, but the report cannot be used as evidence of the battery’s condition.'],
+        beta: ['Beta-stage measurement – not valid as a certificate', 'This measurement was made during AKVERI’s free beta stage for the tester’s own use. The results were read from the car’s battery management system and registered, but the report cannot be used as evidence of the battery’s condition in a sale or any other handover.']
       },
       eiLoydy: 'Report not found',
       eiLoydyTeksti: 'No test is registered with the ID {}. Check the ID on the first page of the report. If the ID is correct, the report was not made with AKVERI or it has been altered.',
@@ -39,7 +41,7 @@
       riippumaton: 'Independent tester', sidoksissa: 'The tester is a party to the sale or connected to it',
       haetaan: 'Checking…', eiOnnistu: 'The check failed.', verkko: 'The check failed. Check your network connection and try again.',
       vinMuoto: 'A VIN has 17 characters (no letters I, O or Q).', vinOk: 'The VIN matches: the report was made for this car.',
-      vinEi: 'The VIN does not match. The report does not concern this car.', vinVirhe: 'The comparison failed.', alkuperainen: 'First result', alkuperainenTeksti: 'The report has been recalculated with a newer AKVERI version from the same test data. The first result saved at registration: {}.', kokeellinen: 'Support for this car model is experimental: not enough tests have yet been made on real cars of this model. The result was calculated with the same method as for other models, but deviations are possible.', sovitinKokeellinen: 'The test was carried out with an experimental OBD reader: not enough tests have yet been made with it on real cars. AKVERI checked the data transfer before the test and throughout it. Had the data not come through reliably, the test would have been stopped and no report made.', pdf: 'Compare the figures in the report with this page. A PDF file can be edited, but the details on this page cannot. If the figures differ, rely on this page.',
+      vinEi: 'The VIN does not match. The report does not concern this car.', vinVirhe: 'The comparison failed.', alkuperainen: 'First result', alkuperainenTeksti: 'The report has been recalculated with a newer AKVERI version from the same test data. The first result saved at registration: {}.', kokeellinen: 'Support for this car model is experimental: not enough tests have yet been made on real cars of this model. The result was calculated with the same method as for other models, but deviations are possible.', varmistettuMyohemmin: 'The test was carried out while support for this car model was still experimental. The model has since been verified on real cars, and the result has been recalculated with version {}.', sovitinKokeellinen: 'The test was carried out with an experimental OBD reader: not enough tests have yet been made with it on real cars. AKVERI checked the data transfer before the test and throughout it. Had the data not come through reliably, the test would have been stopped and no report made.', pdf: 'Compare the figures in the report with this page. A PDF file can be edited, but the details on this page cannot. If the figures differ, rely on this page.',
       tyypit: { 'Pikatarkastus': 'Quick check', 'Kapasiteettimittaus': 'Capacity test', 'Täysi akkutesti': 'Full battery test', 'Ajotesti': 'Driving test', 'Pika-ajotesti': 'Quick driving test', 'Kuormitustesti': 'Load test', 'Pikalataustesti': 'Fast charging test', 'Itsepurkaustesti': 'Self-discharge test' }
     },
     sv: {
@@ -49,7 +51,8 @@
         peruttu: ['Testet har annullerats', 'Testet avbröts och annullerades. En rapport med den här koden är inte giltig.'],
         mitatoity: ['Rapporten har ogiltigförklarats', 'AKVERI har ogiltigförklarat den här rapporten. Rapporten ska inte användas.'],
         poistettu: ['Rapportens uppgifter har raderats', 'Rapportens uppgifter har raderats ur tjänsten (lagringstiden har gått ut eller uppgifterna raderades på begäran). Rapporten kan inte längre kontrolleras.'],
-        testi: ['Testmätning – gäller inte som intyg', 'Den här mätningen har gjorts i AKVERIs egen testning. Uppgifterna visas för testning, men rapporten kan inte användas som intyg på batteriets skick.']
+        testi: ['Testmätning – gäller inte som intyg', 'Den här mätningen har gjorts i AKVERIs egen testning. Uppgifterna visas för testning, men rapporten kan inte användas som intyg på batteriets skick.'],
+        beta: ['Mätning under betafasen – gäller inte som intyg', 'Den här mätningen har gjorts under AKVERIs kostnadsfria betafas för mätarens eget bruk. Resultaten har lästs från bilens batterihanteringssystem och registrerats, men rapporten kan inte användas som intyg på batteriets skick vid försäljning eller annan överlåtelse.']
       },
       eiLoydy: 'Rapporten hittades inte',
       eiLoydyTeksti: 'Det finns inget registrerat test med koden {}. Kontrollera koden på rapportens första sida. Om koden är rätt har rapporten inte gjorts med AKVERI eller så har den ändrats.',
@@ -58,12 +61,12 @@
       riippumaton: 'Oberoende testare', sidoksissa: 'Testaren är part i affären eller har anknytning till den',
       haetaan: 'Hämtar…', eiOnnistu: 'Kontrollen misslyckades.', verkko: 'Kontrollen misslyckades. Kontrollera nätverksanslutningen och försök igen.',
       vinMuoto: 'Ett chassinummer har 17 tecken (inte bokstäverna I, O eller Q).', vinOk: 'Chassinumret stämmer: rapporten gäller den här bilen.',
-      vinEi: 'Chassinumret stämmer inte. Rapporten gäller inte den här bilen.', vinVirhe: 'Jämförelsen misslyckades.', alkuperainen: 'Första resultatet', alkuperainenTeksti: 'Rapporten har räknats om med en nyare AKVERI-version från samma mätdata. Det första resultatet som sparades vid registreringen: {}.', kokeellinen: 'Stödet för den här bilmodellen är experimentellt: det har ännu inte gjorts tillräckligt många tester på riktiga bilar av modellen. Resultatet har beräknats med samma metod som för andra modeller, men avvikelser är möjliga.', sovitinKokeellinen: 'Testet har gjorts med en experimentell OBD-läsare: det har ännu inte gjorts tillräckligt många tester med den på riktiga bilar. AKVERI kontrollerade dataöverföringen före testet och under hela testet. Om uppgifterna inte hade kommit fram tillförlitligt skulle testet ha avbrutits och ingen rapport ha gjorts.', pdf: 'Jämför siffrorna i rapporten med den här sidan. En PDF-fil kan redigeras, men uppgifterna på den här sidan kan inte ändras. Om siffrorna skiljer sig åt, lita på den här sidan.',
+      vinEi: 'Chassinumret stämmer inte. Rapporten gäller inte den här bilen.', vinVirhe: 'Jämförelsen misslyckades.', alkuperainen: 'Första resultatet', alkuperainenTeksti: 'Rapporten har räknats om med en nyare AKVERI-version från samma mätdata. Det första resultatet som sparades vid registreringen: {}.', kokeellinen: 'Stödet för den här bilmodellen är experimentellt: det har ännu inte gjorts tillräckligt många tester på riktiga bilar av modellen. Resultatet har beräknats med samma metod som för andra modeller, men avvikelser är möjliga.', varmistettuMyohemmin: 'Testet gjordes medan stödet för bilmodellen fortfarande var experimentellt. Modellen har sedan dess verifierats på riktiga bilar, och resultatet har räknats om med version {}.', sovitinKokeellinen: 'Testet har gjorts med en experimentell OBD-läsare: det har ännu inte gjorts tillräckligt många tester med den på riktiga bilar. AKVERI kontrollerade dataöverföringen före testet och under hela testet. Om uppgifterna inte hade kommit fram tillförlitligt skulle testet ha avbrutits och ingen rapport ha gjorts.', pdf: 'Jämför siffrorna i rapporten med den här sidan. En PDF-fil kan redigeras, men uppgifterna på den här sidan kan inte ändras. Om siffrorna skiljer sig åt, lita på den här sidan.',
       tyypit: { 'Pikatarkastus': 'Snabbkontroll', 'Kapasiteettimittaus': 'Kapacitetstest', 'Täysi akkutesti': 'Fullständigt batteritest', 'Ajotesti': 'Körtest', 'Pika-ajotesti': 'Snabbt körtest', 'Kuormitustesti': 'Belastningstest', 'Pikalataustesti': 'Snabbladdningstest', 'Itsepurkaustesti': 'Självurladdningstest' }
     }
   };
   var S = KAANNOKSET[KIELI] || KAANNOKSET.fi;
-  var LUOKAT = { valmis: ['ok', '✓'], varattu: ['kesken', '!'], peruttu: ['ei', '✕'], mitatoity: ['ei', '✕'], poistettu: ['ei', '✕'], testi: ['kesken', '!'] };
+  var LUOKAT = { valmis: ['ok', '✓'], varattu: ['kesken', '!'], peruttu: ['ei', '✕'], mitatoity: ['ei', '✕'], poistettu: ['ei', '✕'], testi: ['kesken', '!'], beta: ['kesken', '!'] };
   var TILAT = {};
   Object.keys(LUOKAT).forEach(function (k) { TILAT[k] = { luokka: LUOKAT[k][0], ikoni: LUOKAT[k][1], otsikko: S.tilat[k][0], teksti: S.tilat[k][1] }; });
   function el(nimi, teksti, luokka) { var e = document.createElement(nimi); if (teksti !== undefined && teksti !== null) e.textContent = teksti; if (luokka) e.className = luokka; return e; }
@@ -87,6 +90,7 @@
     }
     var tila = TILAT[d.tila] || TILAT.varattu;
     if (d.testi) tila = TILAT.testi;
+    else if (d.beta && d.tila === 'valmis') tila = TILAT.beta;
     var otsake = el('div', null, 'tila ' + tila.luokka); otsake.appendChild(el('div', tila.ikoni, 'ikoni'));
     var ot = el('div'); ot.appendChild(el('h2', tila.otsikko)); ot.appendChild(el('p', tila.teksti));
     if (d.mitatoinninSyy) ot.appendChild(el('p', S.syy + d.mitatoinninSyy));
@@ -112,6 +116,8 @@
       if (d.alkuperainen.kapasiteettiKwh) ak.push(luku(d.alkuperainen.kapasiteettiKwh, 1) + ' kWh');
       if (d.alkuperainen.versio) ak.push('AKVERI ' + d.alkuperainen.versio);
       tulos.appendChild(el('p', S.alkuperainenTeksti.replace('{}', ak.join(', ')), 'huomio'));
+      if (d.alkuperainen.mallinTuki === 'kokeellinen' && d.mallinTuki === 'varmistettu')
+        tulos.appendChild(el('p', S.varmistettuMyohemmin.replace('{}', d.versio || ''), 'huomio'));
     }
     if (d.mallinTuki === 'kokeellinen') tulos.appendChild(el('p', S.kokeellinen, 'huomio'));
     if (d.sovittimenTuki === 'kokeellinen') tulos.appendChild(el('p', S.sovitinKokeellinen, 'huomio'));
