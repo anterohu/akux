@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.14 · **Päivitetty:** 28.12.2026
+**Versio:** 1.0.15 · **Päivitetty:** 28.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -47,6 +47,10 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
 
 ---
+
+## 2 0. Varmenteen yhteensopivuus (1.0.15, vain palvelin)
+
+akveri.fi ei auennut kaikissa ympäristöissä, vaikka varmenne oli kunnossa (SSL Labs A+). Let's Encrypt myöntää ECDSA-avaimelle uuden sukupolven ketjun (YE1 → Root YE → ISRG Root X2 → ISRG Root X1), jota osa asiakasohjelmista ei hyväksy, esimerkiksi Messengerin sisäinen selain ja työpaikan verkko. Hallintatyökalu lisää nyt akveri.fi:n Caddy-asetuksiin RSA-avaimen ja ehdon, että ketju päättyy vakiintuneeseen ISRG Root X1 -juureen. Ehto pysyy voimassa myös tulevissa uusinnoissa, joten palvelin ei siirry uuteen juureen ennen kuin vanha ketju poistuu käytöstä. Asetus lisätään kerran, muiden osoitteiden asetuksiin ei kosketa, ja jos Caddyn tarkistus ei hyväksy muutosta, aiempi asetus palautetaan. Haavoittuvuustarkistukseen lisättiin perusteltu poikkeus Pillow-kirjaston aukolle CVE-2026-137940, joka ei koske AKVERIa, koska AKVERI ei käytä ImageMathia eikä avaa ulkopuolisia TIFF-kuvia. Testi: varmenne.test.js.
 
 ## 2 a. Beta-raportit, laitteen valvonta ja kansainvälisyys (1.0.14)
 

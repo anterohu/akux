@@ -144,6 +144,40 @@ async function lahetaTiedosto(vaiheet, p, nimi, sisalto) {
   return tmp;
 }
 
+// Varmenne: Let's Encrypt myöntää ECDSA-avaimelle uuden sukupolven ketjun (YE1 → Root YE → ISRG Root X2 → ISRG Root X1),
+// jota kaikki asiakasohjelmat eivät hyväksy (esim. sovellusten sisäiset selaimet ja yritysverkkojen tietoturvalaitteet).
+// RSA-avaimella ketju on lyhyempi ja päättyy vakiintuneeseen ISRG Root X1 -juureen, jonka lähes kaikki laitteet tuntevat.
+// preferred_chains pitää ketjun X1-juuressa myös jatkossa, kun Let's Encrypt ottaa käyttöön uusia juuria: palvelin ei
+// siirry uuteen juureen ennen kuin vanha ketju poistuu. Lohko lisätään osoitteen omaan Caddy-tiedostoon kerran, ja muutos
+// perutaan, jos Caddyn tarkistus ei hyväksy asetuksia.
+const VARMENNE_MERKKI = '# AKVERI-varmenne: RSA ja ISRG Root X1 -ketju';
+function varmenneSkripti(domain) {
+  // Lohko kirjoitetaan ensin tilapäistiedostoon (printf %b tulkitsee \t ja \n), ja awk lisää sen osoitteen aloitusrivin jälkeen.
+  const lohko = ['\t' + VARMENNE_MERKKI, '\ttls {', '\t\tkey_type rsa2048', '\t\tissuer acme {', '\t\t\tpreferred_chains {',
+    '\t\t\t\troot_common_name "ISRG Root X1"', '\t\t\t}', '\t\t}', '\t}'].join('\n').replace(/\t/g, '\\t').replace(/\n/g, '\\n');
+  return [
+    `D=${lainaa(domain)}`,
+    'VARMENNE=ei',
+    'for F in "$ETC/caddy/vuoro.d"/*.caddy; do',
+    '  [ -f "$F" ] || continue',
+    '  case "$F" in *-www.caddy) continue;; esac',
+    `  awk -v d="$D" '($1==d || $1==d",") && /\\{[[:space:]]*$/ {l=1} END {exit !l}' "$F" || continue`,
+    `  if grep -qF ${lainaa(VARMENNE_MERKKI)} "$F"; then VARMENNE=valmis; break; fi`,
+    '  if grep -Eq "^[[:space:]]+tls([[:space:]]|$)" "$F"; then echo "Osoitteen Caddy-tiedostossa on jo oma tls-asetus, varmenteen asetusta ei muutettu." >&2; VARMENNE=oma; break; fi',
+    '  cp "$F" "$F.ennen-varmennetta"',
+    `  printf '%b\\n' ${lainaa(lohko)} > "$F.lohko"`,
+    `  if awk -v d="$D" -v lf="$F.lohko" '{print} !n && ($1==d || $1==d",") && /\\{[[:space:]]*$/ {while ((getline r < lf) > 0) print r; n=1}' "$F.ennen-varmennetta" > "$F.uusi" \\`,
+    `     && grep -qF ${lainaa(VARMENNE_MERKKI)} "$F.uusi"; then mv "$F.uusi" "$F"; else rm -f "$F.uusi" "$F.lohko"; mv "$F.ennen-varmennetta" "$F"; echo "Varmenteen asetusta ei voitu lisätä." >&2; VARMENNE=virhe; break; fi`,
+    '  rm -f "$F.lohko"; chmod 644 "$F"',
+    '  if command -v caddy >/dev/null 2>&1 && ! caddy validate --config "$ETC/caddy/Caddyfile" --adapter caddyfile >/dev/null 2>&1; then',
+    '    mv "$F.ennen-varmennetta" "$F"; echo "Caddy ei hyväksynyt varmenteen asetusta, aiempi asetus palautettiin." >&2; VARMENNE=palautettu; break',
+    '  fi',
+    '  rm -f "$F.ennen-varmennetta"; VARMENNE=lisatty; systemctl reload caddy 2>/dev/null || true; break',
+    'done',
+    'echo "VARMENNE=$VARMENNE"'
+  ];
+}
+
 function asetusSkripti(p, envTmp, googleTmp) {
   return [
     'set -eu',
@@ -159,6 +193,7 @@ function asetusSkripti(p, envTmp, googleTmp) {
     googleTmp ? `install -m 640 ${lainaa(googleTmp)} "$ETC/akveri/google-palvelutili.json"; rm -f ${lainaa(googleTmp)}; chown root:"$RUNUSER" "$ETC/akveri/google-palvelutili.json" 2>/dev/null || true; chmod 640 "$ETC/akveri/google-palvelutili.json"` : 'rm -f "$ETC/akveri/google-palvelutili.json"',
     // www-osoite ohjataan pääosoitteeseen (sama tapa kuin vuoropiste.fi:ssä)
     'if [ -d "$ETC/caddy/vuoro.d" ]; then',
+    ...varmenneSkripti(p.domain).map(r => '  ' + r),
     '  SN="$ETC/caddy/vuoro.d/$SVC-www.caddy"',
     '  printf \'www.%s {\\n\\tredir https://%s{uri} permanent\\n}\\n\' ' + lainaa(p.domain) + ' ' + lainaa(p.domain) + ' > "$SN"',
     '  chmod 644 "$SN"',
@@ -328,6 +363,6 @@ function kayttajat(p, a, toiminto, { sahkoposti = '', nimi = '' } = {}) {
 
 module.exports = {
   kayttajat, PALVELU, KAYTTAJA, KANSIOT, profiili, yksikko, lueJulkaisupaketti, tallennaPaketti, listaaPaketit, paketinPolku, poistaPaketti,
-  ymparistoTiedosto, asetusSkripti, valmistele, paivitaAsetukset, vie, tila, palautaEdellinen, vieLataus, listaaLataukset, poistaLataus,
+  ymparistoTiedosto, asetusSkripti, varmenneSkripti, VARMENNE_MERKKI, valmistele, paivitaAsetukset, vie, tila, palautaEdellinen, vieLataus, listaaLataukset, poistaLataus,
   tarkistaLatausnimi, dnsTila, latauskansio, paivittaisetKansio, PAKETTI_MAX, LATAUS_MAX
 };
