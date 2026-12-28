@@ -26,4 +26,8 @@ jobs:
       - name: Tarkistetaan julkaisun kirjastot (Windows-ohjelma ja Android-sovellus)
         run: |
           printf 'pillow\ncertifi\n' > android-kirjastot.txt
-          pip-audit --progress-spinner off --desc on -r requirements.txt -r android-kirjastot.txt
+          # Hyväksytyt poikkeukset (perustelu, poistetaan kun korjattu versio julkaistaan; Dependabot päivittää kirjaston):
+          # CVE-2026-137940 pillow ImageMath: INT32_MIN / -1 kaataa ohjelman. AKVERI ei käytä ImageMathia eikä avaa
+          #   ulkopuolisia TIFF-kuvia (vain omat raporttikaaviot ja käyttäjän logo PNG/JPEG), joten aukko ei ole hyödynnettävissä.
+          pip-audit --progress-spinner off --desc on -r requirements.txt -r android-kirjastot.txt \
+            --ignore-vuln CVE-2026-137940
