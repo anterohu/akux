@@ -338,6 +338,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       hyvitysaikaMin: Number(a.hyvitysaikaMin) > 0 ? Number(a.hyvitysaikaMin) : 60,
       maksuton: a.maksuton === true,
       esittelyKaikille: a.esittelyKaikille === true,
+      betaHaku: a.betaHaku === true,
       myyntiTestitileille: a.myyntiTestitileille === true,
       vahimmaisversio: VERSIO_RE.test(String(a.vahimmaisversio)) ? a.vahimmaisversio : OLETUS_VAHIMMAISVERSIO, uusinVersio: a.uusinVersio || '',
       varmistetutMallit: Array.isArray(a.varmistetutMallit) ? a.varmistetutMallit : [],
@@ -393,6 +394,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     if (body.maksuton !== undefined) a.maksuton = body.maksuton === true;
     // Esittelytila (simuloitu auto, ESIMERKKI-leima, ei tarkistettavissa) kaikille sovelluksille, ei vain testitileille.
     if (body.esittelyKaikille !== undefined) a.esittelyKaikille = body.esittelyKaikille === true;
+    // Beta-testaajahaku: yhteydenottolomakkeelle aihe ja ohje beta-testiin ilmoittautumiseen
+    if (body.betaHaku !== undefined) a.betaHaku = body.betaHaku === true;
     if (body.myyntiTestitileille !== undefined) a.myyntiTestitileille = body.myyntiTestitileille === true;
     if (body.hyvitysaikaMin !== undefined) {
       const m = Number(body.hyvitysaikaMin);
@@ -541,7 +544,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
         // Julkinen sähköposti: yhteystietojen osoite tai, jos sitä ei ole, omien viestien osoite (info).
         const yt = { ...a.yhteystiedot };
         if (!yt.sahkoposti && postitus && postitus.infoOsoite()) yt.sahkoposti = postitus.infoOsoite();
-        return json(res, 200, { yhteystiedot: yt, playLinkki: a.playLinkki, hinnasto: a.hinnasto, hyvitysaikaMin: a.hyvitysaikaMin });
+        return json(res, 200, { yhteystiedot: yt, playLinkki: a.playLinkki, hinnasto: a.hinnasto, hyvitysaikaMin: a.hyvitysaikaMin, betaHaku: a.betaHaku });
       }
       const am = /^\/api\/sivusto\/asiakirja\/(ehdot|tietosuoja)$/.exec(polku);
       if (am && req.method === 'GET') {

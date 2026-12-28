@@ -371,7 +371,7 @@
         asetuksetLadattu = true;
         var y = a.yhteystiedot || {};
         $('#yt-nimi').value = y.nimi || ''; $('#yt-ytunnus').value = y.yTunnus || ''; $('#yt-osoite').value = y.osoite || ''; $('#yt-sahkoposti').value = y.sahkoposti || ''; $('#yt-puhelin').value = y.puhelin || '';
-        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; $('#as-myyntikoe').checked = !!a.myyntiTestitileille; asetaHylly(a.maksuton);
+        $('#as-play').value = a.playLinkki || ''; $('#as-hinnasto').value = a.hinnasto || ''; $('#as-hyvitysaika').value = a.hyvitysaikaMin; $('#as-myynti').checked = !a.maksuton; $('#as-esittely').checked = !!a.esittelyKaikille; $('#as-beta').checked = !!a.betaHaku; $('#as-myyntikoe').checked = !!a.myyntiTestitileille; asetaHylly(a.maksuton);
         piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat);
         $('#ve-min').value = a.vahimmaisversio || ''; $('#ve-uusin').value = a.uusinVersio || ''; $('#ve-mallit').value = (a.varmistetutMallit || []).join(', '); $('#ve-sovittimet').value = (a.varmistetutSovittimet || []).join(', ');
         asiakirjat = a.asiakirjat || {}; if (a.oletusasiakirjat) oletusasiakirjat = a.oletusasiakirjat; naytaAsiakirja();
@@ -628,7 +628,7 @@
     $('#lisaa-tuote').addEventListener('click', function () { tuotteet.push({ tuote: '', krediitit: 1 }); piirraTuotteet(tuotteet); });
     $('#myyntilomake').addEventListener('submit', function (e) {
       e.preventDefault();
-      tallennaAsetukset({ playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, myyntiTestitileille: $('#as-myyntikoe').checked, tuotteet: tuotteet, hinnat: luetutHinnat() })
+      tallennaAsetukset({ playLinkki: $('#as-play').value.trim(), hinnasto: $('#as-hinnasto').value, hyvitysaikaMin: Number($('#as-hyvitysaika').value), maksuton: !$('#as-myynti').checked, esittelyKaikille: $('#as-esittely').checked, betaHaku: $('#as-beta').checked, myyntiTestitileille: $('#as-myyntikoe').checked, tuotteet: tuotteet, hinnat: luetutHinnat() })
         .then(function (a) { piirraTuotteet(a.tuotteet); piirraHinnat(a.hinnat); asetaHylly(a.maksuton); $('#as-myynti').checked = !a.maksuton; ilmoita('Tallennettu.', true); }).catch(virhe());
     });
     $('#versiolomake').addEventListener('submit', function (e) {

@@ -28,9 +28,10 @@
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Send a message</h2>
     <p class="selite">If your message concerns a test, please include the report or test ID. We reply by email.</p>
+    <p class="selite piilossa" id="y-beta" role="note"><b>Beta testing.</b> In your message, include the Google account (Gmail address) you use on Google Play, your car's make, model and year, and your OBD reader. We will add you as a tester and send the opt-in link to your email. Testing is free during the beta.</p>
     <label for="y-nimi">Name</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">Email</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
-    <label for="y-aihe">Subject</label><select id="y-aihe" name="aihe"><option value="Kysymys">Question</option><option value="Mittaus tai raportti">Test or report</option><option value="Yhteistyö">Partnership</option><option value="Tietosuoja">Privacy</option></select>
+    <label for="y-aihe">Subject</label><select id="y-aihe" name="aihe"><option value="Kysymys">Question</option><option value="Mittaus tai raportti">Test or report</option><option value="Yhteistyö">Partnership</option><option value="Tietosuoja">Privacy</option><option value="Beta-testaus" data-beta hidden disabled>Beta testing</option></select>
     <label for="y-tunnus">Report or test ID (optional)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off">
     <label for="y-viesti">Message</label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
     <div class="vh" aria-hidden="true"><label for="y-www">Leave empty</label><input id="y-www" name="www" tabindex="-1" autocomplete="off"></div>

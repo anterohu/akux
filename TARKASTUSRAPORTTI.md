@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.12 · **Päivitetty:** 27.12.2026
+**Versio:** 1.0.13 · **Päivitetty:** 28.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -47,6 +47,10 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
 
 ---
+
+## 2 b. Beta-testaajahaku (1.0.13, vain palvelin)
+
+Yhteydenottolomakkeelle lisättiin aihe Beta-testaus ja ohje ilmoittautumiseen (Google-tili, auto ja lukulaite) kolmella kielellä. Haku kytketään päälle ja pois hallinnan Asetuksista. Kun haku on pois, aihe ja ohje eivät näy, eikä linkin ?aihe=beta-parametri tee mitään. Ilmoittautumiset tulevat Viestit-näkymään samoin kuin muut viestit, joten niihin pätevät samat roskapostisuojat ja pyyntörajat. Sovellukseen ei tullut muutoksia, joten Play-julkaisua ei tarvita. Testi: palvelin.test.js (beta-testaajahaku).
 
 ## 3. Lukulaitteet ja tiedonsiirron laatuseula (1.0.12)
 

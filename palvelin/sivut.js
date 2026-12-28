@@ -78,6 +78,7 @@ const TEKSTIT = {
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Lähetä viesti</h2>
     <p class="selite">Jos asia koskee mittausta, kirjoita mukaan raportin tai testin tunnus. Vastaamme sähköpostilla.</p>
+    <p class="selite piilossa" id="y-beta" role="note"><b>Beta-testaus.</b> Kerro viestissä Google-tili (Gmail-osoite), jota käytät Google Playssa, autosi merkki, malli ja vuosimalli sekä OBD-lukulaitteesi. Lisäämme sinut testaajaksi ja lähetämme liittymislinkin sähköpostiisi. Testaaminen on beta-vaiheessa ilmaista.</p>
     <label for="y-nimi">Nimi</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">Sähköposti</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
     <label for="y-aihe">Aihe</label><select id="y-aihe" name="aihe">AIHEET</select>
@@ -89,7 +90,7 @@ const TEKSTIT = {
     <div class="ilmoitus" id="y-ilmoitus" role="status"></div>
   </form>
 </section>`,
-      aiheet: ['Kysymys', 'Mittaus tai raportti', 'Krediitit ja ostot', 'Yhteistyö', 'Tietosuoja']
+      aiheet: ['Kysymys', 'Mittaus tai raportti', 'Krediitit ja ostot', 'Yhteistyö', 'Tietosuoja', 'Beta-testaus']
     },
     en: {
       otsikko: 'Contact – AKVERI', kuvaus: 'Contact AKVERI.',
@@ -101,6 +102,7 @@ const TEKSTIT = {
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Send a message</h2>
     <p class="selite">If your message concerns a test, please include the report or test ID. We reply by email.</p>
+    <p class="selite piilossa" id="y-beta" role="note"><b>Beta testing.</b> In your message, include the Google account (Gmail address) you use on Google Play, your car's make, model and year, and your OBD reader. We will add you as a tester and send the opt-in link to your email. Testing is free during the beta.</p>
     <label for="y-nimi">Name</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">Email</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
     <label for="y-aihe">Subject</label><select id="y-aihe" name="aihe">AIHEET</select>
@@ -112,7 +114,7 @@ const TEKSTIT = {
     <div class="ilmoitus" id="y-ilmoitus" role="status"></div>
   </form>
 </section>`,
-      aiheet: ['Question', 'Test or report', 'Credits and purchases', 'Partnership', 'Privacy']
+      aiheet: ['Question', 'Test or report', 'Credits and purchases', 'Partnership', 'Privacy', 'Beta testing']
     },
     sv: {
       otsikko: 'Kontakt – AKVERI', kuvaus: 'Kontakta AKVERI.',
@@ -124,6 +126,7 @@ const TEKSTIT = {
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Skicka ett meddelande</h2>
     <p class="selite">Om ärendet gäller ett test, ange rapportens eller testets kod. Vi svarar per e-post.</p>
+    <p class="selite piilossa" id="y-beta" role="note"><b>Betatestning.</b> Ange i meddelandet det Google-konto (Gmail-adress) som du använder på Google Play, bilens märke, modell och årsmodell samt din OBD-läsare. Vi lägger till dig som testare och skickar anslutningslänken till din e-post. Testningen är gratis under betaperioden.</p>
     <label for="y-nimi">Namn</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">E-post</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
     <label for="y-aihe">Ämne</label><select id="y-aihe" name="aihe">AIHEET</select>
@@ -135,7 +138,7 @@ const TEKSTIT = {
     <div class="ilmoitus" id="y-ilmoitus" role="status"></div>
   </form>
 </section>`,
-      aiheet: ['Fråga', 'Test eller rapport', 'Krediter och köp', 'Samarbete', 'Dataskydd']
+      aiheet: ['Fråga', 'Test eller rapport', 'Krediter och köp', 'Samarbete', 'Dataskydd', 'Betatestning']
     }
   },
 
@@ -541,7 +544,8 @@ function sivu(nimi, kieli, hylly = false) {
   let sisalto;
   if (t.sisalto) {
     sisalto = t.sisalto.replace('TIETOSUOJA', SIVUPOLUT.tietosuoja[kieli])
-      .replace('AIHEET', (t.aiheet || []).map((a, i) => (hylly && i === 2 ? '' : `<option value="${e(TEKSTIT.yhteystiedot.fi.aiheet[i])}">${e(a)}</option>`)).join(''));
+      // Viimeinen aihe (Beta-testaus) on piilossa, kunnes beta-testaajahaku on hallinnassa päällä (sivusto.js)
+      .replace('AIHEET', (t.aiheet || []).map((a, i) => (hylly && i === 2 ? '' : `<option value="${e(TEKSTIT.yhteystiedot.fi.aiheet[i])}"${i === 5 ? ' data-beta hidden disabled' : ''}>${e(a)}</option>`)).join(''));
   } else {
     // Käyttöehdot ja tietosuojaseloste: kunkin kielen teksti voidaan korvata hallinnassa muokatulla (data-asiakirja).
     sisalto = `<section class="leveys"><article class="proosa" data-asiakirja="${nimi}">

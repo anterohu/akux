@@ -28,9 +28,10 @@
   <form class="kortti proosa" id="yhteyslomake" novalidate>
     <h2>Skicka ett meddelande</h2>
     <p class="selite">Om ärendet gäller ett test, ange rapportens eller testets kod. Vi svarar per e-post.</p>
+    <p class="selite piilossa" id="y-beta" role="note"><b>Betatestning.</b> Ange i meddelandet det Google-konto (Gmail-adress) som du använder på Google Play, bilens märke, modell och årsmodell samt din OBD-läsare. Vi lägger till dig som testare och skickar anslutningslänken till din e-post. Testningen är gratis under betaperioden.</p>
     <label for="y-nimi">Namn</label><input id="y-nimi" name="nimi" autocomplete="name" required maxlength="120">
     <label for="y-posti">E-post</label><input id="y-posti" name="sahkoposti" type="email" autocomplete="email" required maxlength="160">
-    <label for="y-aihe">Ämne</label><select id="y-aihe" name="aihe"><option value="Kysymys">Fråga</option><option value="Mittaus tai raportti">Test eller rapport</option><option value="Krediitit ja ostot">Krediter och köp</option><option value="Yhteistyö">Samarbete</option><option value="Tietosuoja">Dataskydd</option></select>
+    <label for="y-aihe">Ämne</label><select id="y-aihe" name="aihe"><option value="Kysymys">Fråga</option><option value="Mittaus tai raportti">Test eller rapport</option><option value="Krediitit ja ostot">Krediter och köp</option><option value="Yhteistyö">Samarbete</option><option value="Tietosuoja">Dataskydd</option><option value="Beta-testaus" data-beta hidden disabled>Betatestning</option></select>
     <label for="y-tunnus">Rapportens eller testets kod (frivilligt)</label><input id="y-tunnus" name="testitunnus" maxlength="20" autocomplete="off">
     <label for="y-viesti">Meddelande</label><textarea id="y-viesti" name="viesti" required maxlength="3000"></textarea>
     <div class="vh" aria-hidden="true"><label for="y-www">Lämna tomt</label><input id="y-www" name="www" tabindex="-1" autocomplete="off"></div>

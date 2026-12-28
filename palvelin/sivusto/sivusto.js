@@ -145,6 +145,22 @@
     });
   }
 
+  // Beta-testaajahaku (hallinnasta päälle ja pois): aihe ja ohje lomakkeelle, ?aihe=beta valitsee aiheen valmiiksi
+  function betaHaku(paalla) {
+    var f = document.getElementById('yhteyslomake');
+    if (!f) return;
+    var opt = f.querySelector('option[data-beta]');
+    var ohje = document.getElementById('y-beta');
+    if (!opt || !ohje) return;
+    if (!paalla) { opt.hidden = true; opt.disabled = true; ohje.classList.add('piilossa'); return; }
+    opt.hidden = false; opt.disabled = false;
+    var nayta = function () { ohje.classList.toggle('piilossa', f.aihe.value !== opt.value); };
+    f.aihe.addEventListener('change', nayta);
+    f.addEventListener('reset', function () { setTimeout(nayta, 0); });
+    if (new URLSearchParams(location.search).get('aihe') === 'beta') f.aihe.value = opt.value;
+    nayta();
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     valikko();
     yhteyslomake();
@@ -153,6 +169,7 @@
       var t = x[0] || {};
       taytaYhteystiedot(t.yhteystiedot || {});
       etusivu(t);
+      betaHaku(!!t.betaHaku);
     });
   });
 })();

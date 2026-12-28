@@ -1413,3 +1413,26 @@ test('kirjanpito: kuukausiyhteenveto, testiostojen erottelu ja CSV-viennit kirja
   assert.equal((await pyynto('/api/hallinta/kirjanpito/raportti?alku=2026-13&loppu=2026-01', { evaste: s.evaste })).status, 400);
   assert.equal((await pyynto(`/api/hallinta/kirjanpito/tapahtumat.csv?alku=${kk}&loppu=${kk}`)).status, 401);
 });
+
+test('beta-testaajahaku: hallinnan valinta näyttää aiheen ja ohjeen lomakkeella, ja ilmoittautuminen tulee viesteihin', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, false, 'oletuksena pois');
+  // Sivuilla aihe ja ohje ovat valmiina mutta piilossa kaikilla kielillä ja myös maksuttoman jakson sivuilla
+  for (const [nimi, aihe] of [['yhteystiedot', 'Beta-testaus'], ['yhteystiedot-en', 'Beta testing'], ['yhteystiedot-sv', 'Betatestning']]) {
+    for (const loppu of ['.html', '.hylly.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', 'sivusto', nimi + loppu), 'utf8');
+      assert.ok(html.includes('<option value="Beta-testaus" data-beta hidden disabled>' + aihe + '</option>'), nimi + loppu);
+      assert.ok(/<p class="selite piilossa" id="y-beta"/.test(html), nimi + loppu);
+    }
+  }
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { betaHaku: true } })).d.betaHaku, true);
+  assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, true);
+  const v = await pyynto('/api/sivusto/viesti', { method: 'POST', body: { nimi: 'Tester', sahkoposti: 'tester@example.com', aihe: 'Beta-testaus', viesti: 'Google: tester@gmail.com, Kia EV6 2022, OBDLink MX+', suostumus: true, kieli: 'en' } });
+  assert.equal(v.status, 200);
+  const viestit = (await pyynto('/api/hallinta/viestit', { evaste: s.evaste })).d;
+  const lista = Array.isArray(viestit) ? viestit : (viestit.viestit || viestit.rivit || []);
+  assert.ok(lista.some(x => x.aihe === 'Beta-testaus'), JSON.stringify(viestit).slice(0, 300));
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet, body: { betaHaku: false } })).d.betaHaku, false);
+  assert.equal((await pyynto('/api/sivusto/tiedot')).d.betaHaku, false);
+});
