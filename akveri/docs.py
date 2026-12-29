@@ -183,7 +183,8 @@ OHJE = [
             ("p", "<b>MG (MG4 Electric, MG5 Electric ja MG ZS EV)</b>"),
             ("ul", [
                 "Tuetut mallit: MG4 Electric 51, 64 ja 77 kWh, MG5 Electric 50,3 ja 61,1 kWh sekä MG ZS EV 44,5 kWh "
-                "(2019–2021), 51 kWh ja 72,6 kWh (2022 alkaen).",
+                "(2019–2021), 51 kWh ja 72,6 kWh (2022 alkaen). Muita MG-malleja (esimerkiksi Marvel R ja MG S5) ei "
+                "vielä tueta.",
                 "Akunhallinta ilmoittaa kennojännitteet lohkoittain: kunkin lohkon matalimman ja korkeimman kennon "
                 "jännitteen. Raportissa on lohkojen ääriarvot, ja jännite-ero on koko akun korkeimman ja matalimman "
                 "kennon erotus.",

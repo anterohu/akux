@@ -376,7 +376,9 @@ def run_types(car, tmp):
     src.set_mode("park")
     _phase(app, "odota_lataus", 90)
     src.set_mode("charge", 11.0)
-    _phase(app, "lepo_loppu", 400)
+    # Lataus kestää akun koon mukaan: ilman energialaskureita nopeutus on pienempi, joten suuren akun (esim. Ariya
+    # 91 kWh) lataukselle annetaan suhteessa enemmän aikaa
+    _phase(app, "lepo_loppu", 400 * max(1.0, src.bol / 60))
     src.set_mode("park")
     t = _done(app, tid, 120)
     r = t["tulos"]

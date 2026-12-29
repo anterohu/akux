@@ -1690,6 +1690,7 @@
 "Muille malleille raporttiin tulee ryhmät numerojärjestyksessä.": "För andra modeller visas grupperna i nummerordning i rapporten.",
 "Muissa kuin Teslassa auton malli valitaan Yleiskuvan Yhdistä-kohdan Auto-luettelosta ennen yhdistämistä, koska valmistenumerosta ei voi päätellä akun kokoa.": "För andra märken än Tesla väljs bilmodellen i listan Bil under Anslut på Översikt innan anslutningen, eftersom batteristorleken inte kan härledas ur chassinumret.",
 "Muissa merkeissä kytke auto päälle (READY) tai virta päälle.": "För andra märken, slå på bilen (READY) eller tändningen.",
+"Muita MG-malleja (esimerkiksi Marvel R ja MG S5) ei vielä tueta.": "Andra MG-modeller (till exempel Marvel R och MG S5) stöds ännu inte.",
 "Muita nopeammin purkautuvia kennoryhmiä: {}": "Cellgrupper som laddas ur snabbare än andra: {}",
 "Muita nopeampi itsepurkautuminen viittaa sisäiseen vuotoon.": "Snabbare självurladdning än hos de andra tyder på ett inre läckage.",
 "Muita selvästi suurempi resistanssi viittaa heikentyneeseen kennoryhmään tai liitokseen.": "En resistans som är klart högre än de andras tyder på en försvagad cellgrupp eller anslutning.",
