@@ -979,6 +979,33 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "kia-niro-65",
+      "merkki": "Kia",
+      "nimi": "Kia Niro EV 64,8 kWh (2022–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2022,
+        2023,
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 96,
+      "viite_kwh": 64.8,
+      "takuu": "kia",
+      "alusta": "hkmc",
+      "kyselyryhma": "kona",
+      "kennotyyppi": "CATL, NMC-prismakenno",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "64,0 kWh",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "hy-ioniq5-58",
       "merkki": "Hyundai",
       "nimi": "Hyundai Ioniq 5 58 kWh",
@@ -994,6 +1021,31 @@
       "kennovalmistaja": null,
       "sarjakennot": 144,
       "viite_kwh": 58.0,
+      "takuu": "hyundai",
+      "alusta": "hkmc",
+      "kyselyryhma": "egmp",
+      "kennotyyppi": "SK On, NMC-pussikenno",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "58,0 kWh",
+      "tuki": "kokeellinen"
+    },
+    {
+      "id": "hy-ioniq5-63",
+      "merkki": "Hyundai",
+      "nimi": "Hyundai Ioniq 5 63 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 144,
+      "viite_kwh": 63.0,
       "takuu": "hyundai",
       "alusta": "hkmc",
       "kyselyryhma": "egmp",
@@ -1057,7 +1109,8 @@
       "vuodet": [
         2024,
         2025,
-        2026
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1122,6 +1175,54 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "hy-ioniq6-63",
+      "merkki": "Hyundai",
+      "nimi": "Hyundai Ioniq 6 63 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 144,
+      "viite_kwh": 63.0,
+      "takuu": "hyundai",
+      "alusta": "hkmc",
+      "kyselyryhma": "egmp",
+      "kennotyyppi": "NMC-pussikenno",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "53,0 kWh",
+      "tuki": "kokeellinen"
+    },
+    {
+      "id": "hy-ioniq6-84",
+      "merkki": "Hyundai",
+      "nimi": "Hyundai Ioniq 6 84 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 192,
+      "viite_kwh": 84.0,
+      "takuu": "hyundai",
+      "alusta": "hkmc",
+      "kyselyryhma": "egmp",
+      "kennotyyppi": "SK On, NMC-pussikenno",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "77,4 kWh",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "kia-ev6-58",
       "merkki": "Kia",
       "nimi": "Kia EV6 58 kWh",
@@ -1138,6 +1239,31 @@
       "kennovalmistaja": null,
       "sarjakennot": 144,
       "viite_kwh": 58.0,
+      "takuu": "kia",
+      "alusta": "hkmc",
+      "kyselyryhma": "egmp",
+      "kennotyyppi": "SK On, NMC-pussikenno",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "58,0 kWh",
+      "tuki": "kokeellinen"
+    },
+    {
+      "id": "kia-ev6-63",
+      "merkki": "Kia",
+      "nimi": "Kia EV6 63 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 144,
+      "viite_kwh": 63.0,
       "takuu": "kia",
       "alusta": "hkmc",
       "kyselyryhma": "egmp",
@@ -1179,7 +1305,8 @@
       "vuodet": [
         2024,
         2025,
-        2026
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1283,7 +1410,8 @@
         2021,
         2022,
         2023,
-        2024
+        2024,
+        2025
       ],
       "tehtaat": [],
       "veto": [],
@@ -1311,7 +1439,8 @@
         2021,
         2022,
         2023,
-        2024
+        2024,
+        2025
       ],
       "tehtaat": [],
       "veto": [],
@@ -1329,17 +1458,71 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "nis-ariya-63",
+      "merkki": "Nissan",
+      "nimi": "Nissan Ariya 63 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2022,
+        2023,
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 96,
+      "viite_kwh": 66.0,
+      "takuu": "nissan",
+      "alusta": "ariya",
+      "kyselyryhma": "ariya",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": false,
+      "akku_lyhyt": "63 kWh (brutto 66 kWh)",
+      "tuki": "kokeellinen",
+      "netto_kwh": 63
+    },
+    {
+      "id": "nis-ariya-87",
+      "merkki": "Nissan",
+      "nimi": "Nissan Ariya 87 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2022,
+        2023,
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 96,
+      "viite_kwh": 91.0,
+      "takuu": "nissan",
+      "alusta": "ariya",
+      "kyselyryhma": "ariya",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": false,
+      "akku_lyhyt": "87 kWh (brutto 91 kWh)",
+      "tuki": "kokeellinen",
+      "netto_kwh": 87
+    },
+    {
       "id": "vw-meb-45",
       "merkki": "Volkswagen",
-      "nimi": "Volkswagen ID.3 / ID.4 / ID.5 45 kWh",
+      "nimi": "Volkswagen ID.3 45 kWh",
       "malli_koodi": "",
       "vuodet": [
         2020,
         2021,
         2022,
-        2023,
-        2024,
-        2025
+        2023
       ],
       "tehtaat": [],
       "veto": [],
@@ -1359,7 +1542,7 @@
     {
       "id": "vw-meb-52",
       "merkki": "Volkswagen",
-      "nimi": "Volkswagen ID.3 / ID.4 / ID.5 52 kWh",
+      "nimi": "Volkswagen ID.3 / ID.4 52 kWh",
       "malli_koodi": "",
       "vuodet": [
         2020,
@@ -1367,7 +1550,9 @@
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1387,15 +1572,14 @@
     {
       "id": "vw-meb-58",
       "merkki": "Volkswagen",
-      "nimi": "Volkswagen ID.3 / ID.4 / ID.5 58 kWh",
+      "nimi": "Volkswagen ID.3 / ID.4 58 kWh (2020–2024)",
       "malli_koodi": "",
       "vuodet": [
         2020,
         2021,
         2022,
         2023,
-        2024,
-        2025
+        2024
       ],
       "tehtaat": [],
       "veto": [],
@@ -1413,9 +1597,35 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "vw-meb-59",
+      "merkki": "Volkswagen",
+      "nimi": "Volkswagen ID.3 / ID.4 59 kWh (2024–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 108,
+      "viite_kwh": 63.0,
+      "netto_kwh": 59,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "59 kWh (brutto 63 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "vw-meb-77",
       "merkki": "Volkswagen",
-      "nimi": "Volkswagen ID.3 / ID.4 / ID.5 77 kWh",
+      "nimi": "Volkswagen ID.3 / ID.4 / ID.5 / ID.7 / ID. Buzz 77 kWh",
       "malli_koodi": "",
       "vuodet": [
         2020,
@@ -1423,7 +1633,9 @@
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1441,16 +1653,70 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "vw-meb-79",
+      "merkki": "Volkswagen",
+      "nimi": "Volkswagen ID.3 GTX / ID.4 GTX / ID.5 GTX / ID. Buzz 79 kWh (2024–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 96,
+      "viite_kwh": 84.0,
+      "netto_kwh": 79,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "79 kWh (brutto 84 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
+      "id": "vw-meb-86",
+      "merkki": "Volkswagen",
+      "nimi": "Volkswagen ID.7 / ID. Buzz 86 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 104,
+      "viite_kwh": 91.0,
+      "netto_kwh": 86,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": false,
+      "akku_lyhyt": "86 kWh (brutto 91 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "skoda-meb-52",
       "merkki": "Škoda",
-      "nimi": "Škoda Enyaq 50 (52 kWh)",
+      "nimi": "Škoda Enyaq 50 / Elroq 50 (52 kWh)",
       "malli_koodi": "",
       "vuodet": [
         2021,
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1470,14 +1736,13 @@
     {
       "id": "skoda-meb-58",
       "merkki": "Škoda",
-      "nimi": "Škoda Enyaq 60 (58 kWh)",
+      "nimi": "Škoda Enyaq 60 (58 kWh, 2021–2024)",
       "malli_koodi": "",
       "vuodet": [
         2021,
         2022,
         2023,
-        2024,
-        2025
+        2024
       ],
       "tehtaat": [],
       "veto": [],
@@ -1495,16 +1760,68 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "skoda-meb-59",
+      "merkki": "Škoda",
+      "nimi": "Škoda Elroq 60 / Enyaq 60 (59 kWh, 2024–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 108,
+      "viite_kwh": 63.0,
+      "netto_kwh": 59,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "59 kWh (brutto 63 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
+      "id": "skoda-meb-58-lfp",
+      "merkki": "Škoda",
+      "nimi": "Škoda Elroq 60 LFP (58 kWh, 2026–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "LFP",
+      "kennovalmistaja": null,
+      "sarjakennot": null,
+      "viite_kwh": 61.0,
+      "netto_kwh": 58,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "LFP",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "58 kWh (brutto 61 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "skoda-meb-77",
       "merkki": "Škoda",
-      "nimi": "Škoda Enyaq 80 / 85 (77 kWh)",
+      "nimi": "Škoda Enyaq 80 / 85 / 85x / Elroq 85 / 85x (77 kWh)",
       "malli_koodi": "",
       "vuodet": [
         2021,
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1522,6 +1839,32 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "skoda-meb-79",
+      "merkki": "Škoda",
+      "nimi": "Škoda Elroq RS / Enyaq RS (79 kWh, 2024–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 96,
+      "viite_kwh": 84.0,
+      "netto_kwh": 79,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "79 kWh (brutto 84 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "audi-meb-52",
       "merkki": "Audi",
       "nimi": "Audi Q4 35 e-tron (52 kWh)",
@@ -1531,7 +1874,9 @@
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1558,7 +1903,9 @@
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1583,9 +1930,7 @@
       "vuodet": [
         2021,
         2022,
-        2023,
-        2024,
-        2025
+        2023
       ],
       "tehtaat": [],
       "veto": [],
@@ -1605,14 +1950,13 @@
     {
       "id": "cupra-meb-58",
       "merkki": "Cupra",
-      "nimi": "Cupra Born 58 kWh",
+      "nimi": "Cupra Born 58 kWh (2021–2024)",
       "malli_koodi": "",
       "vuodet": [
         2021,
         2022,
         2023,
-        2024,
-        2025
+        2024
       ],
       "tehtaat": [],
       "veto": [],
@@ -1630,16 +1974,44 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "cupra-meb-59",
+      "merkki": "Cupra",
+      "nimi": "Cupra Born 60 (59 kWh, 2024–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 108,
+      "viite_kwh": 63.0,
+      "netto_kwh": 59,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "59 kWh (brutto 63 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "cupra-meb-77",
       "merkki": "Cupra",
-      "nimi": "Cupra Born 77 kWh",
+      "nimi": "Cupra Born / Tavascan 77 kWh",
       "malli_koodi": "",
       "vuodet": [
         2021,
         2022,
         2023,
         2024,
-        2025
+        2025,
+        2026,
+        2027
       ],
       "tehtaat": [],
       "veto": [],
@@ -1654,6 +2026,32 @@
       "kennotyyppi": "LG Energy Solution / CATL / SK On, NMC",
       "kyselyt_varmistettu": true,
       "akku_lyhyt": "77 kWh (brutto 82 kWh)",
+      "tuki": "kokeellinen"
+    },
+    {
+      "id": "cupra-meb-79",
+      "merkki": "Cupra",
+      "nimi": "Cupra Born VZ 79 kWh (2024–)",
+      "malli_koodi": "",
+      "vuodet": [
+        2024,
+        2025,
+        2026,
+        2027
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": 96,
+      "viite_kwh": 84.0,
+      "netto_kwh": 79,
+      "takuu": "vakio",
+      "alusta": "meb",
+      "kyselyryhma": "meb",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "79 kWh (brutto 84 kWh)",
       "tuki": "kokeellinen"
     },
     {

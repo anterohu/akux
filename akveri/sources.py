@@ -475,6 +475,8 @@ class PolledSource(ObdLinkSource):
         self.max_gap = 8.0
         self._hdr = None
         self.kyselytilasto = {}             # virtuaalitunniste -> [vastauksia, ei vastausta, pituus, kieltokoodi]
+        self.hiljainen_s = 180.0            # näin kauan ilman vastausta: auto on sammutettu tai lepotilassa
+        self.hiljainen_vali_s = 60.0        # silloin kysytään yksi tieto tämän välein (12 V:n akun säästö)
         self.viimeisin_kielto = None
 
     def _init_adapter(self):
@@ -554,7 +556,13 @@ class PolledSource(ObdLinkSource):
                 next_rare = 0.0
                 while not self._stop.is_set():
                     jobs = list(self.loop)
-                    if time.time() >= next_rare:
+                    # Auto ei ole vastannut hetkeen (sammutettu tai lepotilassa): kysytään vain yksi tieto kerran
+                    # minuutissa. Jatkuvat kyselyt voisivat pitää auton ohjainlaitteet hereillä ja kuluttaa 12 V:n
+                    # akkua pitkän lepojakson aikana. Täysi kyselykierros jatkuu heti, kun auto vastaa.
+                    hiljainen = time.time() - last_ok > self.hiljainen_s
+                    if hiljainen:
+                        jobs = jobs[:1]
+                    elif time.time() >= next_rare:
                         jobs = list(self.rare) + jobs
                         next_rare = time.time() + self.rare_every
                     for header, cmd, cid in jobs:
@@ -581,7 +589,10 @@ class PolledSource(ObdLinkSource):
                         # Akunhallinta ei vastannut tällä kyselytavalla: kokeillaan toista.
                         self.loop, self.vaihtoehto = self.vaihtoehto, self.loop
                         last_bms = time.time()
-                    if time.time() - last_ok > 5:
+                    if hiljainen and time.time() - last_ok > self.hiljainen_s:
+                        self.status = "Auto ei vastaa – onko auto käynnissä (READY) tai latauksessa?"
+                        self._stop.wait(self.hiljainen_vali_s)
+                    elif time.time() - last_ok > 5:
                         self.status = "Auto ei vastaa – onko auto käynnissä (READY) tai latauksessa?"
                         self._stop.wait(2)
                     elif time.time() - last_bms > 20:

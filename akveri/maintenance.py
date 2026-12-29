@@ -16,6 +16,7 @@ from pathlib import Path
 from . import NIMI, VERSIO
 from .storage import TIETOKANTA
 from .yhteensopivuus import VANHA_TIETOKANTA, VANHA_VARMUUSKOPIOTIEDOT
+from . import profiles
 
 TIEDOT = "AKVERI-VARMUUSKOPIO.json"
 
@@ -300,6 +301,43 @@ def selftest(app, full: bool = True) -> dict:
         return ("ok", "Model S 2012–2021 ja Model X 2015–2021: purku tuottaa oikeat arvot.") if not errs else \
             ("virhe", "Väärin: " + ", ".join(errs))
     out.append(_check("Viestien purku, Model S/X 2012–2021", decode_sx))
+
+    def kennomaara():
+        """Akun koon tunnistus: auton todellinen kennomäärä selviää valitusta mallista riippumatta (MEB ja E-GMP)."""
+        from . import hkmc, meb
+        from .decoder import TeslaDecoder
+        errs = []
+        for valittu, todellinen in (("vw-meb-77", 104), ("vw-meb-86", 96), ("vw-meb-58", 108), ("vw-meb-45", 84)):
+            d = TeslaDecoder()
+            d.configure("meb", **meb.decoder_opts(profiles.get(valittu)))
+            for k in range(meb.MAX_CELLS):
+                d.feed(1.0, meb.M_CELL0 + k, meb.encode(meb.M_CELL0 + k, v=3.85 if k < todellinen else None))
+            if d.hk.get("cells") != todellinen:
+                errs.append(f"MEB {todellinen}")
+        for valittu, todellinen in (("hy-ioniq5-63", 192), ("kia-ev6-84", 144)):
+            d = TeslaDecoder()
+            d.configure("hkmc", **hkmc.decoder_opts(profiles.get(valittu)))
+            for _ in range(4):
+                for sivu, pid in enumerate(hkmc.P_CELLS):
+                    d.feed(1.0, pid, hkmc.encode_cells([3.8 if sivu * 32 + j < todellinen else None for j in range(32)]))
+            if d.hk.get("cells") != todellinen:
+                errs.append(f"E-GMP {todellinen}")
+        return ("ok", "Akun kennomäärä tunnistetaan autosta oikein.") if not errs else ("virhe", "Väärin: " + ", ".join(errs))
+    out.append(_check("Akun koon tunnistus", kennomaara))
+
+    def varaustila_ok():
+        from . import varaustila
+        ka = profiles.mean_ocv("NMC", 60, 60)
+        v1, v2 = varaustila.Varaustilavahti(), varaustila.Varaustilavahti()
+        p1 = p2 = None
+        for k in range(300):
+            t = k * 5.0
+            p1 = v1.syota(t, -0.5, 61.0, [ka] * 96, "NMC")
+            p2 = v2.syota(t, -0.5, 92.0, [ka] * 96, "NMC")
+        if p1 is None and p2:
+            return "ok", "Varaustilan tarkistus hyväksyy oikean ja tunnistaa virheellisen varaustilan."
+        return "virhe", "Varaustilan tarkistus ei toimi odotetusti."
+    out.append(_check("Varaustilan tarkistus", varaustila_ok))
 
     def integrity():
         bad, n = [], 0

@@ -60,9 +60,9 @@ def requests(ryhma: str, cells: int | None) -> tuple[list, list]:
     def cmd(pid: int) -> str:
         return f"{svc}{pid & 0xFF:02X}" if svc == "21" else f"22{pid & 0xFFFF:04X}"
 
+    # E-GMP: kaikki kuusi kennosivua kysytään valitusta mallista riippumatta, jotta auton todellinen kennomäärä
+    # (144, 180 tai 192) selviää myös silloin, kun valittu akun koko on väärä (app.mallitarkistus).
     pages = g["sivut"]
-    if cells and ryhma == "egmp":
-        pages = min(6, -(-cells // 32))
     loop = []
     for pid in P_CELLS[:pages] + [P_STATUS]:
         loop.append((BMS, cmd(P_MAIN), P_MAIN))
@@ -186,10 +186,16 @@ def _cells(page):
         n = dec.hk.get("cells")
         for j in range(min(32, len(d) - 4)):
             k = page * 32 + j + 1
-            if n and k > n:
-                break
             raw = d[4 + j]
             if 100 <= raw <= 225:           # 2,0–4,5 V; muu arvo tarkoittaa puuttuvaa kennoa
+                if n and k > n:
+                    # Valitun mallin ylittävä kenno lasketaan kennomäärän tunnistukseen vain, jos sen jännite on
+                    # muiden kennojen tasolla (täytetavu ei ole kenno). Jännitettä ei käytetä ennen korjausta.
+                    muut = [v for v in dec.state.bricks.values() if v]
+                    if not muut or abs(raw / 50 - sum(muut) / len(muut)) > 0.15:
+                        continue
+                    dec.hk["_max_sivuilta"] = max(dec.hk.get("_max_sivuilta", 0), k)
+                    continue
                 dec._brick_value(t, k, raw / 50)
                 dec.hk["_max_sivuilta"] = max(dec.hk.get("_max_sivuilta", 0), k)
         dec.hk.setdefault("_sivut", set()).add(page)
@@ -218,6 +224,11 @@ def _tunnista_kennomaara(dec):
         dec.hk["lisakennot"] = 0
         for k in [k for k in dec.state.bricks if k > havaittu]:
             del dec.state.bricks[k]
+    elif havaittu > n and not lisa:
+        # Autossa on enemmän kennoja kuin valitussa mallissa (E-GMP: esimerkiksi 192 kennoa, valittuna 144)
+        dec.hk["kennomaara_valittu"] = n
+        dec.hk["cells"] = havaittu
+        dec.state.brick_count = havaittu
     dec.hk["kennomaara_korjattu"] = True
 
 

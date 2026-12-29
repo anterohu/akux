@@ -289,7 +289,21 @@ class Api:
             "halytys": a.voimassa_oleva_halytys(),
             "keskeytyneet": list(getattr(a, "keskeytyneet", []) or []),
             "laite": _laitetila(),
+            # Akun koon tunnistus autosta: koko korjattiin auton mukaiseksi, tai se ei selvinnyt yksiselitteisesti
+            "mallitunnistus": self._mallitunnistus(),
         }
+
+    def _mallitunnistus(self):
+        a = self.app
+        if not a.source or a.source.simulated:
+            return None
+        esto = a.mallitarkistus_esto()
+        if esto:
+            return {"esto": esto}
+        v = getattr(a, "malli_vaihdettu", None)
+        if v:
+            return {"vaihdettu": v["uusi"]}
+        return None
 
     def _live_reference(self, snap, vehicle):
         """Alkuperäinen kapasiteetti reaaliaikaisen kunnon laskemiseen. Sama järjestys ja samat tarkistukset

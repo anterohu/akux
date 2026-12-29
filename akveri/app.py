@@ -62,6 +62,10 @@ class App:
         self.source = None
         from .laatu import Laatuvahti  # noqa: PLC0415
         self.laatu = Laatuvahti()        # tiedonsiirron laatuseula (laatu.py)
+        from .varaustila import Varaustilavahti  # noqa: PLC0415
+        self.varaustila = Varaustilavahti()  # varaustilan uskottavuus (varaustila.py)
+        self.malli_epaselva = None          # akun koko ei selvinnyt autosta yksiselitteisesti (mallitarkistus)
+        self.malli_vaihdettu = None         # akun koko korjattiin autosta (mallitarkistus)
         self.lock = threading.RLock()
         self.notifier = Notifier(lambda: self.storage.settings())
         from . import kielet
@@ -135,6 +139,16 @@ class App:
             self.laitevahti()
         except Exception:  # noqa: BLE001
             pass
+        try:
+            self.mallitarkistus()
+        except Exception:  # noqa: BLE001
+            import traceback  # noqa: PLC0415
+            traceback.print_exc()
+        try:
+            self.varaustilavahti()
+        except Exception:  # noqa: BLE001
+            import traceback  # noqa: PLC0415
+            traceback.print_exc()
         r = self.recorder
         if not (r.active and r.vaihe in AJO_VAIHEET and self.source and not self.source.simulated):
             self._katko_halytetty = False
@@ -206,6 +220,10 @@ class App:
                 if not port:
                     raise ValueError("Valitse sovittimen portti.")
                 from . import polled, sovittimet
+                auto_ehdokkaat = None
+                if opts.get("malli_id") == "auto":
+                    # Automaattinen tunnistus: alusta ja merkki autosta, akun koko tarkistetaan yhdistämisen jälkeen
+                    opts["malli_id"], auto_ehdokkaat = self._tunnista_auto(port, baud)
                 model = profiles.get(opts.get("malli_id"))
                 pm = polled.for_model(model)
                 laitenimi = self._laitenimi(port)
@@ -219,7 +237,11 @@ class App:
                 else:
                     src = ObdLinkSource(port, baud or None, laitenimi=laitenimi, varmistetut=varm)
                 src.malli_id = opts.get("malli_id")
+                src.auto_ehdokkaat = auto_ehdokkaat
             self.laatu.reset()
+            self.varaustila.reset()
+            self.malli_epaselva = None
+            self.malli_vaihdettu = None
             self._configure_platform(getattr(src, "malli_id", None))
             self.source = src
             src.start(self._on_frame)
@@ -253,6 +275,180 @@ class App:
             return {"tila": "ok", "syy": None, "sovitin": False, "mittarit": {}, "heikko_s": 0.0}
         return self.laatu.arvioi(self.decoder.state.platform, self.decoder.required_ids(), src, src.now(),
                                  skannaus=bool(src.scanning))
+
+    def varaustilavahti(self):
+        """Akunhallinnan varaustilaa verrataan levossa kennojännitteisiin (varaustila.py). Vahvistettu poikkeama estää
+        mittauksen aloittamisen ja päättää käynnissä olevan mittauksen ilman tulosta."""
+        from . import varaustila  # noqa: PLC0415
+        src = self.source
+        if not src:
+            return None
+        st = self.decoder.state
+        model = profiles.get(getattr(src, "malli_id", None))
+        kemia = (model or {}).get("kemia") or "NMC"
+        if not varaustila.kaytossa(st.platform, kemia):
+            return None
+        nyt = src.now()
+        ika = self.decoder.tiedon_ika(nyt)
+        if ika is None or ika > 30:
+            return self.varaustila.poikkeama       # auto lepotilassa: lepo jatkuu, vertailua ei tehdä vanhoilla arvoilla
+        p = self.varaustila.syota(nyt, st.pack_i, st.soc_avg, self.decoder.bricks_list(max_ika=60), kemia)
+        r = self.recorder
+        if p and r.active and not r.finishing:
+            r.keskeyta_varaustila(p)
+        return p
+
+    def _tunnista_auto(self, port, baud):
+        """Kokeilee tuettujen alustojen lukukyselyt (tunnistus.py). Palauttaa (aloitusmalli, ehdokasmallit)."""
+        from . import tunnistus, kokemukset  # noqa: PLC0415
+        tulos = tunnistus.kokeile(port, baud, laitenimi=self._laitenimi(port))
+        self.tunnistus_tulos = tulos
+        try:
+            kokemukset.tallenna_tunnistus(self, tulos)
+        except Exception:  # noqa: BLE001
+            pass
+        ehd = [profiles.get(i) for i in tulos.get("ehdokkaat") or []]
+        ehd = [m for m in ehd if m]
+        if not ehd:
+            raise ValueError("Autoa ei tunnistettu. Tämän auton akunhallinta ei vastannut yhdenkään tuetun merkin "
+                             "kyselyihin. Tarkista, että auto on käynnistetty (READY) ja lukulaite on kytketty, tai "
+                             "valitse auto luettelosta. Tunnistuksen tiedot lähetetään kehitykseen.")
+        # Aloitusmalliksi suurin kennomäärä: autosta luettu kennomäärä voi korjata sitä vain alaspäin
+        ehd.sort(key=lambda m: -(m.get("sarjakennot") or 0) if not isinstance(m.get("sarjakennot"), list) else 0)
+        return ehd[0]["id"], [m["id"] for m in ehd]
+
+    def mallitarkistus(self) -> str | None:
+        """Tunnistaa akun koon autosta. Jos autossa on eri määrä kennoryhmiä kuin valitussa mallissa (tai akun
+        energiasisältö ei sovi valittuun kokoon), malli vaihdetaan auton mukaiseksi ennen mittausta. Jos sopivia
+        malleja on useita, mittausta ei aloiteta ennen kuin oikea akun koko on valittu (mallitarkistus_esto).
+        Palauttaa vaihdetun mallin tunnisteen tai None."""
+        src = self.source
+        if not src or self.recorder.active:
+            return None
+        from . import polled  # noqa: PLC0415
+        nykyinen = profiles.get(getattr(src, "malli_id", None))
+        pm = polled.for_model(nykyinen)
+        if not nykyinen or not pm:
+            return None
+        # Akun koko energiasisällöstä: akunhallinnan kuntoprosentti ei riipu valitusta koosta, joten energiasisällön
+        # ja kuntoprosentin on sovittava yhteen (esimerkiksi 52 ja 77 kWh:n akussa on molemmissa 96 kennoa). Ilman
+        # kuntoprosenttia korjataan vain mahdoton tilanne (energiaa enemmän kuin valitussa akussa uutena).
+        YLA, SOH_TOL = 1.08, 8.0
+        hk = self.decoder.hk or {}
+        kennot = hk.get("cells")
+        energia = hk.get("energia_kwh")
+        soh = self.decoder.state.bms_soh_pct
+
+        def sopii(m):
+            if not energia:
+                return True
+            if energia > YLA * m["viite_kwh"]:
+                return False
+            return soh is None or abs(100 * energia / m["viite_kwh"] - min(soh, 100.0)) <= SOH_TOL
+
+        auto = getattr(src, "auto_ehdokkaat", None)
+        if auto and len(auto) > 1:
+            return self._auto_ratkaisu(src, auto, nykyinen, kennot, sopii)
+        ristiriita = bool(hk.get("kennomaara_valittu")) and kennot and kennot != nykyinen.get("sarjakennot")
+        energia_vaara = not sopii(nykyinen)
+        if not ristiriita and not energia_vaara:
+            self.malli_epaselva = None
+            return None
+        n = kennot if ristiriita else nykyinen.get("sarjakennot")
+        ehdokkaat = [m for m in profiles.models()
+                     if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
+                     and profiles._cells_match(m, n) and m["id"] != nykyinen["id"]]
+        if not ehdokkaat and ristiriita:
+            # Kennomäärältään tuntematon saman merkin akku (esimerkiksi LFP-akku, jonka kennomäärä luetaan autosta)
+            ehdokkaat = [m for m in profiles.models()
+                         if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
+                         and m.get("sarjakennot") is None and m["id"] != nykyinen["id"]]
+        if energia:
+            ehdokkaat = [m for m in ehdokkaat if sopii(m)]
+            if len(ehdokkaat) > 1 and soh is not None:
+                ehdokkaat = sorted(ehdokkaat, key=lambda m: abs(100 * energia / m["viite_kwh"] - min(soh, 100.0)))[:1]
+        if not ehdokkaat and not ristiriita:
+            # Energiasisältö ei sovi mihinkään saman kennomäärän kokoon: tilanne kirjataan kehitykseen, mutta
+            # mittausta ei estetä (akunhallinnan kuntoprosentti pitää).
+            self.malli_epaselva = None
+            return None
+        if len(ehdokkaat) != 1:
+            self.malli_epaselva = {"kennot": n, "vaihtoehdot": [m["nimi"] for m in ehdokkaat]}
+            return None
+        uusi = ehdokkaat[0]
+        self._vaihda_malli(uusi, nykyinen, kennot)
+        self.malli_epaselva = None
+        return uusi["id"]
+
+    def _auto_ratkaisu(self, src, auto, nykyinen, kennot, sopii):
+        """Automaattisessa tunnistuksessa akun koko valitaan ehdokkaista autosta luetun kennomäärän ja
+        energiasisällön perusteella, kun ne on saatu. Jos ehdokkaita jää useita, käyttäjä valitsee."""
+        from . import polled  # noqa: PLC0415
+        pm = polled.module(self.decoder.state.platform)
+        tilasto = getattr(src, "kyselytilasto", None) or {}
+        tunnisteet = getattr(pm, "KUNTO_TUNNISTEET", ()) if pm else ()
+        valmis = bool(kennot) and (src.simulated or not tunnisteet or
+                                   all(sum((tilasto.get(c) or [0, 0])[:2]) >= 2 for c in tunnisteet))
+        if not valmis:
+            self.malli_epaselva = {"kennot": kennot or 0, "vaihtoehdot": [], "odottaa": True}
+            return None
+        ehd = [profiles.get(i) for i in auto]
+        ehd = [m for m in ehd if m and (m.get("sarjakennot") is None or profiles._cells_match(m, kennot)) and sopii(m)]
+        if len(ehd) != 1:
+            self.malli_epaselva = {"kennot": kennot, "vaihtoehdot": [m["nimi"] for m in ehd]}
+            return None
+        src.auto_ehdokkaat = [ehd[0]["id"]]
+        self.malli_epaselva = None
+        if ehd[0]["id"] != nykyinen["id"]:
+            self._vaihda_malli(ehd[0], nykyinen, kennot)
+            return ehd[0]["id"]
+        return None
+
+    def _vaihda_malli(self, uusi: dict, vanha: dict, kennot):
+        from . import polled  # noqa: PLC0415
+        src = self.source
+        pm = polled.for_model(uusi)
+        energia = (self.decoder.hk or {}).get("energia_kwh")
+        src.malli_id = uusi["id"]
+        loop, rare = pm.requests_for(uusi)
+        src.loop, src.rare = loop, rare
+        if hasattr(pm, "vaihtoehto_for"):
+            src.vaihtoehto = pm.vaihtoehto_for(uusi)
+        self.decoder.configure(pm.PLATFORM, **pm.decoder_opts(uusi))
+        if energia:
+            self.decoder.hk["energia_kwh"] = energia
+        self.decoder.state.nfp_kwh = None          # kunto lasketaan uudelleen oikean mallin mukaan
+        self.malli_vaihdettu = {"vanha": vanha["nimi"], "uusi": uusi["nimi"], "kennot": kennot}
+        # Tallennettu auto päivitetään samalla, ettei seuraava yhteys käytä väärää kokoa
+        vin = self.decoder.state.vin
+        try:
+            v = self.storage.find_vehicle_by_vin(vin) if vin else None
+            if v and v.get("malli_id") != uusi["id"]:
+                self.storage.update_vehicle(v["id"], {"malli_id": uusi["id"]})
+        except Exception:  # noqa: BLE001
+            pass
+
+    def mallitarkistus_esto(self) -> str | None:
+        e = getattr(self, "malli_epaselva", None)
+        if not e:
+            return None
+        from . import polled  # noqa: PLC0415
+        src = self.source
+        pm = polled.module(self.decoder.state.platform)
+        tilasto = getattr(src, "kyselytilasto", None) or {}
+        tunnisteet = getattr(pm, "KUNTO_TUNNISTEET", ()) if pm else ()
+        if e.get("odottaa") or (src and not src.simulated and tunnisteet and
+                                any(sum((tilasto.get(c) or [0, 0])[:2]) < 2 for c in tunnisteet)):
+            return "Akun kokoa tunnistetaan vielä autosta. Odota noin kaksi minuuttia ja aloita mittaus uudelleen."
+        if e.get("vaihtoehdot"):
+            return ("Akun koko ei selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja valitse auto luettelosta: "
+                    + ", ".join(e["vaihtoehdot"]) + ".")
+        return ("Autossa on {} kennoryhmää, eikä akun koko selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja "
+                "yhdistä uudelleen valitsemalla oikea akun koko.").format(e["kennot"])
+
+    def varaustilaesto(self) -> str | None:
+        from .varaustila import SYY  # noqa: PLC0415
+        return SYY if self.varaustila.poikkeama else None
 
     def laatuesto(self, jatko: bool = False) -> str | None:
         """Syy, miksi mittausta ei voi aloittaa tai jatkaa heikon tiedonsiirron vuoksi (None: kunnossa)."""
@@ -299,9 +495,11 @@ class App:
             return tid
         from . import VERSIO
         from .server import platform_name
-        este = self.laatuesto()
+        self.mallitarkistus()
+        este = self.laatuesto() or self.mallitarkistus_esto() or self.varaustilaesto()
         if este:
-            # Heikolla tiedonsiirrolla mittausta ei aloiteta: tulos vääristyisi. Krediittejä ei veloiteta.
+            # Heikolla tiedonsiirrolla tai epäuskottavalla varaustilalla mittausta ei aloiteta: tulos vääristyisi.
+            # Krediittejä ei veloiteta.
             from . import kokemukset  # noqa: PLC0415
             kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"), syy=este)
             raise RuntimeError(este)
@@ -460,6 +658,8 @@ class App:
         este = self.laatuesto()
         if este:
             raise ValueError(self.laatuesto(jatko=True) or este)
+        if self.varaustilaesto():
+            raise ValueError(self.varaustilaesto())
         self.recorder.resume(tid)
         _keep_awake(True)
         return tid

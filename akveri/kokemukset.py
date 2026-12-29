@@ -63,6 +63,8 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
         "sovitin_perhe": str((src.info or {}).get("perhe") or "")[:4],
         "laatu": _laatu(app, src),
         "keskeytetty_sovitin": bool(_keskeytetty_sovitin(app)),
+        # Varaustilan uskottavuusvahti (varaustila.py): viimeisin vertailu ja vahvistettu poikkeama
+        "varaustila": _varaustila(app),
         "syy": str(syy or "")[:300],
         "kunto_saatu": st.nfp_kwh is not None, "mittarilukema_autosta": bool(st.odometer_km), "vin_autosta": bool(st.vin),
         "kennoryhmat_autosta": st.brick_count or len(st.bricks) or 0,
@@ -90,6 +92,16 @@ def _laatu(app, src) -> dict:
     return out
 
 
+def _varaustila(app) -> dict | None:
+    try:
+        v = app.varaustila
+        if not v.havainto:
+            return None
+        return {**v.havainto, "poikkeama": bool(v.poikkeama)}
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _keskeytetty_sovitin(app) -> bool:
     try:
         return "keskeytetty_sovitin" in (app.recorder.marks or {})
@@ -105,6 +117,28 @@ def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -
             (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
+
+
+def tallenna_tunnistus(app, tulos: dict) -> None:
+    """Automaattisen tunnistuksen tulos kehitysaineistoon: mihin kokeilukyselyihin auto vastasi. Tunnisteita ei
+    lähetetä: valmistenumerosta vain 8 ensimmäistä merkkiä."""
+    from . import tunnistus  # noqa: PLC0415
+    nimet = {c: f"{h} {k}" for h, k, c in tunnistus.KOKEILUT}
+    kyselyt = {}
+    for cid_hex, ks in (tulos.get("kyselyt") or {}).items():
+        nimi = nimet.get(int(cid_hex, 16), cid_hex)[:40]
+        kyselyt[nimi] = {"vastauksia": ks[0], "ei_vastausta": ks[1], "kielto": ks[3] if len(ks) > 3 else None,
+                         "pituus": ks[2]}
+    vin = (tulos.get("vin") or "").upper()
+    k = {"versio": VERSIO, "tila": "valmis" if tulos.get("ehdokkaat") else "estetty", "mittaustyyppi": "tunnistus",
+         "alusta": tulos.get("alusta") or "", "malli_id": "", "merkki": tulos.get("merkki") or "", "malli": "",
+         "vuosimalli": None, "vin_alku": vin[:8] if len(vin) == 17 else None,
+         "sovitin": str((tulos.get("sovitin") or {}).get("sovitin") or "")[:60],
+         "sovitin_malli": str((tulos.get("sovitin") or {}).get("malli") or "")[:20],
+         "syy": "" if tulos.get("ehdokkaat") else "Autoa ei tunnistettu automaattisesti.",
+         "kunto_saatu": False, "mittarilukema_autosta": False, "vin_autosta": bool(vin),
+         "kennoryhmat_autosta": 0, "kennoryhmat_mallissa": None, "kyselyt": kyselyt}
+    (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
 
 
 def odottavia(storage) -> bool:

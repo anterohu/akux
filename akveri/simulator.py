@@ -56,6 +56,12 @@ ESITTELYAUTOT = {
     "id3-58": {"nimi": "Volkswagen ID.3 Pro 58 kWh 2021 (NMC)", "malli_id": "vw-meb-58",
                "opts": {"chem": "NMC", "cells": 108, "nfp_kwh": 57.0, "bol_kwh": 62.0, "weak_cell": 77,
                         "vin": "WVWZZZE1ZMP012345"}},
+    "id7-86": {"nimi": "Volkswagen ID.7 GTX 86 kWh 2026 (NMC)", "malli_id": "vw-meb-86",
+               "opts": {"chem": "NMC", "cells": 104, "nfp_kwh": 88.4, "bol_kwh": 91.0, "weak_cell": 52,
+                        "vin": "WVWZZZEDZTP012345"}},
+    "ariya-87": {"nimi": "Nissan Ariya 87 kWh 2023 (NMC)", "malli_id": "nis-ariya-87",
+                 "opts": {"chem": "NMC", "cells": 96, "nfp_kwh": 86.5, "bol_kwh": 91.0, "weak_cell": 40,
+                          "vin": "JN1FAAFE0U0012345"}},
     "enyaq-77": {"nimi": "Škoda Enyaq 80 77 kWh 2022 (NMC)", "malli_id": "skoda-meb-77",
                  "opts": {"chem": "NMC", "cells": 96, "nfp_kwh": 76.1, "bol_kwh": 82.0, "weak_cell": 18,
                           "vin": "TMBJC9NY5NF012345"}},
@@ -395,7 +401,8 @@ class BatterySimulator(Source):
     def _run(self):
         self.status = "Esittelytila käynnissä"
         self.info = {"sovitin": "Simuloitu " + getattr(self, "car_name", {"hkmc": "Hyundai Kona Electric", "leaf": "Nissan Leaf",
-                                                                     "meb": "Volkswagen ID.3", "mg": "MG4"}.get(
+                                                                     "meb": "Volkswagen ID.3", "mg": "MG4",
+                                                                     "ariya": "Nissan Ariya"}.get(
                                                                self.platform, "Model 3 Long Range 2020")),
                      "portti": "-", "suodatus": True}
         tick = 0.1
@@ -509,9 +516,11 @@ class LeafSimulator(HkmcSimulator):
 class MebSimulator(HkmcSimulator):
     """Volkswagen-konsernin MEB: jokainen arvo ja kenno kysytään omalla kyselyllään."""
 
-    def __init__(self, **kw):
+    def __init__(self, *, soc_siirto: float = 0.0, **kw):
         kw.setdefault("platform", "meb")
         super().__init__(ryhma="kona", **kw)
+        # Testit: akunhallinta ilmoittaa varaustilan näin monta %-yksikköä väärin (uudemman ohjelmiston poikkeama)
+        self.soc_siirto = soc_siirto
 
     def _hv_frame(self, pack_v, cur):
         from . import meb
@@ -527,7 +536,7 @@ class MebSimulator(HkmcSimulator):
         out = [(meb.M_CELL0 + k, meb.encode(meb.M_CELL0 + k, v=v)) for k, v in enumerate(vs)]
         if self.n < meb.MAX_CELLS:
             out.append((meb.M_CELL0 + self.n, meb.encode(meb.M_CELL0 + self.n, v=None)))
-        out += [(meb.M_SOC, meb.encode(meb.M_SOC, soc=soc)),
+        out += [(meb.M_SOC, meb.encode(meb.M_SOC, soc=max(0.0, min(100.0, soc + self.soc_siirto)))),
                 (meb.M_TMAX, meb.encode(meb.M_TMAX, c=self.temp + 0.4)),
                 (meb.M_TMIN, meb.encode(meb.M_TMIN, c=self.temp - 0.4))]
         self._page += 1
@@ -535,7 +544,41 @@ class MebSimulator(HkmcSimulator):
             out += [(meb.M_VIN, meb.encode(meb.M_VIN, vin=self.vin)),
                     (meb.M_ODO, meb.encode(meb.M_ODO, km=self.odo)),
                     (meb.M_LIFE, meb.encode(meb.M_LIFE, chg=self.total_chg, dis=self.total_dis)),
-                    (meb.M_SOH, meb.encode(meb.M_SOH, soh=self.nfp / self.bol * 100))]
+                    (meb.M_SOH, meb.encode(meb.M_SOH, soh=self.nfp / self.bol * 100)),
+                    (meb.M_ENERGY, meb.encode(meb.M_ENERGY, kwh=self.nfp))]
+        return out
+
+
+class AriyaSimulator(HkmcSimulator):
+    """Nissan Ariya: jokainen arvo ja kenno kysytään omalla kyselyllään (29-bittinen väylä)."""
+
+    def __init__(self, *, model: dict | None = None, **kw):
+        kw.setdefault("platform", "ariya")
+        super().__init__(ryhma="kona", **kw)
+        self.model = model or {}
+
+    def _hv_frame(self, pack_v, cur):
+        from . import ariya
+        cb = self._cb
+        if cb:
+            cb(self.sim_t, ariya.A_V, ariya.encode(ariya.A_V, v=pack_v))
+        return ariya.A_I, ariya.encode(ariya.A_I, i=cur)
+
+    def _frames(self, t):
+        from . import ariya
+        vs = self._volts(self.current)
+        soc = sum(self._cell_socs()) / self.n * 100
+        out = [(ariya.A_CELL0 + k, ariya.encode(ariya.A_CELL0 + k, v=v)) for k, v in enumerate(vs[:ariya.MAX_CELLS])]
+        out += [(ariya.A_SOC, ariya.encode(ariya.A_SOC, soc=min(100.0, soc))),
+                (ariya.A_TMIN, ariya.encode(ariya.A_TMIN, c=self.temp - 0.4)),
+                (ariya.A_TMAX, ariya.encode(ariya.A_TMAX, c=self.temp + 0.4))]
+        self._page += 1
+        if self._page % 20 == 1:
+            soh = self.bms_soh if self.bms_soh is not None else self.nfp / self.bol * 100
+            out += [(ariya.A_VIN, ariya.encode(ariya.A_VIN, vin=self.vin)),
+                    (ariya.A_ODO, ariya.encode(ariya.A_ODO, km=self.odo)),
+                    (ariya.A_SOH, ariya.encode(ariya.A_SOH, soh=soh)),
+                    (ariya.A_ENERGY, ariya.encode(ariya.A_ENERGY, kwh=self.nfp * min(100.0, soc) / 100))]
         return out
 
 

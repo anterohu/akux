@@ -488,7 +488,8 @@ views.yleiskuva = {
           <div>
             <label class="f"><span>Auto</span>
               <select id="connModel"><option value="" disabled selected>Valitse merkki ja malli</option>
-                <optgroup label="Tesla"><option value="tesla">Tesla (malli tunnistetaan automaattisesti)</option></optgroup>${hkOpts}</select></label>
+                <optgroup label="Tesla"><option value="tesla">Tesla (malli tunnistetaan automaattisesti)</option></optgroup>
+                <optgroup label="Muut merkit"><option value="auto">Tunnista auto automaattisesti (muut kuin Tesla)</option></optgroup>${hkOpts}</select></label>
             <label class="f"><span>${ANDROID ? "Lukulaite" : "Lukulaitteen portti"}</span>
               <select id="port">${opts || `<option value="">Ei sovitinta kytkettynä</option>`}</select></label>
             <div class="row"><button class="btn primary" id="bConnect" disabled>Yhdistä autoon</button>
@@ -512,8 +513,8 @@ views.yleiskuva = {
                 <option value="my-lr">Model Y Long Range 2022 (NMC)</option><option value="ms-85">Model S 85 2015</option></optgroup>
               <optgroup label="Hyundai ja Kia"><option value="kona-64">Hyundai Kona Electric 64 kWh</option><option value="ioniq-28">Hyundai Ioniq Electric 28 kWh</option>
                 <option value="ev6-77">Kia EV6 77,4 kWh</option></optgroup>
-              <optgroup label="Nissan"><option value="leaf-40">Nissan Leaf 40 kWh</option><option value="leaf-24">Nissan Leaf 24 kWh</option></optgroup>
-              <optgroup label="Volkswagen-konserni"><option value="id3-58">Volkswagen ID.3 58 kWh</option><option value="enyaq-77">Škoda Enyaq 77 kWh</option>
+              <optgroup label="Nissan"><option value="leaf-40">Nissan Leaf 40 kWh</option><option value="leaf-24">Nissan Leaf 24 kWh</option><option value="ariya-87">Nissan Ariya 87 kWh</option></optgroup>
+              <optgroup label="Volkswagen-konserni"><option value="id3-58">Volkswagen ID.3 58 kWh</option><option value="id7-86">Volkswagen ID.7 86 kWh</option><option value="enyaq-77">Škoda Enyaq 77 kWh</option>
                 <option value="q4-77">Audi Q4 e-tron 77 kWh</option><option value="born-58">Cupra Born 58 kWh</option></optgroup>
               <optgroup label="MG"><option value="mg4-64">MG4 Electric 64 kWh</option><option value="mgzs-44">MG ZS EV 44,5 kWh</option></optgroup>
             </select></label>
@@ -534,14 +535,19 @@ views.yleiskuva = {
       $("#connModel").onchange = paivitaYhdista;
       paivitaYhdista();
       $("#bRefresh").onclick = () => { this.connRendered = null; this.renderConnCard(); };
-      $("#bConnect").onclick = () => act(() => api("/api/yhdista", { method: "POST", body: { tyyppi: "obdlink", portti: $("#port").value, malli_id: $("#connModel").value } }), "Yhdistetään…").then(poll);
+      $("#bConnect").onclick = () => {
+        const auto = $("#connModel").value === "auto";
+        if (auto) toast("Tunnistetaan autoa. Tämä kestää enintään puoli minuuttia.");
+        return act(() => api("/api/yhdista", { method: "POST", body: { tyyppi: "obdlink", portti: $("#port").value, malli_id: $("#connModel").value } }), auto ? "Auto tunnistettu" : "Yhdistetään…").then(poll);
+      };
       if ($("#bEx")) $("#bEx").onclick = () => act(() => api("/api/esimerkit", { method: "POST", body: {} }), "Esimerkkiautot ovat käytettävissä").then(() => (location.hash = "#/mittaukset"));
       if ($("#bDemo")) $("#bDemo").onclick = () => act(() => api("/api/yhdista", { method: "POST", body: { tyyppi: "demo", soc: 12, nopeutus: 60, auto: $("#demoCar").value } }), "Esittelytila käynnistetty").then(poll);
     } else {
       c.innerHTML = `
         <div class="row"><div><h2 style="margin:0" id="connOts">${y.simuloitu ? "Esittelytila" : "Yhdistetty sovittimeen"}</h2>
           <div class="small muted" id="connInfo"></div><div class="notice warn small" id="connErr" hidden style="margin:8px 0 0"></div>
-          <div class="notice small" id="connSovitin" hidden style="margin:8px 0 0"></div></div><span class="spacer"></span>
+          <div class="notice small" id="connSovitin" hidden style="margin:8px 0 0"></div>
+          <div class="notice small" id="connMalli" hidden style="margin:8px 0 0"></div></div><span class="spacer"></span>
           <button class="btn" id="bDisc">Katkaise yhteys</button></div>
         ${y.simuloitu ? demoControls() : ""}`;
       $("#bDisc").onclick = async () => {
@@ -602,6 +608,15 @@ views.yleiskuva = {
       const h = !y.simuloitu && t.tuki === "kokeellinen"
         ? SOVITIN_VASTUU + (t.varoitukset || []).map(v => `<br>${esc(v)}`).join("") : "";
       if (sv.dataset.h !== h) { sv.dataset.h = h; sv.innerHTML = h; sv.hidden = !h; }
+    }
+    const km = $("#connMalli");
+    if (km) {
+      // Akun koko tunnistetaan autosta: korjattu koko kerrotaan, ja epäselvä tilanne estää mittauksen
+      const r = !y.simuloitu && S.mallitunnistus;
+      const h = !r ? "" : r.esto ? `<span>${esc(r.esto)}</span>`
+        : `<b>Akun koko tunnistettiin autosta.</b> <span>${esc(r.vaihdettu)}</span>`;
+      km.className = "notice small " + (r && r.esto ? "warn" : "good");
+      if (km.dataset.h !== h) { km.dataset.h = h; km.innerHTML = h; km.hidden = !h; }
     }
     const er = $("#connErr");
     if (er) {
@@ -1727,7 +1742,7 @@ views.asetukset = {
       <dl class="kv"><dt>Versio</dt><dd>${esc(info.nimi)} ${esc(info.versio)}</dd>
         <dt>Päivitykset</dt><dd>${ANDROID ? "Google Play päivittää AKVERIn automaattisesti." : "Asenna uusi versio vanhan päälle. Tiedot säilyvät."}</dd></dl>
       <details class="small muted" style="margin-top:10px"><summary>Tavaramerkit ja aineistot</summary>
-        <p>Viestimäärittelyt perustuvat Tesla-omistajien yhteisön ylläpitämään avoimeen aineistoon. Muiden merkkien kyselyt perustuvat avoimiin aineistoihin (OBD-PIDs-for-HKMC-EVs, evDash, Open Vehicle Monitoring System, Battery-Emulator ja py-nissan-leaf-obd-ble). Tesla, Model 3, Model Y, Model S, Model X ja Cybertruck ovat Tesla, Inc:n tavaramerkkejä; Hyundai, Ioniq ja Kona Hyundai Motor Companyn; Kia, EV6, e-Niro ja e-Soul Kia Corporationin; Nissan ja Leaf Nissan Motor Co:n; Volkswagen, ID.3, ID.4 ja ID.5 Volkswagen AG:n; Škoda ja Enyaq Škoda Auto a.s:n; Audi ja Q4 e-tron Audi AG:n; Cupra ja Born SEAT S.A:n sekä MG ja ZS SAIC Motor Corporationin tavaramerkkejä.</p></details>
+        <p>Viestimäärittelyt perustuvat Tesla-omistajien yhteisön ylläpitämään avoimeen aineistoon. Muiden merkkien kyselyt perustuvat avoimiin aineistoihin (OBD-PIDs-for-HKMC-EVs, evDash, Open Vehicle Monitoring System, Battery-Emulator, py-nissan-leaf-obd-ble ja open-ariya). Tesla, Model 3, Model Y, Model S, Model X ja Cybertruck ovat Tesla, Inc:n tavaramerkkejä; Hyundai, Ioniq ja Kona Hyundai Motor Companyn; Kia, EV6, Niro, e-Niro ja e-Soul Kia Corporationin; Nissan, Leaf ja Ariya Nissan Motor Co:n; Volkswagen, ID.3, ID.4, ID.5, ID.7 ja ID. Buzz Volkswagen AG:n; Škoda, Enyaq ja Elroq Škoda Auto a.s:n; Audi ja Q4 e-tron Audi AG:n; Cupra, Born ja Tavascan SEAT S.A:n sekä MG ja ZS SAIC Motor Corporationin tavaramerkkejä.</p></details>
       <p class="small muted" style="margin-top:8px">AKVERI ei ole minkään autonvalmistajan tekemä eikä hyväksymä.</p></div>
     ${E ? `<div class="card kehittaja"><h2>Kehittäjän työkalut</h2>
       <p class="small muted">Näkyy vain testitileillä.</p>

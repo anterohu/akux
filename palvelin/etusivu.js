@@ -33,7 +33,7 @@ const KIELET = {
       ],
       autoOtsikko: 'Kytkentä autoon',
       autot: [
-        ['Hyundai, Kia, Nissan Leaf, Volkswagen-konserni (ID.3, ID.4, ID.5, Enyaq, Q4 e-tron, Born) ja MG', 'Kuljettajan jalkatilan OBD-liitäntä', 'Lukulaite kytketään suoraan, välikaapelia ei tarvita.'],
+        ['Hyundai, Kia, Nissan Leaf ja Ariya, Volkswagen-konserni (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan) ja MG', 'Kuljettajan jalkatilan OBD-liitäntä', 'Lukulaite kytketään suoraan, välikaapelia ei tarvita.'],
         ['Tesla Model 3 ja Model Y 2019–2020', '20-pinninen huoltoliitin keskikonsolin takapäässä', '20-pinninen Model 3/Y -välikaapeli'],
         ['Tesla Model 3 ja Model Y 2021–2024', '26-pinninen huoltoliitin keskikonsolin takapäässä', '26-pinninen Model 3/Y -välikaapeli'],
         ['Uudistettu Tesla Model 3 (2024–) ja Model Y (2025–)', 'Liitin ja sen paikka poikkeavat aiemmista', 'Juuri tälle mallille tehty välikaapeli. Varmista sopivuus myyjältä.'],
@@ -77,7 +77,7 @@ const KIELET = {
       ],
       autoOtsikko: 'Connecting to the car',
       autot: [
-        ['Hyundai, Kia, Nissan Leaf, Volkswagen Group (ID.3, ID.4, ID.5, Enyaq, Q4 e-tron, Born) and MG', 'OBD port in the driver’s footwell', 'The reader plugs in directly; no adapter cable needed.'],
+        ['Hyundai, Kia, Nissan Leaf and Ariya, Volkswagen Group (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan) and MG', 'OBD port in the driver’s footwell', 'The reader plugs in directly; no adapter cable needed.'],
         ['Tesla Model 3 and Model Y 2019–2020', '20-pin service connector at the rear of the centre console', '20-pin Model 3/Y adapter cable'],
         ['Tesla Model 3 and Model Y 2021–2024', '26-pin service connector at the rear of the centre console', '26-pin Model 3/Y adapter cable'],
         ['Refreshed Tesla Model 3 (2024–) and Model Y (2025–)', 'The connector and its location differ from earlier cars', 'An adapter cable made for this exact model. Check the fit with the seller.'],
@@ -121,7 +121,7 @@ const KIELET = {
       ],
       autoOtsikko: 'Anslutning till bilen',
       autot: [
-        ['Hyundai, Kia, Nissan Leaf, Volkswagenkoncernen (ID.3, ID.4, ID.5, Enyaq, Q4 e-tron, Born) och MG', 'OBD-uttaget i förarens fotutrymme', 'Läsaren ansluts direkt, ingen mellankabel behövs.'],
+        ['Hyundai, Kia, Nissan Leaf och Ariya, Volkswagenkoncernen (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan) och MG', 'OBD-uttaget i förarens fotutrymme', 'Läsaren ansluts direkt, ingen mellankabel behövs.'],
         ['Tesla Model 3 och Model Y 2019–2020', '20-polig servicekontakt baktill i mittkonsolen', '20-polig mellankabel för Model 3/Y'],
         ['Tesla Model 3 och Model Y 2021–2024', '26-polig servicekontakt baktill i mittkonsolen', '26-polig mellankabel för Model 3/Y'],
         ['Uppdaterad Tesla Model 3 (2024–) och Model Y (2025–)', 'Kontakten och dess placering skiljer sig från tidigare bilar', 'En mellankabel gjord för just den här modellen. Kontrollera passformen med säljaren.'],
@@ -140,7 +140,7 @@ const KIELET = {
     ala: ['Användarvillkor', 'Dataskydd', 'Kontakt'], ytunnus: 'FO-nummer', menetelma: 'Metod och vanliga frågor', kieliValikko: 'Språk', alatunniste: 'Sidfot', logo: 'AKVERI – startsida', paavalikko: 'Huvudmeny'
   }
 };
-const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Nissan Leaf', 'Volkswagen ID.', 'Škoda Enyaq', 'Audi Q4 e-tron', 'Cupra Born', 'MG4', 'MG5', 'MG ZS EV'];
+const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Nissan Leaf', 'Nissan Ariya', 'Volkswagen ID.', 'Škoda Enyaq', 'Škoda Elroq', 'Audi Q4 e-tron', 'Cupra Born', 'Cupra Tavascan', 'MG4', 'MG5', 'MG ZS EV'];
 const JARJESTYS = ['fi', 'en', 'sv'];
 // Alasivujen osoitteet kielittäin (sivut.js kirjoittaa sivut, server.js reitittää osoitteet).
 const SIVUPOLUT = {

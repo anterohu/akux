@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.16 · **Päivitetty:** 29.12.2026
+**Versio:** 1.0.17 · **Päivitetty:** 29.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -41,10 +41,53 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | Tesla | Model S ja Model X | Kokeellinen | Ei oikeita mittauksia. Vuosien 2012–2021 autot eivät ilmoita alkuperäistä kapasiteettia. |
 | Tesla | Cybertruck | Ei tuettu | – |
 | Hyundai | Ioniq Electric 38,3 kWh | Varmistettu | Oikeat mittaukset: pikatarkastus, pika-ajotesti, ajotesti. |
-| Hyundai, Kia | Ioniq Electric 28 kWh, Kona Electric, e-Niro, e-Soul, Ioniq 5, Ioniq 6, EV6 | Kokeellinen | Ei vielä oikeita mittauksia. |
-| Volkswagen-konserni (MEB) | ID.3, ID.4, ID.5, Enyaq, Q4 e-tron, Born | Kokeellinen | ID.4:llä yhteys ja pikatarkastus, ei vielä kapasiteetin mittauksia. ID.7 ja 86 kWh:n akku eivät ole tuettuja. |
+| Hyundai, Kia | Ioniq Electric 28 kWh, Kona Electric, e-Niro, Niro EV (2022–), e-Soul, Ioniq 5, Ioniq 6, EV6 (kaikki akut 53–84 kWh) | Kokeellinen | Ei vielä oikeita mittauksia. |
+| Volkswagen-konserni (MEB) | ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan (45, 52, 58, 59, 77, 79 ja 86 kWh sekä Elroqin LFP-akku) | Kokeellinen | ID.4:llä yhteys ja pikatarkastus, ei vielä kapasiteetin mittauksia. ID.7:llä ja uusilla akuilla ei vielä oikeita mittauksia. |
 | Nissan | Leaf 24, 30, 40 ja 62 kWh | Kokeellinen | Ei vielä oikeita mittauksia. |
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
+| Nissan | Ariya 63 ja 87 kWh | Kokeellinen | Uusi alusta (1.0.17). Kyselyt avoimesta, oikeasta autosta varmistetusta aineistosta. Ei vielä oikeita mittauksia. |
+| Kia | PV5 (E-GMP.S) | Ei tuettu | Akunhallinnan kyselyistä ei ole julkista tietoa. |
+| Stellantis | Peugeot e-208/e-2008, Opel Corsa-e/Mokka-e ym. | Ei tuettu | Valmisteltu kehityshaaraan. Virran skaalaus ja etumerkki ovat lähteissä epävarmoja, ja diagnostiikkaväylän nastat poikkeavat tavallisesta (nastat 3 ja 8). Ei toteuteta ennen kuin ne on varmistettu. |
+
+---
+
+## 2 000. Uudet mallit, akun koon tunnistus ja varaustilan tarkistus (1.0.17)
+
+**Uudet mallit ja akut.** Lähteet: valmistajien tiedotteet ja tekniset tiedot (Volkswagen, Škoda, Kia) sekä EV Database. Jokainen luku on tarkistettu lähteestä, ja kaikki uudet mallit ovat kokeellisia.
+
+| Akku | Brutto / netto | Kennoja sarjassa | Mallit |
+|---|---|---|---|
+| MEB 59 kWh (2024–) | 63 / 59 kWh | 108 | ID.3, ID.4, Elroq 60, Enyaq 60, Born 60 |
+| MEB 79 kWh (2024–) | 84 / 79 kWh | 96 | ID.3 GTX, ID.4 GTX, ID.5 GTX, ID. Buzz, Elroq RS, Enyaq RS, Born VZ |
+| MEB 86 kWh (2024–) | 91 / 86 kWh, 13 moduulia | 104 | ID.7 Pro S, ID.7 GTX, ID. Buzz pitkä |
+| MEB LFP (2026–) | 61 / 58 kWh | luetaan autosta | Elroq 60 LFP |
+| E-GMP 63 kWh | 63 kWh | 144 | Ioniq 5 (2024–), Ioniq 6 (2025–), EV6 (2024–) |
+| E-GMP 84 kWh | 84 kWh | 192 | Ioniq 6 (2025–) |
+| Kia Niro EV (SG2) | 64,8 kWh | 96 | Niro EV 2022– |
+
+ID.7 Pro ja ID. Buzz käyttävät myös 77 kWh:n akkua (96 kennoa). Mallien vuosimallit ulottuvat 2027:ään. Lisätty ID. Buzzin valmistenumeroiden valmistajatunnukset (WV1, WV2).
+
+**Akun koon tunnistus autosta.** MEB-autoista kysytään aina kaikki 108 kennopaikkaa ja E-GMP-autoista kaikki kuusi kennosivua. Näin auton todellinen kennomäärä selviää valitusta mallista riippumatta. Jos kennomäärä tai MEB-auton energiasisältö ei sovi valittuun akkuun, malli vaihdetaan auton mukaiseksi ennen mittausta ja tallennettu auto päivitetään. Saman kennomäärän akut erotetaan energiasisällön ja akunhallinnan kuntoprosentin avulla. Heikentynyttä 77 kWh:n akkua ei siis vaihdeta 52 kWh:n akuksi. Jos koko ei selviä yksiselitteisesti, mittausta ei aloiteta.
+
+**Varaustilan tarkistus.** Kyselyihin vastaavilla merkeillä akunhallinnan varaustilaa verrataan vähintään 10 minuutin levon jälkeen kennojen lepojännitteestä saatavaan varaustilaan. Jos ero on yli 25 %-yksikköä kolmesti minuutin välein, mittausta ei aloiteta ja käynnissä oleva päätetään ilman tulosta, eikä mittauksesta veloiteta. Tarkistus suojaa ohjelmistopäivityksiltä, jotka muuttavat varaustilan ilmoittamistapaa. Esimerkiksi mallivuoden 2027 ID.7:stä on raportoitu tällainen muutos. LFP-akuissa ja Teslassa tarkistusta ei tehdä.
+
+**Kehitysaineisto.** MEB-autoilta kysytään harvoin kaksi kartoituskyselyä (kennolämpötila 1EAE ja energiasisältö 2AB8). Niiden vastaukset tallentuvat raakadataan ilman, että mittaajan tarvitsee tehdä mitään. Kokemuksiin tallennetaan varaustilan vertailu. Hallinnan Kehitys-näkymä näyttää mallikohtaisesti autosta luetun kennomäärän ja varaustilan eron levossa.
+
+**Testit.** Uusi testitiedosto `tests/test_id7_ja_varaustila.py` sisältää 17 testiä. Se kattaa 86 kWh:n profiilin, kennomäärän tunnistuksen kaikkiin suuntiin (84, 96, 104 ja 108), mallin vaihdon kennomäärän ja energiasisällön perusteella, heikentyneen akun pitämisen ennallaan sekä varaustilan tarkistuksen kaikki ehdot. Simulaattoriin on lisätty ID.7 GTX 86 kWh, ja se on mukana kennokeruun ja lepovaiheen monimerkkitesteissä.
+
+**Nissan Ariya (uusi alusta).** Akunhallinta 18DADBF1/18DAF1DB, 29-bittinen väylä, palvelu 22. Jännite, virta, varaustila, kuntoarvio, jäljellä oleva energia, kaikki 96 kennoa, lämpötilat ja mittarilukema. Lähde: open-ariya (oikeasta autosta varmistettu). Erityispiirteet on otettu huomioon. Auto herää jokaiseen kyselyyn, joten herätyksen jälkeiset ensimmäiset vastaukset hylätään. Kuntoarvio sisältää ikälaskennan, joten lähes 100 %:n arviota ei käytetä kuntona. Energialaskureita ei ole, joten tauko latauksessa hylkää tuloksen. Akun koko (63/87 kWh) tunnistetaan jäljellä olevasta energiasta ja varaustilasta. Simuloitu kaikilla mittaustyypeillä (pikatarkastus, kapasiteetti, ajotesti, pika-ajotesti, kuormitus, pikalataus, itsepurkaus). Testit: `tests/test_ariya.py`.
+
+**Automaattinen tunnistus.** Auto-luettelon valinta "Tunnista auto automaattisesti" kokeilee tuettujen alustojen akunhallinnan lukukyselyt ja valmistenumeron. Alusta valitaan vastauksen ja merkki valmistenumeron perusteella. Akun koko päätellään autosta luetusta kennomäärästä ja energiasisällöstä. Jos vaihtoehtoja jää useita, mittausta ei aloiteta, ja käyttäjälle näytetään vaihtoehdot (esimerkiksi Kona Electric 39 ja 64 kWh, koska 39 kWh:n kennomäärää ei tiedetä). Tunnistuksen tulos tallennetaan kehitysaineistoon myös silloin, kun autoa ei tunnisteta. Siitä saadaan aineisto uusien mallien tukeen. Testit: `tests/test_tunnistus.py`.
+
+**12 V:n akun suojaus.** Kun auto ei ole vastannut kolmeen minuuttiin, kyselyistä lähetetään vain yksi minuutissa. Aiemmin kyselyitä lähetettiin jatkuvasti, mikä olisi voinut pitää auton ohjainlaitteet hereillä koko pitkän lepojakson ajan. Uutta tarkistusta varten lisättiin testi.
+
+**Itsepurkaustestin pyöristys.** Jos akunhallinta ilmoittaa jännitteen 1 mV:n portain eivätkä lukemat vaihtele portaiden välillä, yhden portaan muutos voi syntyä pelkästä pyöristyksestä. Aiemmin se voitiin lyhyessä testissä tulkita vuodoksi. Nyt poikkeamaksi tulkitaan vain yli portaan muutos. Löytyi simuloinnista (ID.7 ja Ariya). Todellinen vuoto havaitaan kuten ennenkin.
+
+**MG:n murtohälytin.** Omistajat ovat raportoineet, että hälytin voi laueta, jos auto lukitaan lukulaitteen ollessa yhteydessä. Ohjeessa kerrotaan tästä.
+
+**Tarkistuslista.** `TARKISTUSLISTA.md` kokoaa kehityksen aikana opitut merkkien ja mallien erityispiirteet ja jokaiselle uudelle mallille tarkistettavat asiat tiloineen.
+
+**Riski:** Valmistajien uusimpien ohjelmistoversioiden kyselyitä ei ole voitu varmistaa oikeilla autoilla. Riskiä hallitaan varaustilan tarkistuksella, akun koon tunnistuksella ja kehitysaineistolla. Uudet mallit pysyvät kokeellisina, kunnes niistä on onnistuneita mittauksia.
 
 ---
 

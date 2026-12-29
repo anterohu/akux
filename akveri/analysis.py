@@ -378,6 +378,10 @@ def uskottavuus(r: dict | None) -> list[str]:
         # Lukulaitteen tiedonsiirto heikkeni mittauksen aikana: tulosta ei käytetä, ja krediitit palautetaan.
         from .laatu import KESKEYTYS_SYY  # noqa: PLC0415
         return [KESKEYTYS_SYY]
+    if ((r.get("meta") or {}).get("merkinnat") or {}).get("keskeytetty_varaustila"):
+        # Auton varaustila ei vastannut kennojännitteitä: tulosta ei käytetä, ja krediitit palautetaan.
+        from .varaustila import SYY  # noqa: PLC0415
+        return [SYY]
     if r.get("virhe") and not r.get("yhteenveto"):
         # Laskenta epäonnistui: tyhjää raporttia ei rekisteröidä, ja krediitit palautetaan.
         return ["Mittauksen tulosta ei voitu laskea. Lähetä mittauksesta ongelmailmoitus, jotta vika voidaan korjata."]
@@ -630,7 +634,7 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     if tyyppi == "pikalataus":
         res["pikalataus"] = ext.analyze_dc(meta, chem_key)
     if tyyppi == "itsepurkaus":
-        res["itsepurkaus"] = ext.analyze_self_discharge(meta, chem_key)
+        res["itsepurkaus"] = ext.analyze_self_discharge(meta, chem_key, _resolution(platform))
 
     # Raportin päätulos: täydessä testissä yhdistetty, ajotestissä purkumittaus
     _yh = res.get("yhdistetty") or {}

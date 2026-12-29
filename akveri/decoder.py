@@ -56,6 +56,7 @@ ALUSTAT = {
     "leaf": "Nissan Leaf",
     "meb": "Volkswagen-konsernin MEB",
     "mg": "MG",
+    "ariya": "Nissan Ariya",
 }
 
 TUNNISTE_KUVAUS = {

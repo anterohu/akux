@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("AKVERI_MITTAUSKANSIO", _tf.mkdtemp(prefix="akveri-testi-"))
 
-from akveri import hkmc  # noqa: E402
+from akveri import hkmc, meb  # noqa: E402
 from akveri.decoder import TeslaDecoder  # noqa: E402
 from akveri.sources import parse_isotp  # noqa: E402
 
@@ -148,8 +148,11 @@ def test_kona_kyselyt():
 
 
 class Asleep(FakeHk):
+    kyselyt = 0
+
     def write(self, data):
         if b"22" in data or b"0902" in data:
+            Asleep.kyselyt += 1
             self.cmd += b""
             with self.lock:
                 self.buf += b"NO DATA\r\r>"
@@ -658,3 +661,23 @@ def test_meb_kunto_puuttuu_estaa_pikatarkastuksen():
     time.sleep(1.5)
     src2.stop()
     assert dec2.state.bms_soh_pct == 88.0 and not App.kunto_puuttuu(stub2)
+
+
+def test_nukkuvaa_autoa_ei_kysella_jatkuvasti():
+    """Auto ei vastaa (sammutettu tai lepotilassa): kyselyt harvennetaan yhteen kyselyyn minuutissa, jotta auton
+    ohjainlaitteet eivät pysy hereillä ja 12 V:n akku ei kulu pitkän lepojakson aikana."""
+    fake = types.ModuleType("serial")
+    fake.Serial = Asleep
+    sys.modules["serial"] = fake
+    from akveri.sources import PolledSource
+    loop, rare = meb.requests_for({"sarjakennot": 96})
+    src = PolledSource("COM5", loop=loop, rare=rare, protocol="7")
+    src.hiljainen_s, src.hiljainen_vali_s = 1.0, 2.0
+    Asleep.kyselyt = 0
+    src.start(lambda *a: None)
+    time.sleep(2.0)                     # hiljaisuus alkaa
+    alku = Asleep.kyselyt
+    time.sleep(4.5)
+    n = Asleep.kyselyt - alku
+    src.stop()
+    assert 0 < n <= 4, f"nukkuvalta autolta kysyttiin {n} kertaa 4,5 sekunnissa"

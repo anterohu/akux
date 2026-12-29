@@ -88,6 +88,8 @@ MUUT_VALMISTAJAT = {
     "KNE": ("Kia", "Etelä-Korea"), "U5Y": ("Kia", "Slovakia"), "U6Y": ("Kia", "Slovakia"),
     "SJN": ("Nissan", "Iso-Britannia"), "JN1": ("Nissan", "Japani"), "1N4": ("Nissan", "Yhdysvallat"),
     "WVW": ("Volkswagen", "Saksa"), "WVG": ("Volkswagen", "Saksa"), "1V2": ("Volkswagen", "Yhdysvallat"),
+    # Volkswagenin hyötyajoneuvot (ID. Buzz ja ID. Buzz Cargo, Hannover)
+    "WV1": ("Volkswagen", "Saksa"), "WV2": ("Volkswagen", "Saksa"),
     "TMB": ("Škoda", "Tšekki"), "WAU": ("Audi", "Saksa"), "VSS": ("Cupra", "Espanja"),
     "LSJ": ("MG", "Kiina"),
 }

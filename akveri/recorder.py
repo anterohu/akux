@@ -1187,6 +1187,29 @@ class Recorder:
                 halyta("Mittaus keskeytettiin", KESKEYTYS_SYY)
             self._finish(t)
 
+    def keskeyta_varaustila(self, poikkeama: dict):
+        """Auton ilmoittama varaustila ei vastaa kennojännitteitä (varaustila.py): mittaus päätetään heti, ettei väärä
+        varaustila vääristä tulosta. Tulosta ei tehdä raportiksi, ja krediitit palautetaan (analysis.uskottavuus)."""
+        from .varaustila import SYY  # noqa: PLC0415
+        with self.lock:
+            if not self.active or self.finishing or "keskeytetty_varaustila" in self.marks:
+                return
+            src = self.app.source
+            t = self.last_hv[0] if self.last_hv else (src.now() if src else time.time())
+            self.marks["keskeytetty_varaustila"] = dict(poikkeama or {})
+            self._event(t, SYY)
+            hylly = True
+            try:
+                hylly = self.app.krediitit.hylly(self.app.storage.test(self.test_id))
+            except Exception:  # noqa: BLE001
+                pass
+            ohje = " Mittauksen tiedot lähetetään kehitykseen, ja tuki korjataan seuraavaan versioon."
+            self.app.notify("ongelmat", "Mittaus keskeytettiin", SYY + ohje + ("" if hylly else " Krediitit palautetaan."))
+            halyta = getattr(self.app, "halyta", None)
+            if halyta:
+                halyta("Mittaus keskeytettiin", SYY)
+            self._finish(t)
+
     def lahtovaraus_min(self, vehicle_id=None) -> float | None:
         """Pienin lähtövaraus (näytön %), jolla ajotesti voi täyttää raportin tarkkuusvaatimuksen."""
         from .analysis import TARKKUUSRAJA_PCT  # noqa: PLC0415
@@ -1656,7 +1679,8 @@ class Recorder:
                 self._finish(time.time())
 
     def _finish(self, t):
-        if self._mittarilukema_puuttuu() and "keskeytetty_sovitin" not in self.marks:
+        if self._mittarilukema_puuttuu() and "keskeytetty_sovitin" not in self.marks and \
+                "keskeytetty_varaustila" not in self.marks:
             # Auto ei ilmoittanut mittarilukemaa: se kysytään ennen raportin tekemistä.
             self.odo_kysytty = True
             self.vaihe = "mittarilukema"

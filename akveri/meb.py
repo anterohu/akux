@@ -1,4 +1,4 @@
-"""Volkswagen-konsernin MEB-alusta (VW ID.3, ID.4, ID.5, Škoda Enyaq, Audi Q4 e-tron, Cupra Born).
+"""Volkswagen-konsernin MEB-alusta (VW ID.3, ID.4, ID.5, ID.7, ID. Buzz, Škoda Enyaq, Audi Q4 e-tron, Cupra Born).
 
 Akun tiedot luetaan kyselyinä akunhallinnalta (osoite 17FC007B, vastaus 17FE007B; 29-bittiset tunnisteet,
 OBD-protokolla 7). Kyselyt ja skaalaukset perustuvat avoimiin lähteisiin: evDash (MIT-lisenssi, CarVWID3)
@@ -15,7 +15,16 @@ Vastausten arvot (tavut kyselyn tunnisteen jälkeen):
     Mittaristo 17FC0076: 22 295A mittarilukema (u24 km), 22 F802 valmistenumero.
     Yhdyskäytävä 710: 22 2AB2 akun suurin energiasisältö, u32 / 1310,77 kWh.
 
-Kennojä kysytään yksi kerrallaan, joten koko akun kennokierros kestää noin 10 sekuntia.
+Kennot kysytään yksi kerrallaan, joten koko akun kennokierros kestää noin 10 sekuntia. Kennomäärä (84, 96, 104 tai 108)
+selviää autosta: ensimmäinen puuttuva kenno vastaa arvolla 0FFE. 86 kWh:n akussa (ID.7, ID. Buzz pitkä) on 13 moduulia
+ja 104 kennoa sarjassa; MEB-ohjelmiston 3.x tunnistelistassa kennojen kyselyt ovat samat (1E40–1EAB).
+
+Kartoituskyselyt (vain kehitysaineistoon, ei tulkita): auto ja ohjelmistoversio voivat vastata eri tavoin (uusimman
+ID.7:n varaustila on raportoitu poikkeavan). Harvoin kysyttävät kartoituskyselyt tallentuvat mittauksen raakadataan, jotta
+uuden mallin tai ohjelmistoversion vastaukset voidaan tarkistaa jälkikäteen ilman, että mittaajan tarvitsee tehdä
+mitään ylimääräistä:
+    22 1EAE  ensimmäisen kennolämpötila-anturin arvo (1EAE–1EBD, raw · 0,125 − 40 °C)
+    Yhdyskäytävä 710: 22 2AB8 akun energiasisältö (skaalaus ei varmistettu)
 """
 from __future__ import annotations
 
@@ -37,6 +46,9 @@ M_CELL0 = 0x7B1E40                    # kenno 1; kenno k = M_CELL0 + k - 1
 M_ODO = 0x76295A
 M_VIN = 0x76F802
 M_ENERGY = 0x712AB2
+M_K_TEMP1 = 0x7B1EAE                  # kartoitus: kennolämpötila-anturi 1
+M_K_ENERGY2 = 0x712AB8                # kartoitus: akun energiasisältö
+KARTOITUS = (M_K_TEMP1, M_K_ENERGY2)
 MAX_CELLS = 108
 # Akun kunto saadaan vain näistä tiedoista. Jos auto ei vastaa kumpaankaan, pikatarkastus ei anna tulosta.
 KUNTO_TUNNISTEET = (M_SOH, M_ENERGY)
@@ -51,7 +63,8 @@ KUVAUS = {
 }
 NAYTTO = {M_V: "BMS 221E3B", M_I: "BMS 221E3D", M_SOC: "BMS 22028C", M_TMAX: "BMS 221E0E", M_TMIN: "BMS 221E0F",
           M_CELL0: "BMS 221E40–", M_LIFE: "BMS 221E32", M_SOH: "BMS 2250CE", M_ENERGY: "710 222AB2",
-          M_ODO: "17FC0076 22295A", M_VIN: "17FC0076 22F802"}
+          M_ODO: "17FC0076 22295A", M_VIN: "17FC0076 22F802",
+          M_K_TEMP1: "BMS 221EAE (kartoitus)", M_K_ENERGY2: "710 222AB8 (kartoitus)"}
 
 RESOLUUTIO_MV = 1.0
 ITSEPURKAUS_OK = True
@@ -70,7 +83,9 @@ SOH_HUOM = ("{gen} akunhallinta ilmoittaa akun kuntoarvion vain uudemmissa ohjel
 
 
 def requests_for(model: dict) -> tuple[list, list]:
-    cells = model.get("sarjakennot") or MAX_CELLS
+    # Kaikki 108 kennopaikkaa kysytään mallista riippumatta: autossa voi olla eri kennomäärä kuin valitussa mallissa
+    # (esimerkiksi 86 kWh:n ID.7, jolle on valittu 77 kWh:n akku). Puuttuva kenno vastaa nopeasti arvolla 0FFE.
+    cells = MAX_CELLS
     core = [(BMS, "221E3B", M_V), (BMS, "221E3D", M_I)]
     loop = []
     for k0 in range(0, cells, 8):
@@ -78,12 +93,14 @@ def requests_for(model: dict) -> tuple[list, list]:
         loop += [(BMS, f"22{0x1E40 + k:04X}", M_CELL0 + k) for k in range(k0, min(k0 + 8, cells))]
     loop += core + [(BMS, "22028C", M_SOC), (BMS, "221E0E", M_TMAX), (BMS, "221E0F", M_TMIN)]
     rare = [(METER, "22F802", M_VIN), (METER, "22295A", M_ODO), (BMS, "221E32", M_LIFE),
-            (BMS, "2250CE", M_SOH), (GATEWAY, "222AB2", M_ENERGY)]
+            (BMS, "2250CE", M_SOH), (BMS, "221EAE", M_K_TEMP1),
+            (GATEWAY, "222AB2", M_ENERGY), (GATEWAY, "222AB8", M_K_ENERGY2)]
     return loop, rare
 
 
 def decoder_opts(model: dict) -> dict:
-    return {"cells": model.get("sarjakennot"), "ref_kwh": model["viite_kwh"], "malli_id": model["id"]}
+    return {"cells": model.get("sarjakennot"), "cells_malli": model.get("sarjakennot"), "ref_kwh": model["viite_kwh"],
+            "malli_id": model["id"]}
 
 
 def simulator(model: dict, **opts):
@@ -148,24 +165,42 @@ def _cell(k):
         if len(d) < 2:
             return
         raw = _u(d, 0, 2)
-        n = dec.hk.get("cells")
+        hk = dec.hk
+        n = hk.get("cells")
+        valittu = hk.get("cells_malli")
         if raw == 0x0FFE:
-            # kennoa ei ole: akun kennomäärä selviää ensimmäisestä puuttuvasta kennosta (84, 96 tai 104)
-            if k - 1 >= 80 and (not n or k <= n):
-                dec.hk["cells"] = k - 1
-                dec.state.brick_count = k - 1
+            # Kennoa ei ole: akun kennomäärä selviää ensimmäisestä puuttuvasta kennosta (84, 96, 104 tai 108)
+            if k - 1 >= 80 and (not n or k <= n + 1):
+                _aseta_kennomaara(dec, k - 1, valittu)
             return
         mv = raw + 1000
-        if 2000 <= mv <= 4500 and (not n or k <= n):
-            dec._brick_value(t, k, mv / 1000)
-            st = dec.state
-            st.brick_count = n or max(st.bricks)
-            vals = st.bricks
-            hi = max(vals, key=lambda x: vals[x])
-            lo = min(vals, key=lambda x: vals[x])
-            st.cell_v_max, st.cell_v_max_num = vals[hi], hi
-            st.cell_v_min, st.cell_v_min_num = vals[lo], lo
+        if not 2000 <= mv <= 4500:
+            return
+        if n and k > n:
+            # Autossa on enemmän kennoja kuin valitussa mallissa: kennomäärä korjataan auton mukaiseksi
+            _aseta_kennomaara(dec, k, valittu)
+            n = k
+        dec._brick_value(t, k, mv / 1000)
+        st = dec.state
+        st.brick_count = n or max(st.bricks)
+        vals = st.bricks
+        hi = max(vals, key=lambda x: vals[x])
+        lo = min(vals, key=lambda x: vals[x])
+        st.cell_v_max, st.cell_v_max_num = vals[hi], hi
+        st.cell_v_min, st.cell_v_min_num = vals[lo], lo
     return h
+
+
+def _aseta_kennomaara(dec, maara: int, valittu: int | None):
+    """Asettaa kennomäärän auton ilmoittaman mukaiseksi. Jos valitussa mallissa kennoja on eri määrä, ristiriita
+    kirjataan (raportissa huomautus, eikä kuntoarviosta lasketa kapasiteettia väärän mallin mukaan)."""
+    hk, st = dec.hk, dec.state
+    hk["cells"] = maara
+    st.brick_count = maara
+    if valittu and maara != valittu:
+        hk["kennomaara_valittu"] = valittu
+    for kk in [x for x in st.bricks if x > maara]:
+        del st.bricks[kk]
 
 
 def _life(dec, t, d):
@@ -200,8 +235,12 @@ def _soh(dec, t, d):
 
 
 def _energy(dec, t, d):
-    if len(d) >= 4 and not dec.hk.get("soh_ok"):
-        _set_nfp(dec, _u(d, 0, 4) / 1310.77)
+    if len(d) >= 4:
+        kwh = _u(d, 0, 4) / 1310.77
+        if 5 < kwh < 200:
+            dec.hk["energia_kwh"] = kwh     # akun koon tunnistus (app.mallitarkistus)
+        if not dec.hk.get("soh_ok"):
+            _set_nfp(dec, kwh)
 
 
 def _odo(dec, t, d):

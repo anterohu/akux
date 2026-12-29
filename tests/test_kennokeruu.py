@@ -17,7 +17,7 @@ from akveri.simulator import ESITTELYAUTOT  # noqa: E402
 from test_autot_ja_kemiat import _n_arvot, _sim, _start  # noqa: E402
 from test_testityypit import _app, wait_until  # noqa: E402
 
-EDUSTAJAT = ["m3-lfp", "ms-85", "kona-64", "ioniq-28", "ev6-77", "leaf-40", "id3-58", "mg4-64"]
+EDUSTAJAT = ["m3-lfp", "ms-85", "kona-64", "ioniq-28", "ev6-77", "leaf-40", "ariya-87", "id3-58", "id7-86", "mg4-64"]
 
 
 def _seuraa(app, vaihe, n, timeout, vaaditaan=True):

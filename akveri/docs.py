@@ -15,9 +15,9 @@ OHJE = [
             ("p", "<b>Tuetut autot</b>"),
             ("ul", [
                 "<b>Tesla</b>: Model 3 ja Model Y kaikki vuosimallit ja akkutyypit sekä Model S ja Model X.",
-                "<b>Hyundai ja Kia</b>: Ioniq Electric, Kona Electric, e-Niro, e-Soul, Ioniq 5, Ioniq 6 ja EV6.",
-                "<b>Nissan Leaf</b>: 24, 30, 40 ja 62 kWh.",
-                "<b>Volkswagen-konsernin MEB-alusta</b>: Volkswagen ID.3, ID.4 ja ID.5, Škoda Enyaq, Audi Q4 e-tron ja Cupra Born.",
+                "<b>Hyundai ja Kia</b>: Ioniq Electric, Kona Electric, e-Niro, Niro EV, e-Soul, Ioniq 5, Ioniq 6 ja EV6.",
+                "<b>Nissan</b>: Leaf 24, 30, 40 ja 62 kWh sekä Ariya 63 ja 87 kWh.",
+                "<b>Volkswagen-konsernin MEB-alusta</b>: Volkswagen ID.3, ID.4, ID.5, ID.7 ja ID. Buzz, Škoda Enyaq ja Elroq, Audi Q4 e-tron sekä Cupra Born ja Tavascan.",
                 "<b>MG</b>: MG4 Electric, MG5 Electric ja MG ZS EV.",
             ]),
             ("p", "Merkkien erot on koottu kohtaan <b>Automerkit</b>."),
@@ -67,6 +67,10 @@ OHJE = [
                  "Listalla näkyvät vain lukulaitteet, eivät muut paritetut laitteet.", AND),
                 "<b>Ei tueta:</b> pelkkää Bluetooth Low Energy -yhteyttä käyttävät lukulaitteet (esimerkiksi OBDLink CX) ja "
                 "Wi-Fi-lukulaitteet.",
+                "<b>Tunnista auto automaattisesti:</b> jos et tiedä auton akun kokoa, valitse Auto-luettelosta Tunnista "
+                "auto automaattisesti. AKVERI kokeilee tuettujen merkkien lukukyselyitä ja päättelee alustan, merkin ja "
+                "akun koon autosta. Jos akun koko ei selviä yksiselitteisesti, AKVERI kertoo vaihtoehdot, eikä mittausta "
+                "aloiteta ennen kuin oikea on valittu. Teslaa ei tunnisteta näin, koska sen akunhallinta ei vastaa kyselyihin.",
             ]),
             ("ol", [
                 ("Kytke sovitin auton liitäntään ja tietokoneeseen.", PC),
@@ -106,7 +110,16 @@ OHJE = [
                   "väylälle itse. Muiden merkkien akunhallinta vastaa kyselyihin, joten AKVERI kysyy tiedot vuorotellen. "
                   "Kyselyt ovat pelkkiä lukupyyntöjä; ne eivät muuta auton asetuksia. Muissa kuin Teslassa auton malli "
                   "valitaan Yleiskuvan Yhdistä-kohdan Auto-luettelosta ennen yhdistämistä, koska valmistenumerosta ei "
-                  "voi päätellä akun kokoa."),
+                  "voi päätellä akun kokoa. AKVERI tarkistaa valitun akun koon autosta (kennomäärä ja energiasisältö) "
+                  "ja korjaa sen tarvittaessa ennen mittausta. Jos akun koko ei selviä autosta yksiselitteisesti, "
+                  "mittausta ei aloiteta ennen kuin oikea koko on valittu."),
+            ("p", "Muilla merkeillä kuin Teslalla AKVERI vertaa levossa akunhallinnan ilmoittamaa varaustilaa "
+                  "kennojännitteisiin. Jos ne eivät sovi yhteen, auton ohjelmistoversio ilmoittaa varaustilan eri "
+                  "tavalla kuin AKVERI tukee. Silloin mittausta ei aloiteta tai se päätetään ilman tulosta, eikä "
+                  "mittauksesta veloiteta. Mittauksen tiedot lähetetään kehitykseen, jotta tuki voidaan korjata."),
+            ("p", "Kun auto on sammutettu eikä vastaa, AKVERI kysyy tietoja vain kerran minuutissa. Näin auto pääsee "
+                  "lepotilaan, eikä 12 V:n akku kulu pitkän lepojakson aikana. Kun auto käynnistetään, tiedot "
+                  "luetaan taas normaalisti viimeistään minuutin kuluttua."),
             ("p", "<b>Tesla</b>"),
             ("ul", [
                 "Akunhallinta ilmoittaa täyden akun energian, suojavaran ja akun elinkaaren energialaskurit. "
@@ -117,7 +130,8 @@ OHJE = [
             ("p", "<b>Hyundai ja Kia</b>"),
             ("ul", [
                 "Tuetut mallit: Ioniq Electric 28 ja 38 kWh, Kona Electric 39 ja 64 kWh, Kia e-Niro 39 ja 64 kWh, "
-                "e-Soul 64 kWh sekä E-GMP-alustan Ioniq 5, Ioniq 6 ja Kia EV6.",
+                "Kia Niro EV 64,8 kWh (2022 alkaen), e-Soul 64 kWh sekä E-GMP-alustan Ioniq 5, Ioniq 6 ja Kia EV6 "
+                "kaikilla akkuvaihtoehdoilla (53–84 kWh).",
                 "Akunhallinta vastaa vain, kun auto on käynnistetty (READY tai virta päällä) tai latautuu. Kun mittaus "
                 "pyytää lepojakson loppuarvoja, käynnistä auto hetkeksi.",
                 "Akunhallinta ilmoittaa oman kuntoarvionsa (SOH) prosentteina, ei täyden akun energiaa. AKVERI laskee "
@@ -141,7 +155,20 @@ OHJE = [
                 "24 ja 30 kWh:n akkujen kennokemia (LMO-pohjainen) poikkeaa NMC-kennoista. Lepojännitteeseen perustuvat "
                 "arviot ovat näissä likimääräisiä.",
             ]),
-            ("p", "<b>Volkswagen-konsernin MEB (ID.3, ID.4, ID.5, Enyaq, Q4 e-tron, Born)</b>"),
+            ("p", "<b>Nissan Ariya</b>"),
+            ("ul", [
+                "Tuetut mallit: Ariya 63 ja 87 kWh (2022 alkaen), myös e-4ORCE.",
+                "Akunhallinta ilmoittaa kaikkien 96 kennon jännitteet noin 1 mV:n tarkkuudella, joten itsepurkaustesti "
+                "on mahdollinen.",
+                "Akunhallinta vastaa myös auton ollessa sammutettuna. Auto herää jokaiseen kyselyyn, ja herätyksen "
+                "jälkeiset ensimmäiset vastaukset voivat olla virheellisiä, joten AKVERI hylkää ne.",
+                "Akunhallinnan kuntoarvio sisältää ikään perustuvan laskennan. Lähes 100 %:n lukemaa ei käytetä akun "
+                "kuntona, vaan kunto mitataan kapasiteettimittauksella tai ajotestillä.",
+                "Elinkaaren energialaskureita ei ole. Kapasiteettimittaus perustuu jännitteen ja virran mittaukseen, "
+                "eikä mittausta voi tallentaa tauolle latauksen aikana.",
+                "Akun koko (63 tai 87 kWh) tarkistetaan autosta jäljellä olevan energian ja varaustilan perusteella.",
+            ]),
+            ("p", "<b>Volkswagen-konsernin MEB (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan)</b>"),
             ("ul", [
                 "Kennojännitteet 1 mV:n tarkkuudella. Kennot luetaan yksi kerrallaan, joten koko akun kennokierros "
                 "kestää noin 10 sekuntia.",
@@ -149,8 +176,9 @@ OHJE = [
                 "joten porrastus vaikuttaa tulokseen vain vähän.",
                 "Akunhallinnan kuntoarvio (SOH) on vain uudemmissa ohjelmistoversioissa. Muuten käytetään akun "
                 "suurinta energiasisältöä.",
-                "Kennomäärä (84, 96 tai 108) tarkistetaan autosta ensimmäisellä kennokierroksella.",
-                "ID.7 ja 86 kWh:n akku eivät ole vielä mukana.",
+                "Kennomäärä (84, 96, 104 tai 108) luetaan autosta ensimmäisellä kennokierroksella.",
+                "Akkukoot: 45, 52, 58, 59, 77, 79 ja 86 kWh (nettokapasiteetti). LFP-akussa (Škoda Elroq 60, "
+                "2026 alkaen) varaustilaa ei voi päätellä lepojännitteestä, kuten muissakaan LFP-akuissa.",
             ]),
             ("p", "<b>MG (MG4 Electric, MG5 Electric ja MG ZS EV)</b>"),
             ("ul", [
@@ -163,6 +191,9 @@ OHJE = [
                 "Elinkaaren energialaskureita ei ole. Kapasiteettimittaus perustuu jännitteen ja virran mittaukseen.",
                 "Kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana: ilman energialaskureita tauon aikaista "
                 "latausta ei voi mitata, eikä raporttia tehdä. Anna latauksen jatkua mittauksen loppuun asti.",
+                "Omistajat ovat kertoneet, että murtohälytin voi laueta, jos auto lukitaan lukulaitteen ollessa "
+                "yhteydessä autoon. Jätä auto mittauksen ajaksi lukitsematta turvalliseen paikkaan, tai katkaise "
+                "lukulaitteen yhteys ennen lukitsemista ja yhdistä uudelleen lepojakson lopussa.",
             ]),
             ("note", "Ajomäärään perustuva vertailu tehdään vain malleille, joista on riittävä vertailuaineisto. "
                      "Muilla malleilla raportissa ei ole tätä kohtaa."),

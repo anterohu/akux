@@ -1,4 +1,4 @@
-"""Kyselyihin perustuvat alustat (Hyundai ja Kia, Nissan Leaf, Volkswagen-konsernin MEB, MG).
+"""Kyselyihin perustuvat alustat (Hyundai ja Kia, Nissan Leaf ja Ariya, Volkswagen-konsernin MEB, MG).
 
 Teslan akunhallinta lähettää tietonsa väylälle jatkuvasti, ja AKVERI vain kuuntelee. Muiden merkkien
 akunhallinta vastaa vain kyselyihin, joten sovitin kysyy tiedot vuorotellen. Jokainen alusta on oma
@@ -11,7 +11,7 @@ moduulinsa, jolla on sama rajapinta:
 """
 from __future__ import annotations
 
-_MODULES = ("hkmc", "leaf", "meb", "mg")
+_MODULES = ("hkmc", "leaf", "meb", "mg", "ariya")
 
 
 def module(platform: str | None):
@@ -28,6 +28,9 @@ def module(platform: str | None):
     if platform == "mg":
         from . import mg
         return mg
+    if platform == "ariya":
+        from . import ariya
+        return ariya
     return None
 
 

@@ -330,6 +330,15 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       rivi.laatu = l;
     }
     for (const k of ['kennoryhmat_autosta', 'kennoryhmat_mallissa']) { const n = Number(b[k]); if (Number.isInteger(n) && n >= 0 && n <= 1000) rivi[k] = n; }
+    // Varaustilan uskottavuusvahti: akunhallinnan ja kennojännitteistä päätellyn varaustilan vertailu levossa
+    if (b.varaustila && typeof b.varaustila === 'object') {
+      const vt = {};
+      for (const [k, lo, hi] of [['akunhallinta_soc', -10, 110], ['jannite_soc', -10, 110], ['ero', -120, 120], ['kennon_ka_v', 0, 6], ['lepo_min', 0, 1e5]]) {
+        const n = Number(b.varaustila[k]); if (Number.isFinite(n) && n >= lo && n <= hi) vt[k] = Math.round(n * 10000) / 10000;
+      }
+      if (typeof b.varaustila.poikkeama === 'boolean') vt.poikkeama = b.varaustila.poikkeama;
+      if (Object.keys(vt).length) rivi.varaustila = vt;
+    }
     const kys = {};
     if (b.kyselyt && typeof b.kyselyt === 'object') {
       for (const [nimi, x] of Object.entries(b.kyselyt).slice(0, 80)) {

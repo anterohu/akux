@@ -69,8 +69,10 @@
     var m = {};
     rivit.forEach(function (r) {
       var k = (r.merkki || '–') + '\u0000' + (r.malli || '–');
-      var x = m[k] || (m[k] = { merkki: r.merkki || '–', malli: r.malli || '–', n: 0, tilat: {}, kunto: 0, odo: 0, vin: {}, puuttuu: {} });
+      var x = m[k] || (m[k] = { merkki: r.merkki || '–', malli: r.malli || '–', n: 0, tilat: {}, kunto: 0, odo: 0, vin: {}, puuttuu: {}, kennot: {}, soc: [] });
       x.n++; x.tilat[r.tila] = (x.tilat[r.tila] || 0) + 1;
+      if (r.kennoryhmat_autosta) x.kennot[r.kennoryhmat_autosta + (r.kennoryhmat_mallissa && r.kennoryhmat_mallissa !== r.kennoryhmat_autosta ? ' (mallissa ' + r.kennoryhmat_mallissa + ')' : '')] = 1;
+      if (r.varaustila && typeof r.varaustila.ero === 'number') x.soc.push(r.varaustila.ero);
       if (r.kunto_saatu) x.kunto++;
       if (r.mittarilukema_autosta) x.odo++;
       if (r.vin_alku) x.vin[r.vin_alku] = 1;
@@ -485,11 +487,15 @@
       api('/kokemukset').then(function (d) {
         $('#kokemus-maara').textContent = 'Mittauksia ' + d.rivit.length + '.';
         var TILA = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty' };
-        taulu($('#kokemustaulu'), ['Merkki', 'Malli', 'Valmistenumeron alku', '#Mittauksia', 'Lopputulokset', '#Kunto saatu', '#Mittarilukema autosta', 'Ei vastausta'], kokemusmallit(d.rivit), function (m) {
+        taulu($('#kokemustaulu'), ['Merkki', 'Malli', 'Valmistenumeron alku', '#Mittauksia', 'Lopputulokset', '#Kunto saatu', '#Mittarilukema autosta', 'Kennoryhmiä autossa', 'Varaustilan ero levossa', 'Ei vastausta'], kokemusmallit(d.rivit), function (m) {
           var tr = el('tr'); solu(tr, m.merkki); solu(tr, m.malli); solu(tr, Object.keys(m.vin).join(', ') || '–');
           solu(tr, String(m.n), 'luku');
           solu(tr, Object.keys(m.tilat).map(function (t) { return (TILA[t] || t) + ' ' + m.tilat[t]; }).join(', '));
           solu(tr, m.kunto + '/' + m.n, 'luku'); solu(tr, m.odo + '/' + m.n, 'luku');
+          solu(tr, Object.keys(m.kennot).join(', ') || '–');
+          // Akunhallinnan ja kennojännitteistä päätellyn varaustilan ero (%-yksikköä): suurin poikkeama ensin
+          var se = m.soc.slice().sort(function (a, b) { return Math.abs(b) - Math.abs(a); });
+          solu(tr, se.length ? se.slice(0, 3).map(function (v) { return (v > 0 ? '+' : '') + String(Math.round(v * 10) / 10).replace('.', ','); }).join(', ') + ' %-yks.' : '–');
           solu(tr, Object.keys(m.puuttuu).join(', ') || '–');
           return tr;
         });
