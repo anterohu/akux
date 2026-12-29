@@ -634,7 +634,7 @@ def analyze_test(storage, tid: int, meta: dict) -> dict:
     if tyyppi == "pikalataus":
         res["pikalataus"] = ext.analyze_dc(meta, chem_key)
     if tyyppi == "itsepurkaus":
-        res["itsepurkaus"] = ext.analyze_self_discharge(meta, chem_key, _resolution(platform))
+        res["itsepurkaus"] = ext.analyze_self_discharge(meta, chem_key)
 
     # Raportin päätulos: täydessä testissä yhdistetty, ajotestissä purkumittaus
     _yh = res.get("yhdistetty") or {}

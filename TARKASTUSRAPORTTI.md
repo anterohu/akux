@@ -81,7 +81,7 @@ ID.7 Pro ja ID. Buzz käyttävät myös 77 kWh:n akkua (96 kennoa). Mallien vuos
 
 **12 V:n akun suojaus.** Kun auto ei ole vastannut kolmeen minuuttiin, kyselyistä lähetetään vain yksi minuutissa. Aiemmin kyselyitä lähetettiin jatkuvasti, mikä olisi voinut pitää auton ohjainlaitteet hereillä koko pitkän lepojakson ajan. Uutta tarkistusta varten lisättiin testi.
 
-**Itsepurkaustestin pyöristys.** Jos akunhallinta ilmoittaa jännitteen 1 mV:n portain eivätkä lukemat vaihtele portaiden välillä, yhden portaan muutos voi syntyä pelkästä pyöristyksestä. Aiemmin se voitiin lyhyessä testissä tulkita vuodoksi. Nyt poikkeamaksi tulkitaan vain yli portaan muutos. Löytyi simuloinnista (ID.7 ja Ariya). Todellinen vuoto havaitaan kuten ennenkin.
+**Löydös, vaatii päätöksen: itsepurkaustestin 1 mV:n portaat.** Merkeillä, joiden akunhallinta ilmoittaa jännitteen 1 mV:n portain (MEB, Leaf, Ariya), yhden portaan muutos vastaa 8 tunnin testissä noin 3 mV:n muutosta vuorokaudessa. Raja on 0,3 %/vrk, eli noin 2,7 mV/vrk. Jos lukemat eivät vaihtele portaiden välillä, terve kennoryhmä voi pelkän pyöristyksen takia ylittää rajan, ja toisaalta yhden portaan vuotoa ei voi erottaa pyöristyksestä. Simuloinnissa tämä näkyi ID.7:llä ja Ariyalla. Laskentaa ei muutettu tässä versiossa, jotta nykyiset tulokset eivät muutu. Ehdotus: 1 mV:n merkeille 12 tunnin oletuskesto ja pyöristyksen huomiointi havaitsemisrajassa.
 
 **MG:n murtohälytin.** Omistajat ovat raportoineet, että hälytin voi laueta, jos auto lukitaan lukulaitteen ollessa yhteydessä. Ohjeessa kerrotaan tästä.
 

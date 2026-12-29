@@ -92,5 +92,5 @@ Päivitetty versiossa 1.0.17.
 | Kylmä tai kuuma akku: lämpötila näkyy mittausolosuhteissa ohjeineen, ja suositusalueen ulkopuolinen lämpötila kerrotaan raportissa | OK |
 | Latausaseman keskeyttämä lataus kapasiteettimittauksessa | OK (häiriömatriisi) |
 | Automaattinen alustan, merkin ja akun koon tunnistus | OK (1.0.17) |
-| Itsepurkaustestin 1 mV:n portaat (pyöristys ei ole vuoto) | OK (1.0.17) |
+| Itsepurkaustestin 1 mV:n portaat: 8 tunnin testissä yksi porras on rajan suuruinen | Avoin, vaatii päätöksen (ehdotus 12 h 1 mV:n merkeille) |
 | Lämpötila-anturien määrä ja kennolämpötilat raportissa (MEB 1EAE–) | Avoin (kartoitus kerää aineiston) |
