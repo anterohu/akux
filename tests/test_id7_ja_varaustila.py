@@ -179,7 +179,12 @@ def test_oikea_valinta_ei_muutu(tmp_path):
 def test_96_kennoa_erotetaan_energiasta(tmp_path):
     """77 kWh:n akku (96 kennoa), jolle on valittu 86 kWh: 52 ja 77 kWh:n akusta valitaan energiasisällön mukaan."""
     app, src = _yhdista(str(tmp_path), "vw-meb-86", cells=96, nfp_kwh=74.0, bol_kwh=82.0)
-    assert app.mallitarkistus() == "vw-meb-77"
+    # 77 ja 79 kWh (82 ja 84 kWh brutto) eroavat vain 2,4 %: energiasisältö ei erota niitä luotettavasti, joten
+    # käyttäjä valitsee (52 kWh rajautuu pois energiasisällön perusteella).
+    assert app.mallitarkistus() is None and src.malli_id == "vw-meb-86"
+    vaihtoehdot = app.malli_epaselva["vaihtoehdot"]
+    assert any("77" in v for v in vaihtoehdot) and any("79" in v for v in vaihtoehdot)
+    assert not any("52" in v for v in vaihtoehdot) and app.mallitarkistus_esto()
     app.disconnect()
     app, src = _yhdista(str(tmp_path), "vw-meb-77", cells=96, nfp_kwh=50.0, bol_kwh=55.0)
     assert app.mallitarkistus() == "vw-meb-52", "52 kWh:n akku valittuna 77: energiasisältö ja kunto eivät sovi"

@@ -215,10 +215,25 @@ def _tunnista_kennomaara(dec):
     lisa = dec.hk.get("lisakennot") or 0
     sivuja = -(-(n - lisa) // 32) if n else 0
     dec.hk["_kierroksia"] = dec.hk.get("_kierroksia", 0) + (1 if len(dec.hk.get("_sivut", ())) >= sivuja else 0)
-    if not n or dec.hk.get("kennomaara_korjattu") or len(dec.hk["_sivut"]) < sivuja or dec.hk["_kierroksia"] < 2 * sivuja:
+    dec.hk["_sivukerrat"] = dec.hk.get("_sivukerrat", 0) + 1
+    if not n or dec.hk.get("kennomaara_korjattu"):
+        return
+    kaikki_sivut = len(dec.hk["_sivut"]) >= sivuja and dec.hk["_kierroksia"] >= 2 * sivuja
+    # Auto, joka ei vastaa valitun mallin kaikkiin kennosivuihin (eri malli, vähemmän kennoja): kun vastanneet
+    # sivut on luettu moneen kertaan, puuttuvilla sivuilla ei ole kennoja. Mittaus ei jää odottamaan niitä.
+    osa_sivuista = dec.hk["_sivukerrat"] >= 4 * sivuja and len(dec.hk["_sivut"]) < sivuja
+    if not kaikki_sivut and not osa_sivuista:
         return
     havaittu = dec.hk.get("_max_sivuilta", 0)
-    if 0 < havaittu < n - lisa:
+    if lisa and havaittu == n - lisa and not any(k > havaittu for k in dec.state.bricks):
+        # Valitussa mallissa on lisäkennot tilasivulla (Kona 64 kWh: 98 kennoa), mutta auto ei ilmoita niitä
+        # (esimerkiksi 96-kennoinen Ioniq Electric Kona-asetuksilla): odotetaan kaksi tilasivua ennen korjausta.
+        if dec.hk.get("_tilasivuja", 0) < 2:
+            return
+        dec.hk["kennomaara_valittu"] = n
+        dec.hk["cells"] = havaittu
+        dec.hk["lisakennot"] = 0
+    elif 0 < havaittu < n - lisa:
         dec.hk["kennomaara_valittu"] = n
         dec.hk["cells"] = havaittu
         dec.hk["lisakennot"] = 0
@@ -253,6 +268,7 @@ def _status(dec, t, d):
     disp = d[31] / 2
     if 0 <= disp <= 100:
         st.soc_ui = disp
+    dec.hk["_tilasivuja"] = dec.hk.get("_tilasivuja", 0) + 1
     if dec.hk.get("lisakennot") and len(d) >= 36:
         for j, raw in enumerate((d[34], d[35])):
             if 100 <= raw <= 225:

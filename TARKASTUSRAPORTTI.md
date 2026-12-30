@@ -61,6 +61,24 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 
 **Itsepurkaustesti, 1 mV:n portaat.** MEB-autoissa, Leafissa ja Ariyassa seisonta kestää vähintään 12 tuntia (asetus voi olla pidempi). Yksi porras on silloin noin 2 mV/vrk, mikä jää alle vuodon rajan (0,3 %/vrk, noin 2,7 mV/vrk). Yhden portaan muutosta ei tulkita vuodoksi. Simuloinnissa ID.7:n ja Ariyan pyöristyksestä johtuva virheellinen vuotohavainto poistui, ja Leafin ja ID.3:n todellinen vuoto havaitaan edelleen. Teslaa muutos ei koske, ja Hyundai/Kia- ja MG-autoissa testi on estetty.
 
+**Jokaisen mallipohjan läpikäynti.** Versiossa 1.0.17 simuloitiin edustajamallit (21 autoa häiriömatriisissa ja 7 täydellä testisarjalla), ei jokaista mallipohjaa erikseen. Uusi testi `tests/test_kaikki_mallit.py` käy läpi jokaisen 81 mallipohjan:
+
+- valmistenumero jokaisella vuosimallilla: merkki, vuosimalli ja malli ehdokkaiden joukossa
+- arvojen luku oikein valitulla mallilla: kennoryhmät, varaustila ja valmistenumero, eikä malli vaihdu eikä mittausta estetä
+- jokainen väärä saman merkin malli, johon auto vastaa samoilla kyselyillä: malli korjautuu oikeaksi, mittaus estetään oikean koon valintaan asti, tai tiedoilla erottamaton pari kirjataan
+- Teslan jokainen mallipohja omalla alustallaan.
+
+Testi ajetaan julkaisussa kolmena rinnakkaisena osana.
+
+**Läpikäynnin löydökset ja korjaukset.**
+
+- 96-kennoinen Ioniq Electric Kona 64 kWh -asetuksilla jäi odottamaan kahta kennoa, joita autossa ei ole. Nyt lisäkennot poistetaan, jos auto ei ilmoita niitä kahdella tilasivulla.
+- 98-kennoinen Kona Ioniq-asetuksilla: kaksi kennoa jäi lukematta ja akun koko oli väärä. Nyt sovellus laskee sarjakennojen määrän akun jännitteestä ja kennojännitteiden keskiarvosta levossa. Todellisissa mittauksissa (Ioniq 38, ID.3 77 kWh, Model 3 LFP) laskettu määrä osui 0,4 kennon tarkkuudella oikeaan. Jos autossa on vähintään kaksi kennoa enemmän kuin luetaan, malli korjataan tai mittaus estetään. MG ilmoittaa vain lohkojen ääriarvot, joten MG:ssä tarkistusta ei tehdä.
+- Auto, joka ei vastaa valitun mallin kaikkiin kennosivuihin, jäi odottamaan kennoja. Nyt puuttuvat sivut tulkitaan tyhjiksi, kun muut sivut on luettu moneen kertaan.
+- Kona ja e-Niro 39 kWh: nimellisjännite 327 V vastaa 90 sarjakennoa. Kennomäärä luetaan autosta, ja se tarkistetaan akun jännitteestä.
+- Valmistenumeron tunnukset WA1 (Audin maastoautot, Q4 e-tron) ja KM8 (Yhdysvalloissa myydyt Hyundain maastoautot) lisättiin.
+- Itsepurkaustestin vähimmäiskesto on yhteinen sääntö kaikille merkeille: jos kennojännite ilmoitetaan 1 mV:n tai karkeammin portain, seisonta kestää vähintään 12 tuntia. Teslan tarkkuus on 0,1–0,3 mV, joten Teslalla vähimmäiskestoa ei ole.
+
 **Bluetooth.** Tunnistuksen jälkeen odotetaan sekunti ennen kuin mittauksen lukija avaa yhteyden uudelleen.
 
 **Testit.** `tests/test_tunnistus.py`: tukematon alusta, tukematon malli tutulla alustalla, vahvistus ja hylkäys sekä epäselvä akun koko ilman mallien nimiä käännettävässä lauseessa.

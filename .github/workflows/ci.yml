@@ -116,6 +116,29 @@ jobs:
       - name: Datan luku ja tarkkuus kaikilla autoilla ja kemioilla
         run: python tests/test_autot_ja_kemiat.py --ci
 
+  mallipohjat:
+    name: Kaikki mallipohjat (${{ matrix.osa }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        osa: ["hkmc-leaf-ariya", "meb-mg", "tesla-ja-vin"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest pypdf
+      - name: Jokainen mallipohja, vuosimalli ja akun koko
+        run: |
+          case "${{ matrix.osa }}" in
+            hkmc-leaf-ariya) K="(oikein or vaarin) and (hy- or kia- or nis-)";;
+            meb-mg) K="(oikein or vaarin) and not (hy- or kia- or nis-)";;
+            *) K="tesla or valmistenumero or itsepurkaus";;
+          esac
+          python -m pytest -q tests/test_kaikki_mallit.py -k "$K"
+
   hairiot:
     name: Häiriötilanteet (${{ matrix.auto }})
     runs-on: ubuntu-latest
@@ -437,7 +460,7 @@ jobs:
     # Vain main-haarasta: muissa haaroissa ajon voi käynnistää käsin testejä varten ilman julkaisua.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    needs: [testit, palvelin, testityypit, ajojaksot, hairiot, windows, android]
+    needs: [testit, palvelin, testityypit, mallipohjat, ajojaksot, hairiot, windows, android]
     permissions:
       contents: write
     steps:

@@ -298,7 +298,7 @@ class Api:
     def _itsepurkaus_min_h(self):
         from . import polled  # noqa: PLC0415
         pm = polled.module(self.app.decoder.state.platform)
-        return getattr(pm, "ITSEPURKAUS_MIN_H", None) if pm else None
+        return polled.itsepurkaus_min_h(pm) or None
 
     def _mallitunnistus(self):
         a = self.app

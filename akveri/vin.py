@@ -91,6 +91,8 @@ MUUT_VALMISTAJAT = {
     # Volkswagenin hyötyajoneuvot (ID. Buzz ja ID. Buzz Cargo, Hannover)
     "WV1": ("Volkswagen", "Saksa"), "WV2": ("Volkswagen", "Saksa"),
     "TMB": ("Škoda", "Tšekki"), "WAU": ("Audi", "Saksa"), "VSS": ("Cupra", "Espanja"),
+    # Audin maastoautot (Q4 e-tron) ja Hyundain Yhdysvalloissa myydyt maastoautot (Ioniq 5) käyttävät omaa tunnustaan
+    "WA1": ("Audi", "Saksa"), "KM8": ("Hyundai", "Etelä-Korea"),
     "LSJ": ("MG", "Kiina"),
 }
 # Eurooppalaisissa Nissanin valmistenumeroissa 10. merkki ei ole vuosimalli

@@ -354,28 +354,41 @@ class App:
                 return False
             return soh is None or abs(100 * energia / m["viite_kwh"] - min(soh, 100.0)) <= SOH_TOL
 
+        # Akun jännitteestä laskettu kennomäärä paljastaa kennot, joita valitun mallin kyselyt eivät lue
+        # (esimerkiksi 98-kennoinen Kona, kun valittuna on 96-kennoinen Ioniq).
+        jannitteesta = self._kennot_jannitteesta(pm, kennot)
+        lisaa = bool(jannitteesta and kennot and jannitteesta >= kennot + 2)
+        if lisaa:
+            kennot = jannitteesta
         auto = getattr(src, "auto_ehdokkaat", None)
         if auto and len(auto) > 1:
             return self._auto_ratkaisu(src, auto, nykyinen, kennot, sopii)
-        ristiriita = bool(hk.get("kennomaara_valittu")) and kennot and kennot != nykyinen.get("sarjakennot")
+        ristiriita = (bool(hk.get("kennomaara_valittu")) or lisaa) and kennot and kennot != nykyinen.get("sarjakennot")
         energia_vaara = not sopii(nykyinen)
-        if not ristiriita and not energia_vaara:
+        kemia_vaara = self._kemia_ristiriita(nykyinen)
+        if not ristiriita and not energia_vaara and not kemia_vaara:
             self.malli_epaselva = None
             return None
-        n = kennot if ristiriita else nykyinen.get("sarjakennot")
+        n = kennot if (ristiriita or kemia_vaara or nykyinen.get("sarjakennot") is None) else nykyinen.get("sarjakennot")
         ehdokkaat = [m for m in profiles.models()
                      if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
                      and profiles._cells_match(m, n) and m["id"] != nykyinen["id"]]
-        if not ehdokkaat and ristiriita:
+        if kemia_vaara:
+            ehdokkaat = [m for m in ehdokkaat if (m["kemia"] == "LFP") != (nykyinen["kemia"] == "LFP")]
+        if not ehdokkaat and (ristiriita or kemia_vaara):
             # Kennomäärältään tuntematon saman merkin akku (esimerkiksi LFP-akku, jonka kennomäärä luetaan autosta)
             ehdokkaat = [m for m in profiles.models()
                          if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
-                         and m.get("sarjakennot") is None and m["id"] != nykyinen["id"]]
+                         and m.get("sarjakennot") is None and m["id"] != nykyinen["id"]
+                         and (not kemia_vaara or (m["kemia"] == "LFP") != (nykyinen["kemia"] == "LFP"))]
+        if not n:
+            # Kennomäärää ei tiedetä (MG ilmoittaa vain lohkojen ääriarvot): vain mallit, joiden kyselyihin auto
+            # vastaa samalla tavalla (sama kyselyryhmä), kelpaavat.
+            ehdokkaat = [m for m in ehdokkaat if m.get("kyselyryhma") == nykyinen.get("kyselyryhma")]
         if energia:
             ehdokkaat = [m for m in ehdokkaat if sopii(m)]
-            if len(ehdokkaat) > 1 and soh is not None:
-                ehdokkaat = sorted(ehdokkaat, key=lambda m: abs(100 * energia / m["viite_kwh"] - min(soh, 100.0)))[:1]
-        if not ehdokkaat and not ristiriita:
+        ehdokkaat = self._rajaa_ehdokkaat(ehdokkaat, energia, soh)
+        if not ehdokkaat and not ristiriita and not kemia_vaara:
             # Energiasisältö ei sovi mihinkään saman kennomäärän kokoon: tilanne kirjataan kehitykseen, mutta
             # mittausta ei estetä (akunhallinnan kuntoprosentti pitää).
             self.malli_epaselva = None
@@ -387,6 +400,57 @@ class App:
         self._vaihda_malli(uusi, nykyinen, kennot)
         self.malli_epaselva = None
         return uusi["id"]
+
+    def _rajaa_ehdokkaat(self, ehdokkaat, energia, soh):
+        """Rajaa samaan kennomäärään sopivat akut. Valmistenumeron vuosimalli rajaa ensin. Energiasisältö ja kunto
+        ratkaisevat vain, jos ero seuraavaksi parhaaseen on selvä (yli 4 %-yksikköä): esimerkiksi MEB 58 ja 59 kWh
+        eroavat vain 1,6 %, jolloin käyttäjä valitsee."""
+        if len(ehdokkaat) > 1:
+            from . import vin as vinmod  # noqa: PLC0415
+            v = vinmod.decode(self.decoder.state.vin) if self.decoder.state.vin else {}
+            vuosi = v.get("vuosimalli") if v.get("kelvollinen") else None
+            if vuosi:
+                vuodelta = [m for m in ehdokkaat if vuosi in m["vuodet"]]
+                if vuodelta:
+                    ehdokkaat = vuodelta
+        if len(ehdokkaat) > 1 and energia and soh is not None:
+            ero = sorted(((abs(100 * energia / m["viite_kwh"] - min(soh, 100.0)), i) for i, m in enumerate(ehdokkaat)))
+            if ero[1][0] - ero[0][0] > 4.0:
+                ehdokkaat = [ehdokkaat[ero[0][1]]]
+        return ehdokkaat
+
+    def _kemia_ristiriita(self, malli) -> bool:
+        """Valitun mallin akkukemia ei sovi kennojännitteisiin levossa. LFP-kennon lepojännite on enintään noin
+        3,45 V (täydessä akussa hetkellisesti enemmän), NMC/NCA-kennon yli 3,55 V, kun varaustila on yli 20 %."""
+        st = self.decoder.state
+        if st.pack_i is None or abs(st.pack_i) > 3.0 or st.soc_avg is None:
+            return False
+        with self.decoder.lock:
+            arvot = [v for v in st.bricks.values() if v]
+        if len(arvot) < 10:
+            return False
+        ka = sum(arvot) / len(arvot)
+        if malli["kemia"] == "LFP":
+            return ka > 3.62 and st.soc_avg < 95
+        return 20 < st.soc_avg and ka < 3.45
+
+    def _kennot_jannitteesta(self, pm, kennot):
+        """Sarjaan kytkettyjen kennoryhmien määrä akun jännitteestä ja kennojännitteiden keskiarvosta levossa.
+        Oikeissa autoissa (Ioniq 38, ID.3, Model 3) laskettu määrä on 0,4 kennon tarkkuudella oikea. MG ilmoittaa vain
+        lohkojen ääriarvot, joten sille määrää ei lasketa."""
+        st = self.decoder.state
+        if not pm or getattr(pm, "PLATFORM", None) == "mg" or not kennot or not st.pack_v:
+            return None
+        if st.pack_i is None or abs(st.pack_i) > 3.0:
+            return None
+        with self.decoder.lock:
+            arvot = [v for v in st.bricks.values() if v]
+        if len(arvot) < kennot or not arvot:
+            return None
+        n = st.pack_v / (sum(arvot) / len(arvot))
+        if abs(n - round(n)) > 0.45:
+            return None
+        return int(round(n))
 
     def _auto_ratkaisu(self, src, auto, nykyinen, kennot, sopii):
         """Automaattisessa tunnistuksessa akun koko valitaan ehdokkaista autosta luetun kennomäärän ja
@@ -402,6 +466,7 @@ class App:
             return None
         ehd = [profiles.get(i) for i in auto]
         ehd = [m for m in ehd if m and (m.get("sarjakennot") is None or profiles._cells_match(m, kennot)) and sopii(m)]
+        ehd = self._rajaa_ehdokkaat(ehd, (self.decoder.hk or {}).get("energia_kwh"), self.decoder.state.bms_soh_pct)
         if len(ehd) != 1:
             self.malli_epaselva = {"kennot": kennot, "vaihtoehdot": [m["nimi"] for m in ehd], "auto": True}
             return None

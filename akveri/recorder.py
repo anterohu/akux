@@ -1193,7 +1193,7 @@ class Recorder:
         vuoto erottuu pyöristyksestä."""
         from . import polled  # noqa: PLC0415
         pm = polled.module(self.app.decoder.state.platform)
-        return max(float(s["itsepurkaus_tunnit"]), float(getattr(pm, "ITSEPURKAUS_MIN_H", 0) or 0))
+        return max(float(s["itsepurkaus_tunnit"]), polled.itsepurkaus_min_h(pm))
 
     def keskeyta_varaustila(self, poikkeama: dict):
         """Auton ilmoittama varaustila ei vastaa kennojännitteitä (varaustila.py): mittaus päätetään heti, ettei väärä

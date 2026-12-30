@@ -42,6 +42,18 @@ def platforms() -> list[str]:
     return [p for p in _MODULES if module(p)]
 
 
+def itsepurkaus_min_h(pm) -> float:
+    """Itsepurkaustestin seisonnan vähimmäiskesto. Kaikilla merkeillä sama sääntö: jos kennojännite ilmoitetaan
+    1 mV:n tai karkeammin portain, seisonta kestää vähintään 12 tuntia, jotta yksi porras jää alle vuodon rajan.
+    Teslan kennojännitteet ilmoitetaan 0,1–0,3 mV:n tarkkuudella, joten Teslalla vähimmäiskestoa ei tarvita."""
+    if not pm:
+        return 0.0
+    oma = getattr(pm, "ITSEPURKAUS_MIN_H", None)
+    if oma is not None:
+        return float(oma)
+    return 12.0 if getattr(pm, "ITSEPURKAUS_OK", False) and (getattr(pm, "RESOLUUTIO_MV", 0) or 0) >= 1.0 else 0.0
+
+
 def for_model(model: dict | None):
     return module((model or {}).get("alusta")) if model else None
 

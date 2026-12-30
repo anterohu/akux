@@ -116,6 +116,12 @@ Jokainen kehityksen aikana tehty huomio kirjataan tähän heti: käyttäjän ilm
 | 11 | 30.12. | Vaihtoehtojen nimet ("ID. Buzz") katkaisivat käännettävän lauseen | Oma | nimet erillään | test_tunnistus | kaikki viestit, joissa mallin nimi | 1.0.18 |
 | 12 | 30.12. | e-CMP-, PV5- ja Marvel R -autoista ei kertynyt kehitysaineistoa | Käyttäjä | e-CMP-kartoituskysely, näytevastaukset kehitykseen (ei valmistenumeroa) | test_tunnistus | – | 1.0.18 |
 | 13 | 30.12. | Tunnistus (25 s) ei saa jäädyttää sovellusta | Oma | tila-kysely ei odota yhdistämistä, Bluetoothille tauko ennen uudelleenavausta | koodikatselmus | – | 1.0.18 |
-| 14 | 29.12. | Hyundai Kona 39 kWh:n kennomäärä tuntematon | Oma | tunnistus kysyy käyttäjältä (ei arvata) | test_tunnistus | Kona-ryhmä | OK, tieto puuttuu |
+| 14 | 29.12. | Hyundai Kona ja Kia e-Niro 39 kWh: kennomäärä ei mallipohjassa | Lähteet (327 V) | 90 sarjakennoa; luetaan autosta ja tarkistetaan akun jännitteestä | test_kaikki_mallit | Kona-ryhmä | OK (1.0.18) |
 | 15 | 29.12. | e-CMP: virran skaalaus ja etumerkki epävarmoja, väylä nastoissa 3 ja 8 | Lähteet | ei toteutettu | – | – | Avoin, odottaa kartoitusaineistoa |
 | 16 | 29.12. | MG Marvel R ja Kia PV5: ei julkisia kyselytietoja | Lähteet | mainittu tukemattomina | – | – | Avoin, odottaa kartoitusaineistoa |
+| 17 | 30.12. | 1.0.17:ssä vain edustajamallit simuloitiin, ei jokaista 81 mallipohjaa | Käyttäjä | uusi testi jokaiselle mallipohjalle: valmistenumero joka vuosimallilla, luku, kennot, väärät valinnat; CI:hin | test_kaikki_mallit | kaikki merkit | 1.0.18 |
+| 18 | 30.12. | 96-kennoinen Ioniq Electric Kona 64 -asetuksilla jäi odottamaan kahta kennoa, joita ei ole | test_kaikki_mallit | lisäkennot korjataan, jos auto ei ilmoita niitä kahdella tilasivulla | test_kaikki_mallit | Kona, e-Niro, e-Soul | 1.0.18 |
+| 19 | 30.12. | 98-kennoinen Kona Ioniq-asetuksilla: kaksi kennoa jäi lukematta ja akun koko väärä | test_kaikki_mallit | kennomäärä akun jännitteestä (todellisissa Ioniq 38-, ID.3- ja Model 3 -mittauksissa 0,4 kennon tarkkuus) | test_kaikki_mallit | kaikki kyselymerkit paitsi MG | 1.0.18 |
+| 20 | 30.12. | Auto, joka ei vastaa valitun mallin kaikkiin kennosivuihin, jäi odottamaan kennoja | test_kaikki_mallit | puuttuvat sivut tulkitaan tyhjiksi, kun muut sivut on luettu moneen kertaan | test_kaikki_mallit | Hyundai ja Kia | 1.0.18 |
+| 21 | 30.12. | Valmistenumeron tunnukset WA1 (Audi Q4 e-tron) ja KM8 (Hyundai, Yhdysvallat) puuttuivat | Oma | lisätty | test_valmistenumero | Audi, Hyundai | 1.0.18 |
+| 22 | 30.12. | Itsepurkaustestin vähimmäiskesto vain kolmessa moduulissa | Käyttäjä | yhteinen sääntö kaikille merkeille tarkkuuden mukaan (Tesla 0,1–0,3 mV: ei vähimmäiskestoa) | test_kaikki_mallit | kaikki merkit | 1.0.18 |
