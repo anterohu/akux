@@ -60,7 +60,13 @@ android {
 
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // Julkaisuversio: kolmannen osapuolen koodi sekoitetaan ja käyttämätön poistetaan, jotta paketin
+            // purkaminen on työläämpää. AKVERIn oma koodi ja Python-silta säilytetään (proguard-rules.pro),
+            // joten mikään toiminta ei muutu.
+            isMinifyEnabled = true
+            // Resurssien karsinta jätetään pois: se poistaisi vain käyttämättömät kuvat yms., mutta voisi
+            // poistaa jonkin ajon aikana nimellä haetun resurssin. Koodin sekoitus riittää suojaukseen.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("play") ?: signingConfigs.getByName("testi")
         }
         getByName("debug") {
@@ -101,6 +107,10 @@ chaquopy {
             install("certifi")
         }
         extractPackages("akveri")
+        // Pythonin mittauskoodi toimitetaan käännettynä (.pyc), ilman luettavia lähdetiedostoja.
+        pyc {
+            src = true
+        }
     }
     sourceSets {
         getByName("main") {

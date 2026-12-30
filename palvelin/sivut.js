@@ -348,7 +348,7 @@ const TEKSTIT = {
 <h2>6. Mittausaineisto ja auton omistajan lupa</h2>
 <p>Sovellus tallentaa mittauksista anonyymia aineistoa ohjelmiston kehittämiseen <a href="TIETOSUOJA">tietosuojaselosteessa</a> kuvatulla tavalla. Mittaustiedostojen lähettäminen kehitykseen on vapaaehtoista ja perustuu erilliseen suostumukseen, jonka voi perua milloin tahansa. Jos mittaat muun kuin oman autosi, vastaat siitä, että sinulla on auton omistajan tai haltijan lupa mittaukseen ja tietojen tallentamiseen raporttiin. Ehdot hyväksytään sovelluksessa ennen käyttöä.</p>
 <h2>7. Kielletty käyttö</h2>
-<p>Sovellusta ei saa muokata, purkaa tai käyttää tavalla, jolla kierretään krediittien veloitus tai raportin tarkistus. Raportin tietojen muuttaminen on kielletty.</p>
+<p>Sovellusta ei saa muokata, purkaa tai käyttää tavalla, jolla kierretään krediittien veloitus tai raportin tarkistus. Raportin tietojen muuttaminen on kielletty. Sovellus, sen ohjelmakoodi, mittausmenetelmät ja tietokannat ovat palveluntarjoajan omaisuutta ja liikesalaisuutta. Niiden takaisinmallinnus, purkaminen, kääntäminen takaisin lähdekoodiksi tai kopioiminen on kielletty, samoin niiden tai niistä johdetun aineiston hyödyntäminen kilpailevassa tuotteessa, siltä osin kuin pakottava lainsäädäntö ei tätä salli.</p>
 <h2>8. Kuluttajan oikeudet</h2>
 <p>Kuluttaja-asiakkaalla on kuluttajansuojalain mukaiset oikeudet. Digitaalisen sisällön toimitus alkaa heti oston jälkeen, kun asiakas on ostaessaan antanut siihen suostumuksensa.</p>
 <h2>9. Ehtojen muuttaminen</h2>
@@ -379,7 +379,7 @@ const TEKSTIT = {
 <h2>6. Test data and the car owner's permission</h2>
 <p>The app stores anonymous data from tests for developing the software as described in the <a href="TIETOSUOJA">privacy policy</a>. Sending measurement files for development is voluntary and based on separate consent, which can be withdrawn at any time. If you test a car other than your own, you are responsible for having the permission of the car's owner or keeper for the test and for storing the data in the report. The terms are accepted in the app before use.</p>
 <h2>7. Prohibited use</h2>
-<p>The app may not be modified, reverse engineered or used in a way that circumvents the charging of credits or the verification of reports. Altering the contents of a report is prohibited.</p>
+<p>The app may not be modified, reverse engineered or used in a way that circumvents the charging of credits or the verification of reports. Altering the contents of a report is prohibited. The app, its program code, measurement methods and databases are the property and trade secret of the service provider. Reverse engineering, disassembling, decompiling or copying them is prohibited, as is using them or any material derived from them in a competing product, to the extent that mandatory law does not permit this.</p>
 <h2>8. Consumer rights</h2>
 <p>Consumers have the rights provided by the Finnish Consumer Protection Act. Delivery of digital content begins immediately after purchase when the customer has given consent to this at the time of purchase.</p>
 <h2>9. Changes to the terms</h2>
@@ -410,7 +410,7 @@ const TEKSTIT = {
 <h2>6. Mätdata och bilägarens tillstånd</h2>
 <p>Appen sparar anonyma uppgifter från testerna för utveckling av programvaran på det sätt som beskrivs i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>. Att skicka mätfiler för utveckling är frivilligt och grundar sig på ett separat samtycke som kan återkallas när som helst. Om du testar någon annans bil än din egen ansvarar du för att du har tillstånd av bilens ägare eller innehavare till testet och till att uppgifterna sparas i rapporten. Villkoren godkänns i appen före användning.</p>
 <h2>7. Förbjuden användning</h2>
-<p>Appen får inte ändras, dekompileras eller användas på ett sätt som kringgår debiteringen av krediter eller kontrollen av rapporter. Det är förbjudet att ändra uppgifterna i en rapport.</p>
+<p>Appen får inte ändras, dekompileras eller användas på ett sätt som kringgår debiteringen av krediter eller kontrollen av rapporter. Det är förbjudet att ändra uppgifterna i en rapport. Appen, dess programkod, mätmetoder och databaser är tjänsteleverantörens egendom och affärshemlighet. Att bakåtkompilera, demontera, dekompilera eller kopiera dem är förbjudet, liksom att använda dem eller material som härletts från dem i en konkurrerande produkt, i den mån tvingande lagstiftning inte tillåter detta.</p>
 <h2>8. Konsumentens rättigheter</h2>
 <p>Konsumenter har de rättigheter som följer av den finska konsumentskyddslagen. Leveransen av digitalt innehåll börjar direkt efter köpet, när kunden har gett sitt samtycke till det vid köpet.</p>
 <h2>9. Ändringar av villkoren</h2>

@@ -2,7 +2,7 @@
 
 Jokainen uusi merkki, malli, akku ja vuosimalli käydään läpi tämän listan mukaan ennen kuin se tulee sovellukseen. Lista kokoaa kehityksen aikana opitun: jokainen kohta on joko löytynyt oikeasta autosta, simuloinnista tai lähteistä. Tila: **OK** = toteutettu ja testattu, **Auto** = vaatii mittauksen oikealla autolla, **Avoin** = tekemättä.
 
-Päivitetty versiossa 1.0.17. Kehityshaara uudet-mallit (30.12.): uudet Hyundai-, Kia- ja Genesis-mallit sekä Stellantis e-CMP kokeellisina, ja kohta E (käänteinen tarkistuslista).
+Päivitetty versiossa 1.0.17. Versio 1.0.19 (30.12.): uudet Hyundai-, Kia- ja Genesis-mallit sekä Stellantis e-CMP kokeellisina, ja kohta E (käänteinen tarkistuslista).
 
 **Uutta autoa tai merkkiä lisättäessä aloitetaan kohdasta E**, ja sen jälkeen käydään läpi kohta A.
 
@@ -252,3 +252,4 @@ Jokainen kehityksen aikana tehty huomio kirjataan tähän heti: käyttäjän ilm
 | 43 | 30.12. | Kennomäärän perusteella malli olisi voinut vaihtua saman merkin toiseen malliin (Atto 2 → Dolphin), vaikka autosta luettavan kennomäärän malleja oli tarjolla | test_kaikki_mallit | kennomäärältään tuntemattomat saman merkin akut tarjotaan vaihtoehtoina | test_kaikki_mallit (kaikki vaarin_valittu) | kaikki kyselymerkit | Kehityshaara |
 | 44 | 30.12. | Tuntemattoman auton aktiivinen kartoitus kehitystä varten (vain lukukyselyt: 22, 01, 09 02; sallittujen lista, aikaraja 6 min, kaksi ohjainlaitetta, tunnistetiedot eivät tallennu) ja käyttäjän antamat auton tiedot | Käyttäjä | kartoitus.py, sovellus, palvelin, tietosuojaseloste, ohje | test_kartoitus, palvelin.test.js | – | Kehityshaara (oikealla autolla testaamatta) |
 | 45 | 30.12. | Kehitysaineistoon auto ja yhteystapa (USB, Bluetooth, Bluetooth LE) samaan riviin; lukijan laiteosoite poistetaan kehitystiedostosta | Käyttäjä | kokemukset, hallinnan lukijataulukko | test_sovittimet | kaikki kokemukset | Kehityshaara |
+| 46 | 30.12. | Sovelluksen suojaus: Android-koodi sekoitetaan (R8), Python käännettynä (.pyc), käyttöehtoihin takaisinmallinnuksen kielto | Käyttäjä | proguard-rules.pro (oma koodi ja Python-silta säilytetään), build.gradle, ehdot fi/en/sv | CI:n Android-käännös (ei tässä ympäristössä) | – | 1.0.19 |

@@ -1,6 +1,6 @@
 # AKVERI – tuetut mallit ja rajoitukset
 
-Versio 1.0.18. Raportti on koottu suoraan ohjelman mallipohjista ja alustojen tiedoista, joten se vastaa ohjelman todellista tukea. Tämä on sisäinen raportti, jota ei julkaista sivustolla.
+Versio 1.0.19. Raportti on koottu suoraan ohjelman mallipohjista ja alustojen tiedoista, joten se vastaa ohjelman todellista tukea. Tämä on sisäinen raportti, jota ei julkaista sivustolla.
 
 **Tuki:** *varmistettu* = toiminta todennettu oikeilla autoilla. *Kokeellinen* = tuki perustuu lähteisiin ja simulointiin; mittaukset merkitään raporttiin ja tarkistussivulle kokeelliseksi, kunnes oikeita mittauksia on riittävästi. **Kennot:** *autosta* = kennomäärä luetaan autosta, koska luotettavaa lähdettä ei ole; määrä tarkistetaan myös akun jännitteestä.
 
