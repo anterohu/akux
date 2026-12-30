@@ -64,5 +64,71 @@ def test_automaattinen_yhdistaminen(tmp_path):
     assert wait_until(lambda: (app.mallitarkistus() or True) and app.malli_epaselva and
                       not app.malli_epaselva.get("odottaa"), 30)
     esto = app.mallitarkistus_esto()
-    assert esto and "Kona Electric 64 kWh" in esto and "Ioniq Electric 38" not in esto, esto
+    vaihtoehdot = app.malli_epaselva["vaihtoehdot"]
+    assert esto and "Hyundai Kona Electric 64 kWh" in vaihtoehdot and not any("Ioniq" in n for n in vaihtoehdot)
+    assert "Kona" not in esto, "mallien nimet näytetään erikseen, ei käännettävässä lauseessa"
+    assert app.malli_vahvistettava() is None, "epäselvää mallia ei tarjota vahvistettavaksi"
+    app.disconnect()
+
+
+def test_tukematon_alusta_ja_vahvistus(tmp_path):
+    # Stellantis e-CMP vastaa kartoituskyselyyn: ei tueta, mutta vastaus tallennetaan kehitykseen
+    k = tu.paattele({tu.K_ECMP}, "VR3UKZKXZLJ012345")
+    assert k["ehdokkaat"] == [] and k["tukematon"] and "e-CMP" in k["tukematon"]
+    assert ("6B4", "22D815", tu.K_ECMP) in tu.KOKEILUT and tu.RX["6B4"] == "694"
+    # Tuettu alusta vastaa ensin: e-CMP:n vastausta ei käytetä
+    assert tu.paattele({tu.K_MEB, tu.K_ECMP}, None)["alusta"] == "meb"
+
+
+def test_automaattisesti_tunnistettu_vahvistetaan(tmp_path):
+    """Yksiselitteisesti tunnistettu malli on vahvistettava ennen mittausta (saman merkin tukematon uusi malli voi
+    vastata samoihin kyselyihin)."""
+    import os
+    from test_testityypit import wait_until
+    os.environ.setdefault("AKVERI_MITTAUSKANSIO", str(tmp_path))
+    from akveri.app import App
+    from akveri.simulator import ESITTELYAUTOT, MebSimulator
+    app = App(str(tmp_path))
+    o = {k: v for k, v in ESITTELYAUTOT["id7-86"]["opts"].items() if k != "chem"}
+    src = MebSimulator(soc=0.6, accel=1, **o)
+    src.set_mode("park")
+    src.malli_id = "vw-meb-86"
+    app.connect("demo", sim=src)
+    src.auto_ehdokkaat = ["vw-meb-86"]
+    assert wait_until(lambda: app.decoder.hk.get("cells") == 104, 30)
+    assert app.malli_vahvistettava()["malli_id"] == "vw-meb-86"
+    assert app.mallitarkistus_esto() == "Vahvista automaattisesti tunnistettu malli ennen mittausta."
+    assert app.vahvista_malli(True) == "Volkswagen ID.7 / ID. Buzz 86 kWh"
+    assert app.mallitarkistus_esto() is None
+    app.disconnect()
+    # Hylkäys katkaisee yhteyden
+    app.connect("demo", sim=src)
+    src.auto_ehdokkaat = ["vw-meb-86"]
+    import pytest
+    with pytest.raises(ValueError):
+        app.vahvista_malli(False)
+    assert app.source is None
+
+
+def test_tukematon_malli_tutulla_alustalla(tmp_path):
+    """Esimerkiksi Kia PV5: akunhallinta vastaa E-GMP-kyselyyn, mutta kennomäärä ei sovi yhteenkään malliin."""
+    import os
+    from test_testityypit import wait_until
+    os.environ.setdefault("AKVERI_MITTAUSKANSIO", str(tmp_path))
+    from akveri.app import App
+    from akveri.simulator import ESITTELYAUTOT, MebSimulator
+    app = App(str(tmp_path))
+    o = {k: v for k, v in ESITTELYAUTOT["id7-86"]["opts"].items() if k != "chem"}
+    o["cells"] = 100                                     # kennomäärä, jota yhdessäkään VW-mallissa ei ole
+    src = MebSimulator(soc=0.6, accel=1, **o)
+    src.set_mode("park")
+    src.malli_id = "vw-meb-86"
+    app.connect("demo", sim=src)
+    src.auto_ehdokkaat = [m["id"] for m in profiles.models() if m.get("alusta") == "meb"
+                          and m.get("merkki") == "Volkswagen"]
+    assert wait_until(lambda: app.decoder.hk.get("cells") == 100, 30)
+    app.mallitarkistus()
+    esto = app.mallitarkistus_esto()
+    assert esto and "ei vielä tueta" in esto, esto
+    assert app.malli_vahvistettava() is None
     app.disconnect()

@@ -67,6 +67,7 @@ NAYTTO = {A_V: "BMS 229006", A_I: "BMS 229284", A_SOC: "BMS 229002", A_TMIN: "BM
 
 RESOLUUTIO_MV = 1.0
 ITSEPURKAUS_OK = True
+ITSEPURKAUS_MIN_H = 12.0                # 1 mV:n portaat: seisonta vähintään 12 h (recorder.itsepurkaus_tunnit)
 ELINKAARILASKURIT = False
 PROTOKOLLA = "7"                       # ISO 15765-4, 29-bittiset tunnisteet, 500 kbit/s
 RX = {BMS: "18DAF1DB", OBD: None}

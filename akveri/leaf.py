@@ -50,6 +50,7 @@ NAYTTO = {L_MAIN: "79B 2101", L_CELLS: "79B 2102", L_TEMP: "79B 2104", L_SOH: "7
 
 RESOLUUTIO_MV = 1.0
 ITSEPURKAUS_OK = True
+ITSEPURKAUS_MIN_H = 12.0                # 1 mV:n portaat: seisonta vähintään 12 h (recorder.itsepurkaus_tunnit)
 ELINKAARILASKURIT = False     # energia lasketaan jännitteestä ja virrasta
 RX = {BMS: "7BB", VCM: "79A", METER: "763"}
 LAHDE = ("avoimiin Nissan Leaf -tietolähteisiin (Open Vehicle Monitoring System, Battery-Emulator ja "

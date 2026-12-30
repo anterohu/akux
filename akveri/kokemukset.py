@@ -129,13 +129,17 @@ def tallenna_tunnistus(app, tulos: dict) -> None:
         nimi = nimet.get(int(cid_hex, 16), cid_hex)[:40]
         kyselyt[nimi] = {"vastauksia": ks[0], "ei_vastausta": ks[1], "kielto": ks[3] if len(ks) > 3 else None,
                          "pituus": ks[2]}
+        nayte = (tulos.get("naytteet") or {}).get(cid_hex)
+        if nayte:
+            kyselyt[nimi]["nayte"] = nayte
     vin = (tulos.get("vin") or "").upper()
     k = {"versio": VERSIO, "tila": "valmis" if tulos.get("ehdokkaat") else "estetty", "mittaustyyppi": "tunnistus",
          "alusta": tulos.get("alusta") or "", "malli_id": "", "merkki": tulos.get("merkki") or "", "malli": "",
          "vuosimalli": None, "vin_alku": vin[:8] if len(vin) == 17 else None,
          "sovitin": str((tulos.get("sovitin") or {}).get("sovitin") or "")[:60],
          "sovitin_malli": str((tulos.get("sovitin") or {}).get("malli") or "")[:20],
-         "syy": "" if tulos.get("ehdokkaat") else "Autoa ei tunnistettu automaattisesti.",
+         "syy": "" if tulos.get("ehdokkaat") else ("Tukematon alusta: " + tulos["tukematon"] if tulos.get("tukematon")
+                                                    else "Autoa ei tunnistettu automaattisesti."),
          "kunto_saatu": False, "mittarilukema_autosta": False, "vin_autosta": bool(vin),
          "kennoryhmat_autosta": 0, "kennoryhmat_mallissa": None, "kyselyt": kyselyt}
     (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")

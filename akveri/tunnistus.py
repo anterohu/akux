@@ -26,6 +26,7 @@ K_MG_7E5 = _T + 7        # MG ZS EV 2022– ja MG5
 K_ARIYA = _T + 8         # Nissan Ariya
 K_VIN11 = _T + 9         # valmistenumero, 11-bittinen yleiskysely
 K_VIN29 = _T + 10        # valmistenumero, 29-bittinen yleiskysely
+K_ECMP = _T + 11         # kartoitus: Stellantis e-CMP (Peugeot, Opel, Citroën, DS), ei vielä tuettu
 
 KOKEILUT = [
     ("7E4", "220101", K_HK22), ("7E4", "2101", K_HK21), ("7E4", "22010A", K_EGMP),
@@ -33,10 +34,14 @@ KOKEILUT = [
     ("17FC007B", "221E3B", K_MEB),
     ("781", "22B042", K_MG_ZS1), ("7E5", "22B042", K_MG_7E5),
     ("18DADBF1", "229006", K_ARIYA),
+    ("6B4", "22D815", K_ECMP),
     ("7DF", "0902", K_VIN11), ("18DB33F1", "0902", K_VIN29),
 ]
 RX = {"7E4": "7EC", "79B": "7BB", "17FC007B": "17FE007B", "781": "789", "7E5": "7ED", "18DADBF1": "18DAF1DB",
-      "7DF": None, "18DB33F1": None}
+      "6B4": "694", "7DF": None, "18DB33F1": None}
+# Kartoituskyselyt, joihin vastaaminen kertoo tukemattoman alustan: vastaus tallennetaan kehitysaineistoon
+TUKEMATTOMAT = {K_ECMP: "Stellantis e-CMP (Peugeot, Opel, Citroën, DS)"}
+NAYTE_MAX = 64                     # tallennettavan näytevastauksen enimmäispituus (tavua)
 KESTO_S = 25.0
 
 
@@ -71,6 +76,9 @@ def paattele(vastanneet: set, vin_txt: str | None) -> dict:
     elif merkki == "MG":
         # MG4:n akunhallinta vastaa vain yleiskyselyyn: muiden MG-osoitteiden vaiettua alusta on MG4
         alusta, ryhmat = "mg", {"mg4"}
+    tukematon = None
+    if not alusta:
+        tukematon = next((nimi for k, nimi in TUKEMATTOMAT.items() if k in vastanneet), None)
     ehdokkaat = []
     if alusta:
         for m in profiles.models():
@@ -84,7 +92,8 @@ def paattele(vastanneet: set, vin_txt: str | None) -> dict:
             if vm and m.get("vuodet") and vm not in m["vuodet"]:
                 continue
             ehdokkaat.append(m["id"])
-    return {"alusta": alusta, "merkki": merkki, "vin": vin_txt, "ehdokkaat": ehdokkaat}
+    return {"alusta": alusta, "merkki": merkki, "vin": vin_txt, "ehdokkaat": ehdokkaat, "tukematon": tukematon,
+            "vuosimalli": info.get("vuosimalli")}
 
 
 def kokeile(port: str, baud: int | None = None, kesto_s: float = KESTO_S, laitenimi=None) -> dict:
@@ -93,8 +102,12 @@ def kokeile(port: str, baud: int | None = None, kesto_s: float = KESTO_S, laiten
     vastanneet: set = set()
     vin_box: list = []
 
+    naytteet: dict = {}
+
     def cb(t, cid, data):
         vastanneet.add(cid)
+        if cid not in (K_VIN11, K_VIN29) and cid not in naytteet:
+            naytteet[cid] = bytes(data[:NAYTE_MAX]).hex().upper()
         if cid in (K_VIN11, K_VIN29) and not vin_box:
             v = _vin_vastauksesta(data)
             if v:
@@ -119,7 +132,10 @@ def kokeile(port: str, baud: int | None = None, kesto_s: float = KESTO_S, laiten
         tilasto = {hex(c): list(v) for c, v in dict(src.kyselytilasto).items()}
         info = dict(src.info or {})
         src.stop()
+        # Bluetooth-lukulaite ehtii vapauttaa yhteyden ennen kuin mittauksen lukija avaa sen uudelleen
+        time.sleep(1.0)
     tulos = paattele(vastanneet, vin_box[0] if vin_box else None)
     tulos["kyselyt"] = tilasto
+    tulos["naytteet"] = {hex(c): v for c, v in naytteet.items()}
     tulos["sovitin"] = info
     return tulos

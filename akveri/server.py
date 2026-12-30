@@ -291,7 +291,14 @@ class Api:
             "laite": _laitetila(),
             # Akun koon tunnistus autosta: koko korjattiin auton mukaiseksi, tai se ei selvinnyt yksiselitteisesti
             "mallitunnistus": self._mallitunnistus(),
+            # Itsepurkaustestin vähimmäiskesto yhdistetyllä merkillä (1 mV:n portaat: 12 h)
+            "itsepurkaus_min_h": self._itsepurkaus_min_h(),
         }
+
+    def _itsepurkaus_min_h(self):
+        from . import polled  # noqa: PLC0415
+        pm = polled.module(self.app.decoder.state.platform)
+        return getattr(pm, "ITSEPURKAUS_MIN_H", None) if pm else None
 
     def _mallitunnistus(self):
         a = self.app
@@ -299,7 +306,10 @@ class Api:
             return None
         esto = a.mallitarkistus_esto()
         if esto:
-            return {"esto": esto}
+            v = a.malli_vahvistettava()
+            e = getattr(a, "malli_epaselva", None) or {}
+            return {"esto": esto, "vaihtoehdot": e.get("vaihtoehdot") or [],
+                    "vahvistettava": v["nimi"] if v else None}
         v = getattr(a, "malli_vaihdettu", None)
         if v:
             return {"vaihdettu": v["uusi"]}
@@ -1009,6 +1019,11 @@ class Api:
         from . import kehitysdata  # noqa: PLC0415
         return kehitysdata.tila(self.app)
 
+    def vahvista_malli(self, q, body):
+        """Käyttäjä vahvistaa automaattisesti tunnistetun mallin tai hylkää sen (yhteys katkaistaan)."""
+        nimi = self.app.vahvista_malli(body.get("kylla") is True)
+        return {"ok": True, "malli": nimi}
+
     def kuittaa_keskeytyneet(self, q, body):
         """Käyttäjä on nähnyt ilmoituksen mittauksesta, joka pysähtyi sovelluksen sulkeutuessa."""
         self.app.keskeytyneet = []
@@ -1144,6 +1159,7 @@ ROUTES = [
     ("GET", r"/api/asetukset", "asetukset"), ("POST", r"/api/asetukset", "tallenna_asetukset"),
     ("GET", r"/api/suostumus", "suostumus"), ("POST", r"/api/suostumus", "tallenna_suostumus"),
     ("POST", r"/api/keskeytyneet/kuittaa", "kuittaa_keskeytyneet"),
+    ("POST", r"/api/malli/vahvista", "vahvista_malli"),
     ("POST", r"/api/vaylakartoitus", "aloita_kartoitus"), ("GET", r"/api/vaylakartoitus", "kartoitus"),
     ("POST", r"/api/esimerkit", "esimerkit"),
     ("POST", r"/api/logo", "logo"), ("POST", r"/api/sulje", "sulje"), ("POST", r"/api/uudelleen", "uudelleen"),

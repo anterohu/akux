@@ -613,10 +613,21 @@ views.yleiskuva = {
     if (km) {
       // Akun koko tunnistetaan autosta: korjattu koko kerrotaan, ja epäselvä tilanne estää mittauksen
       const r = !y.simuloitu && S.mallitunnistus;
-      const h = !r ? "" : r.esto ? `<span>${esc(r.esto)}</span>`
+      // Mallien nimet omina riveinään: nimessä voi olla piste (ID. Buzz), joten niitä ei liitetä käännettävään lauseeseen
+      const lista = r && r.vaihtoehdot && r.vaihtoehdot.length
+        ? `<br><span>Vaihtoehdot:</span><ul style="margin:4px 0 0 18px">${r.vaihtoehdot.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
+      const vahv = r && r.vahvistettava
+        ? `<br><b>${esc(r.vahvistettava)}</b><br><span>Onko tämä autosi?</span><div class="row" style="margin-top:6px;gap:8px">
+           <button class="btn primary sm" id="bMalliKylla">Kyllä, oikea malli</button><button class="btn sm" id="bMalliEi">Ei, valitsen itse</button></div>` : "";
+      const h = !r ? "" : r.esto ? `<span>${esc(r.esto)}</span>${lista}${vahv}`
         : `<b>Akun koko tunnistettiin autosta.</b> <span>${esc(r.vaihdettu)}</span>`;
       km.className = "notice small " + (r && r.esto ? "warn" : "good");
-      if (km.dataset.h !== h) { km.dataset.h = h; km.innerHTML = h; km.hidden = !h; }
+      if (km.dataset.h !== h) {
+        km.dataset.h = h; km.innerHTML = h; km.hidden = !h;
+        const ky = $("#bMalliKylla"), ei = $("#bMalliEi");
+        if (ky) ky.onclick = () => act(() => api("/api/malli/vahvista", { method: "POST", body: { kylla: true } }), "Malli vahvistettu").then(poll);
+        if (ei) ei.onclick = () => act(() => api("/api/malli/vahvista", { method: "POST", body: { kylla: false } })).then(poll);
+      }
     }
     const er = $("#connErr");
     if (er) {
@@ -819,7 +830,7 @@ const TESTIRYHMAT = s => [
   ["Paikallaan", [
     ["pikatarkastus", "Akunhallinnan kapasiteettiarvio, kaikkien kennoryhmien jännitteet, lämpötilat ja elinkaaritiedot. Sopii esimerkiksi kauppatilanteeseen.", "1–3 minuuttia"],
     ["kapasiteetti", `Akun todellinen kapasiteetti mitattuna latauksen aikana. Aloita mahdollisimman tyhjästä akusta, enintään ${s.kapasiteetti_lahto_soc_max} %:n varauksesta.`, "Yleensä 8–14 tuntia"],
-    ["itsepurkaus", "Kennoryhmien jännitteet seisonnan alussa ja lopussa. Paljastaa kennoryhmän, joka purkautuu muita nopeammin. LFP-akussa aloitetaan täydestä akusta. Ei anna kuntoprosenttia.", `Yön yli, vähintään ${s.itsepurkaus_tunnit} tuntia`],
+    ["itsepurkaus", "Kennoryhmien jännitteet seisonnan alussa ja lopussa. Paljastaa kennoryhmän, joka purkautuu muita nopeammin. LFP-akussa aloitetaan täydestä akusta. Ei anna kuntoprosenttia.", `Yön yli, vähintään ${Math.max(Number(s.itsepurkaus_tunnit) || 0, Number(S && S.itsepurkaus_min_h) || 0)} tuntia`],
   ]],
   ["Ajossa", [
     ["taysi", "Kapasiteetti mitataan kahdesti: purkamalla ajossa ja lataamalla täyteen. Kaksi riippumatonta mittausta antaa tarkimman tuloksen.", "Ajo täydestä akusta alle 15 %:iin ja lataus, yleensä 1–2 päivää"],

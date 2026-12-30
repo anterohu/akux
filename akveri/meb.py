@@ -68,6 +68,7 @@ NAYTTO = {M_V: "BMS 221E3B", M_I: "BMS 221E3D", M_SOC: "BMS 22028C", M_TMAX: "BM
 
 RESOLUUTIO_MV = 1.0
 ITSEPURKAUS_OK = True
+ITSEPURKAUS_MIN_H = 12.0                # 1 mV:n portaat: seisonta vähintään 12 h (recorder.itsepurkaus_tunnit)
 ELINKAARILASKURIT = True
 PROTOKOLLA = "7"                      # ISO 15765-4, 29-bittiset tunnisteet, 500 kbit/s
 RX = {BMS: "17FE007B", METER: "17FE0076", GATEWAY: None}

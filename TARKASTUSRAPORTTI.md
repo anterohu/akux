@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.17 · **Päivitetty:** 29.12.2026
+**Versio:** 1.0.18 · **Päivitetty:** 30.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -51,6 +51,24 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 
 ---
 
+## 2 001. Automaattisen tunnistuksen varmistus (1.0.18)
+
+**Riski 1.0.17:ssä.** Saman merkin tukematon malli (esimerkiksi Kia PV5 tai MG Marvel R) voi vastata samaan akunhallinnan kyselyyn kuin tuettu malli. Jos kennomäärä sattuisi sopimaan, tunnistus olisi voinut valita väärän mallin.
+
+**Korjaus.** Automaattisesti tunnistettu malli näytetään käyttäjälle, ja se on vahvistettava (Kyllä, oikea malli / Ei, valitsen itse) ennen kuin mittauksen voi aloittaa. Hylkäys katkaisee yhteyden. Jos alusta vastaa, mutta kennomäärä tai akun koko ei sovi yhteenkään tuettuun malliin, sovellus kertoo, ettei mallia vielä tueta, eikä mittausta voi aloittaa. Mallien nimet näytetään erillään käännettävästä tekstistä, koska nimessä voi olla piste (ID. Buzz). Käsin valittuun malliin ja Teslaan muutokset eivät vaikuta.
+
+**Kehitysaineisto tukemattomista autoista.** Tunnistus kokeilee lisäksi Stellantis e-CMP:n akunhallinnan osoitetta (6B4) pelkällä lukukyselyllä. Jokaisesta vastanneesta kyselystä tallennetaan enintään 64 tavun näytevastaus. Valmistenumeroa ei tallenneta. Aineistolla voidaan rakentaa e-CMP:n, PV5:n ja Marvel R:n tuki varmistetuista tiedoista.
+
+**Itsepurkaustesti, 1 mV:n portaat.** MEB-autoissa, Leafissa ja Ariyassa seisonta kestää vähintään 12 tuntia (asetus voi olla pidempi). Yksi porras on silloin noin 2 mV/vrk, mikä jää alle vuodon rajan (0,3 %/vrk, noin 2,7 mV/vrk). Yhden portaan muutosta ei tulkita vuodoksi. Simuloinnissa ID.7:n ja Ariyan pyöristyksestä johtuva virheellinen vuotohavainto poistui, ja Leafin ja ID.3:n todellinen vuoto havaitaan edelleen. Teslaa muutos ei koske, ja Hyundai/Kia- ja MG-autoissa testi on estetty.
+
+**Bluetooth.** Tunnistuksen jälkeen odotetaan sekunti ennen kuin mittauksen lukija avaa yhteyden uudelleen.
+
+**Testit.** `tests/test_tunnistus.py`: tukematon alusta, tukematon malli tutulla alustalla, vahvistus ja hylkäys sekä epäselvä akun koko ilman mallien nimiä käännettävässä lauseessa.
+
+**Huomioloki.** `TARKISTUSLISTA.md` sisältää nyt huomiolokin. Jokainen kehityksen aikainen huomio kirjataan sinne, ja siitä merkitään, mitä tehtiin, miten testattiin ja mistä samantyyppiset tapaukset haettiin.
+
+---
+
 ## 2 000. Uudet mallit, akun koon tunnistus ja varaustilan tarkistus (1.0.17)
 
 **Uudet mallit ja akut.** Lähteet: valmistajien tiedotteet ja tekniset tiedot (Volkswagen, Škoda, Kia) sekä EV Database. Jokainen luku on tarkistettu lähteestä, ja kaikki uudet mallit ovat kokeellisia.
@@ -81,7 +99,7 @@ ID.7 Pro ja ID. Buzz käyttävät myös 77 kWh:n akkua (96 kennoa). Mallien vuos
 
 **12 V:n akun suojaus.** Kun auto ei ole vastannut kolmeen minuuttiin, kyselyistä lähetetään vain yksi minuutissa. Aiemmin kyselyitä lähetettiin jatkuvasti, mikä olisi voinut pitää auton ohjainlaitteet hereillä koko pitkän lepojakson ajan. Uutta tarkistusta varten lisättiin testi.
 
-**Löydös, vaatii päätöksen: itsepurkaustestin 1 mV:n portaat.** Merkeillä, joiden akunhallinta ilmoittaa jännitteen 1 mV:n portain (MEB, Leaf, Ariya), yhden portaan muutos vastaa 8 tunnin testissä noin 3 mV:n muutosta vuorokaudessa. Raja on 0,3 %/vrk, eli noin 2,7 mV/vrk. Jos lukemat eivät vaihtele portaiden välillä, terve kennoryhmä voi pelkän pyöristyksen takia ylittää rajan, ja toisaalta yhden portaan vuotoa ei voi erottaa pyöristyksestä. Simuloinnissa tämä näkyi ID.7:llä ja Ariyalla. Laskentaa ei muutettu tässä versiossa, jotta nykyiset tulokset eivät muutu. Ehdotus: 1 mV:n merkeille 12 tunnin oletuskesto ja pyöristyksen huomiointi havaitsemisrajassa.
+**Löydös: itsepurkaustestin 1 mV:n portaat.** Yhden portaan muutos vastaa 8 tunnin testissä vuodon rajaa. Korjattu versiossa 1.0.18 (ks. 2 001).
 
 **MG:n murtohälytin.** Omistajat ovat raportoineet, että hälytin voi laueta, jos auto lukitaan lukulaitteen ollessa yhteydessä. Ohjeessa kerrotaan tästä.
 

@@ -92,5 +92,30 @@ Päivitetty versiossa 1.0.17.
 | Kylmä tai kuuma akku: lämpötila näkyy mittausolosuhteissa ohjeineen, ja suositusalueen ulkopuolinen lämpötila kerrotaan raportissa | OK |
 | Latausaseman keskeyttämä lataus kapasiteettimittauksessa | OK (häiriömatriisi) |
 | Automaattinen alustan, merkin ja akun koon tunnistus | OK (1.0.17) |
-| Itsepurkaustestin 1 mV:n portaat: 8 tunnin testissä yksi porras on rajan suuruinen | Avoin, vaatii päätöksen (ehdotus 12 h 1 mV:n merkeille) |
+| Itsepurkaustestin 1 mV:n portaat: seisonta vähintään 12 h, yhden portaan muutos ei ole vuoto | OK (1.0.18) |
 | Lämpötila-anturien määrä ja kennolämpötilat raportissa (MEB 1EAE–) | Avoin (kartoitus kerää aineiston) |
+
+---
+
+## D. Huomioloki
+
+Jokainen kehityksen aikana tehty huomio kirjataan tähän heti: käyttäjän ilmoitus, testi, oikea auto tai oma löydös. Kohta suljetaan vasta, kun se on tehty ja testattu. Samantyyppiset tapaukset haetaan koko sovelluksesta, ja hakualue kirjataan.
+
+| # | Pvm | Huomio | Lähde | Tehty | Testi | Samantyyppiset haettu | Tila |
+|---|---|---|---|---|---|---|---|
+| 1 | 29.12. | ID.7 ei tuettu (beta-ilmoittautuja) | Käyttäjä | 86 kWh -profiili, 104 kennoa | test_id7_ja_varaustila | kaikki MEB-akut ja -merkit, vuosimallit 2027 asti | OK 1.0.17 |
+| 2 | 29.12. | Väärä akun koko valittuna ei näkynyt (MEB kysyi vain valitun määrän kennoja) | Oma | kaikki 108 kennoa, korjaus autosta | test_id7_ja_varaustila | E-GMP (kuusi sivua), Hyundai Kona-ryhmä (ei erotettavissa: 96/98) | OK 1.0.17 |
+| 3 | 29.12. | MY2027 ID.7:n varaustila poikkeaa vanhoilla kyselyillä | Lähde (ABRP) | varaustilan tarkistus | test_id7_ja_varaustila | kaikki kyselymerkit (ei LFP, ei Tesla) | OK 1.0.17 |
+| 4 | 29.12. | ID. Buzzin valmistenumero (WV1/WV2) ei tunnistunut | Oma | lisätty | test_valmistenumero | Tavascan (VSS), Elroq (TMB) tarkistettu | OK 1.0.17 |
+| 5 | 29.12. | Sammutetulta autolta kysyttiin jatkuvasti (12 V:n akku) | Oma | yksi kysely minuutissa | test_kyselylukija | kaikki kyselymerkit (yhteinen lukija) | OK 1.0.17 |
+| 6 | 29.12. | MG:n murtohälytin lukulaitteen kanssa | Lähde (omistajat) | ohje | – | muista merkeistä ei raportteja | OK 1.0.17 |
+| 7 | 29.12. | Itsepurkaustesti: 1 mV:n porras ≈ raja 8 tunnin testissä | Simulointi | 1 mV:n merkeillä seisonta vähintään 12 h, yhden portaan muutosta ei tulkita vuodoksi | test_autot_ja_kemiat (ID.3, ID.7, Leaf, Ariya) | MEB, Leaf, Ariya (1 mV); Tesla parempi tarkkuus; Hyundai ja MG testi estetty | 1.0.18 |
+| 8 | 29.12. | Ariyan ja ID.7:n täysi akkutesti ylitti simuloinnin aikarajan | Testi | aikaraja akun koon mukaan | test_autot_ja_kemiat | kaikki laskurittomat (Leaf, MG, Ariya) | OK 1.0.17 |
+| 9 | 29.12. | Tavaramerkkikappaleen käännös katkesi "ID. Buzz" -nimen kohdalta | Oma | koko kappale avaimeksi | käännöstarkistus | kaikki tekstit, joissa ID. Buzz | OK 1.0.17 |
+| 10 | 30.12. | Automaattinen tunnistus voi tulkita tukemattoman saman merkin mallin (PV5, Marvel R) tuetuksi | Käyttäjä + oma | vahvistus ennen mittausta, tukematon malli estetään | test_tunnistus | kaikki alustat | 1.0.18 |
+| 11 | 30.12. | Vaihtoehtojen nimet ("ID. Buzz") katkaisivat käännettävän lauseen | Oma | nimet erillään | test_tunnistus | kaikki viestit, joissa mallin nimi | 1.0.18 |
+| 12 | 30.12. | e-CMP-, PV5- ja Marvel R -autoista ei kertynyt kehitysaineistoa | Käyttäjä | e-CMP-kartoituskysely, näytevastaukset kehitykseen (ei valmistenumeroa) | test_tunnistus | – | 1.0.18 |
+| 13 | 30.12. | Tunnistus (25 s) ei saa jäädyttää sovellusta | Oma | tila-kysely ei odota yhdistämistä, Bluetoothille tauko ennen uudelleenavausta | koodikatselmus | – | 1.0.18 |
+| 14 | 29.12. | Hyundai Kona 39 kWh:n kennomäärä tuntematon | Oma | tunnistus kysyy käyttäjältä (ei arvata) | test_tunnistus | Kona-ryhmä | OK, tieto puuttuu |
+| 15 | 29.12. | e-CMP: virran skaalaus ja etumerkki epävarmoja, väylä nastoissa 3 ja 8 | Lähteet | ei toteutettu | – | – | Avoin, odottaa kartoitusaineistoa |
+| 16 | 29.12. | MG Marvel R ja Kia PV5: ei julkisia kyselytietoja | Lähteet | mainittu tukemattomina | – | – | Avoin, odottaa kartoitusaineistoa |

@@ -66,6 +66,7 @@ class App:
         self.varaustila = Varaustilavahti()  # varaustilan uskottavuus (varaustila.py)
         self.malli_epaselva = None          # akun koko ei selvinnyt autosta yksiselitteisesti (mallitarkistus)
         self.malli_vaihdettu = None         # akun koko korjattiin autosta (mallitarkistus)
+        self.malli_vahvistettu = False      # käyttäjä on vahvistanut automaattisesti tunnistetun mallin
         self.lock = threading.RLock()
         self.notifier = Notifier(lambda: self.storage.settings())
         from . import kielet
@@ -242,6 +243,7 @@ class App:
             self.varaustila.reset()
             self.malli_epaselva = None
             self.malli_vaihdettu = None
+            self.malli_vahvistettu = False
             self._configure_platform(getattr(src, "malli_id", None))
             self.source = src
             src.start(self._on_frame)
@@ -310,6 +312,12 @@ class App:
         ehd = [profiles.get(i) for i in tulos.get("ehdokkaat") or []]
         ehd = [m for m in ehd if m]
         if not ehd:
+            if tulos.get("tukematon"):
+                raise ValueError("Auto vastasi, mutta sen alustaa ei vielä tueta. Tunnistuksen tiedot lähetetään "
+                                 "kehitykseen.")
+            if tulos.get("alusta"):
+                raise ValueError("Auton akunhallinta vastasi, mutta tätä mallia tai vuosimallia ei vielä tueta. "
+                                 "Tunnistuksen tiedot lähetetään kehitykseen.")
             raise ValueError("Autoa ei tunnistettu. Tämän auton akunhallinta ei vastannut yhdenkään tuetun merkin "
                              "kyselyihin. Tarkista, että auto on käynnistetty (READY) ja lukulaite on kytketty, tai "
                              "valitse auto luettelosta. Tunnistuksen tiedot lähetetään kehitykseen.")
@@ -395,7 +403,7 @@ class App:
         ehd = [profiles.get(i) for i in auto]
         ehd = [m for m in ehd if m and (m.get("sarjakennot") is None or profiles._cells_match(m, kennot)) and sopii(m)]
         if len(ehd) != 1:
-            self.malli_epaselva = {"kennot": kennot, "vaihtoehdot": [m["nimi"] for m in ehd]}
+            self.malli_epaselva = {"kennot": kennot, "vaihtoehdot": [m["nimi"] for m in ehd], "auto": True}
             return None
         src.auto_ehdokkaat = [ehd[0]["id"]]
         self.malli_epaselva = None
@@ -428,9 +436,34 @@ class App:
         except Exception:  # noqa: BLE001
             pass
 
+    def malli_vahvistettava(self) -> dict | None:
+        """Automaattisesti tunnistettu malli on vahvistettava ennen mittausta: tuntematon malli (esimerkiksi saman
+        merkin uusi malli, jota ei vielä tueta) voi vastata samoihin kyselyihin kuin tuettu malli."""
+        src = self.source
+        auto = getattr(src, "auto_ehdokkaat", None) if src else None
+        if not auto or len(auto) != 1 or getattr(self, "malli_epaselva", None) or self.malli_vahvistettu:
+            return None
+        m = profiles.get(src.malli_id)
+        return {"nimi": m["nimi"] if m else src.malli_id, "malli_id": src.malli_id}
+
+    def vahvista_malli(self, kylla: bool) -> str:
+        v = self.malli_vahvistettava()
+        if not v:
+            raise ValueError("Vahvistettavaa mallia ei ole.")
+        if kylla:
+            self.malli_vahvistettu = True
+            return v["nimi"]
+        self.disconnect()
+        raise ValueError("Yhteys katkaistiin. Valitse auto luettelosta. Jos autoasi ei ole luettelossa, sitä ei vielä "
+                         "tueta.")
+
     def mallitarkistus_esto(self) -> str | None:
         e = getattr(self, "malli_epaselva", None)
         if not e:
+            v = self.malli_vahvistettava()
+            if v:
+                # Mallin nimi näytetään erikseen: nimessä voi olla piste (ID. Buzz), joka katkaisisi käännöksen
+                return "Vahvista automaattisesti tunnistettu malli ennen mittausta."
             return None
         from . import polled  # noqa: PLC0415
         src = self.source
@@ -440,9 +473,14 @@ class App:
         if e.get("odottaa") or (src and not src.simulated and tunnisteet and
                                 any(sum((tilasto.get(c) or [0, 0])[:2]) < 2 for c in tunnisteet)):
             return "Akun kokoa tunnistetaan vielä autosta. Odota noin kaksi minuuttia ja aloita mittaus uudelleen."
+        if e.get("auto") and not e.get("vaihtoehdot"):
+            # Automaattinen tunnistus: alusta vastasi, mutta kennomäärä tai akun koko ei sovi yhteenkään tuettuun
+            # malliin (esimerkiksi saman merkin uusi malli). Mittausta ei tehdä väärän mallin tiedoilla.
+            return ("Auton akunhallinta vastasi, mutta tätä mallia tai vuosimallia ei vielä tueta. Mittausta ei voi "
+                    "aloittaa.")
         if e.get("vaihtoehdot"):
-            return ("Akun koko ei selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja valitse auto luettelosta: "
-                    + ", ".join(e["vaihtoehdot"]) + ".")
+            # Vaihtoehdot näytetään erikseen (mallitunnistus-tila), ei käännettävän lauseen sisällä
+            return "Akun koko ei selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja valitse auto luettelosta."
         return ("Autossa on {} kennoryhmää, eikä akun koko selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja "
                 "yhdistä uudelleen valitsemalla oikea akun koko.").format(e["kennot"])
 

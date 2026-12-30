@@ -345,6 +345,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
         if (!KOKEMUS_NIMI.test(nimi) || !x || typeof x !== 'object') continue;
         const luku = (y, max) => { const n = Number(y); return Number.isInteger(n) && n >= 0 && n <= max ? n : null; };
         kys[nimi] = { vastauksia: luku(x.vastauksia, 1e7), ei_vastausta: luku(x.ei_vastausta, 1e7), kielto: luku(x.kielto, 255), pituus: luku(x.pituus, 4096) };
+        // Automaattisen tunnistuksen näytevastaus (heksana, ei valmistenumeroa): tuntemattoman auton tuen rakentamiseen
+        if (typeof x.nayte === 'string' && /^[0-9A-F]{2,128}$/.test(x.nayte)) kys[nimi].nayte = x.nayte;
       }
     }
     rivi.kyselyt = kys;

@@ -381,7 +381,7 @@ def analyze_dc(meta: dict, chem_key: str | None = None) -> dict | None:
 # ----------------------------------------------------------------------
 # Itsepurkautuminen
 # ----------------------------------------------------------------------
-def analyze_self_discharge(meta: dict, chem: str) -> dict | None:
+def analyze_self_discharge(meta: dict, chem: str, resoluutio_mv: float | None = None) -> dict | None:
     m = meta.get("merkinnat", {})
     A, L = m.get("itse_alku"), m.get("itse_loppu")
     if not A or not L or not A.get("kennot") or not L.get("kennot"):
@@ -420,10 +420,15 @@ def analyze_self_discharge(meta: dict, chem: str) -> dict | None:
         se = math.sqrt(sd0 ** 2 / n0[k] + sd1 ** 2 / n1[k]) * 1000
         thr.append(max(lim, 4 * se * 24 / h))
     det = statistics.median(thr)
-    sig = [i for i, x in enumerate(rel24) if x is not None and x <= -thr[i]]
+    # Akunhallinta ilmoittaa jännitteen portain (MEB, Leaf ja Ariya 1 mV). Yhden portaan muutos voi syntyä pelkästä
+    # pyöristyksestä, joten vuodoksi tulkitaan vain yli portaan muutos. Siksi näillä merkeillä seisonta kestää
+    # vähintään 12 tuntia: yksi porras on silloin alle vuodon rajan, ja todellinen vuoto erottuu.
+    porras = (resoluutio_mv or 0.0) * 24 / h
+    sig = [i for i, x in enumerate(rel24) if x is not None and x <= -thr[i] and x < -porras * 1.05]
     out_list = sorted(({"nro": i + 1, "mv_vrk": rel24[i], "pct_vrk": rel24[i] / slope} for i in sig),
                       key=lambda d: d["mv_vrk"])
-    mild = [i for i, x in enumerate(rel24) if x is not None and x <= -max(lim / 2, thr[i] * 0.75)]
+    mild = [i for i, x in enumerate(rel24) if x is not None and x <= -max(lim / 2, thr[i] * 0.75)
+            and x < -porras * 1.05]
     if not mild:
         luokka = "Erinomainen"
     elif not sig:

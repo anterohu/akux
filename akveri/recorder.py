@@ -1187,6 +1187,14 @@ class Recorder:
                 halyta("Mittaus keskeytettiin", KESKEYTYS_SYY)
             self._finish(t)
 
+    def itsepurkaus_tunnit(self, s: dict) -> float:
+        """Itsepurkaustestin seisonnan kesto. Merkeillä, joiden kennojännite ilmoitetaan 1 mV:n portain (MEB, Leaf,
+        Ariya), seisonta kestää vähintään 12 tuntia: silloin yksi porras on alle vuodon rajan (0,3 %/vrk), ja todellinen
+        vuoto erottuu pyöristyksestä."""
+        from . import polled  # noqa: PLC0415
+        pm = polled.module(self.app.decoder.state.platform)
+        return max(float(s["itsepurkaus_tunnit"]), float(getattr(pm, "ITSEPURKAUS_MIN_H", 0) or 0))
+
     def keskeyta_varaustila(self, poikkeama: dict):
         """Auton ilmoittama varaustila ei vastaa kennojännitteitä (varaustila.py): mittaus päätetään heti, ettei väärä
         varaustila vääristä tulosta. Tulosta ei tehdä raportiksi, ja krediitit palautetaan (analysis.uskottavuus)."""
@@ -1481,7 +1489,7 @@ class Recorder:
             else:
                 self.charge_since = None
             a = self.marks.get("itse_alku") or {}
-            if t - a.get("t", t) >= s["itsepurkaus_tunnit"] * 3600 and resting:
+            if t - a.get("t", t) >= self.itsepurkaus_tunnit(s) * 3600 and resting:
                 self.brick_acc = {}
                 self.marks["itse_loppu_alku"] = t
                 self._set_phase("itse_loppu", t)
@@ -1857,7 +1865,7 @@ class Recorder:
                 out["lataus_kwh"] = self.e_in - a.get("e_in", self.e_in) if a else 0.0
             if self.vaihe == "odotus":
                 a = self.marks.get("itse_alku") or {}
-                total = s["itsepurkaus_tunnit"] * 3600
+                total = self.itsepurkaus_tunnit(s) * 3600
                 out["odotus_s"] = t - a.get("t", t)
                 out["odotus_tavoite_s"] = total
             if self.tyyppi == PIKA:

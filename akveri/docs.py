@@ -378,7 +378,10 @@ OHJE = [
             ("p", "<b>Itsepurkaustesti.</b> Aloita illalla. Auto lepää 30 minuuttia, minkä jälkeen ohjelma lukee "
                   "kaikkien kennoryhmien jännitteet. Valitse <b>Tallenna ja jatka myöhemmin</b>, sulje ohjelma ja anna auton "
                   "seistä yön yli. Aamulla herätä auto, kytke sovitin ja valitse <b>Jatka mittausta</b>. Älä aja tai lataa autoa "
-                  "seisonnan aikana. Testi vaatii, että akunhallinta ilmoittaa kennojännitteet 1 mV:n tarkkuudella."),
+                  "seisonnan aikana. Testi vaatii, että akunhallinta ilmoittaa kennojännitteet 1 mV:n tarkkuudella. "
+                  "Kun jännite ilmoitetaan 1 mV:n portain (Volkswagen-konsernin MEB-autot, Nissan Leaf ja Ariya), "
+                  "seisonta kestää vähintään 12 tuntia, jotta todellinen vuoto erottuu mittaustarkkuuden aiheuttamasta "
+                  "pyöristyksestä."),
             ("p", "<b>LFP-akut</b> (esimerkiksi osa Tesla Model 3- ja Model Y -malleista sekä MG4 ja MG ZS EV 51 kWh): "
                   "LFP-kennon lepojännite muuttuu keskimmäisillä varaustiloilla hyvin vähän. Tee itsepurkaustesti heti "
                   "täyteen latauksen jälkeen, yli 90 %:n varauksessa. Muuten raportti kertoo, ettei tulosta voitu mitata "
