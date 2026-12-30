@@ -25,7 +25,7 @@ import time
 _K = 0xCA000000                         # virtuaalitunnisteiden alue
 KESTO_S = 360.0
 MAX_OHJAINLAITTEET = 2
-NAYTE_MAX = 64
+NAYTE_MAX = 512
 
 # Ainoat sallitut komennot: 22 + kaksitavuinen tunniste, 01 + yksitavuinen tunniste, 09 02.
 _SALLITTU = re.compile(r"^(22[0-9A-F]{4}|01[0-9A-F]{2}|0902)$")
@@ -184,7 +184,7 @@ class Kartoitus:
 
     def kokemus(self, kayttaja: dict | None = None) -> dict:
         """Kehitysaineistoon lähetettävä tulos (ks. kokemukset)."""
-        from . import VERSIO, vin as vinmod  # noqa: PLC0415
+        from . import VERSIO, kokemukset, vin as vinmod  # noqa: PLC0415
         kyselyt = {}
         for cid, (hdr, cmd) in self.kyselyt.items():
             k = self.tilasto.get(cid) or [0, 0, 0, None]
@@ -203,7 +203,7 @@ class Kartoitus:
                 "malli_id": "", "merkki": str(k.get("merkki") or info.get("merkki") or "")[:40],
                 "malli": str(k.get("malli") or "")[:80],
                 "vuosimalli": k.get("vuosimalli") if isinstance(k.get("vuosimalli"), int) else info.get("vuosimalli"),
-                "vin_alku": vin[:8] if len(vin) == 17 else None,
+                "vin_alku": vin[:8] if len(vin) == 17 else None, "auto": kokemukset.auto_tunniste(vin),
                 "sovitin": str(self.info.get("sovitin") or "")[:60],
                 "sovitin_malli": str(self.info.get("malli") or "")[:20],
                 "yhteystapa": str(self.info.get("yhteystapa") or "")[:12],

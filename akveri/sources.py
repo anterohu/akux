@@ -16,6 +16,14 @@ SERIAL_FACTORY = None
 PORT_LISTER = None
 
 
+def yhteystapa(port) -> str:
+    """Lukulaitteen yhteystapa portin nimestä: ble, bluetooth tai usb (kehitysaineisto)."""
+    p = str(port or "")
+    if not p:
+        return ""
+    return "ble" if p.startswith("BLE: ") else ("bluetooth" if p.startswith("Bluetooth: ") or "Bluetooth" in p else "usb")
+
+
 class UnsupportedAdapter(Exception):
     """Sovitin vastaa, mutta sitä ei voi käyttää (ei vastaa ELM327- eikä STN-komentoihin)."""
 
@@ -213,9 +221,8 @@ class ObdLinkSource(Source):
 
     def _info(self, **lisa) -> dict:
         t = self.tunnistus or {}
-        p = str(self.port or "")
         # Yhteystapa kehitysaineistoon: millä yhteydellä mittaukset onnistuvat milläkin autolla
-        tapa = "ble" if p.startswith("BLE: ") else ("bluetooth" if p.startswith("Bluetooth: ") or "Bluetooth" in p else "usb")
+        tapa = yhteystapa(self.port)
         return {"sovitin": t.get("naytto") or "", "malli": t.get("avain"), "tuki": t.get("tuki"),
                 "perhe": t.get("perhe"), "piiri": t.get("piiri"), "varoitukset": t.get("varoitukset") or [],
                 "portti": self.port, "nopeus": self.baud, "yhteystapa": tapa, **lisa}

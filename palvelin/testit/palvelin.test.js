@@ -983,7 +983,8 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
   assert.deepEqual(ka.kayttajan_tiedot, { akku_kwh: 60.48, soc_naytto: 61, lisatiedot: 'x'.repeat(300) });
   const k = r.find(x => x.tila === 'estetty');
   assert.equal(k.vin_alku, 'WVGZZZE2');
-  for (const pois of ['vin', 'rekisteri', 'mittaaja', 'tili']) assert.equal(k[pois], undefined, pois);
+  for (const pois of ['vin', 'rekisteri', 'mittaaja']) assert.equal(k[pois], undefined, pois);
+  assert.match(k.tili, /^T[0-9A-Z]{12}$/, 'tili tulee tunnistuksesta (1.0.20)');
   assert.deepEqual(Object.keys(k.kyselyt), ['BMS 2250CE']);
   assert.equal(k.kyselyt['BMS 2250CE'].kielto, 49);
   assert.equal(k.kunto_saatu, false);
@@ -991,6 +992,50 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
   assert.equal(k.sovitin_malli, 'elm327'); assert.equal(k.sovitin_tuki, 'kokeellinen'); assert.equal(k.keskeytetty_sovitin, false);
   assert.deepEqual(k.laatu, { rivit: 5000, roska: 12, ylivuodot: 3, hv_hz: 0.42, kysely_ok_pct: 55, tila: 'heikko' });
   assert.match(k.kuukausi, /^\d{4}-\d{2}$/);
+});
+
+test('kehitysdata 1.0.20: aika, auton tunniste, tili, pitkät näytteet, väylän kartoitus ja tilin viimeisin käyttö', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const tili = (await pyynto('/api/v1/tili', { method: 'POST' })).d;
+  const pohja = { tila: 'kartoitus', mittaustyyppi: 'kartoitus', merkki: 'MG', malli: 'Marvel R', versio: '1.0.20', yhteystapa: 'bluetooth',
+    sovitin: 'Vgate vLinker FS (STN2120 v5.8.1)', aika: '2026-12-30T19:45Z', auto: '0123456789abcdef' };
+  const pitka = 'AB'.repeat(400);
+  assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...pohja, kyselyt: { '7E5 22B0ED': { vastauksia: 2, ei_vastausta: 0, kielto: 0, pituus: 400, nayte: pitka }, '7E5 22B0EC': { vastauksia: 1, nayte: 'AB'.repeat(513) } } } })).status, 200);
+  const vayla = [{ tunniste: '0x7ED', kpl: 40, taajuus_hz: 4.04, akku: true, vastaamatta: false, pituus: 7 }, { tunniste: 'paha', kpl: 1 }, { tunniste: '0x7EB', kpl: 0, taajuus_hz: 0, vastaamatta: true }];
+  assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...pohja, tila: 'vaylakartoitus', mittaustyyppi: 'vaylakartoitus', vayla, vayla_tulos: 'ok', aika: 'eilen', auto: 'EI-TIIVISTE' } })).status, 200);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const r = (await pyynto('/api/hallinta/kokemukset', h)).d.rivit;
+  const ka = r.find(x => x.tila === 'kartoitus'), va = r.find(x => x.tila === 'vaylakartoitus');
+  assert.equal(ka.aika, '2026-12-30T19:45Z'); assert.equal(ka.auto, '0123456789abcdef'); assert.equal(ka.tili, va.tili); assert.match(ka.tili, /^T[0-9A-Z]{12}$/);
+  assert.equal(ka.kyselyt['7E5 22B0ED'].nayte, pitka, 'koko 400 tavun vastaus');
+  assert.equal(ka.kyselyt['7E5 22B0EC'].nayte, undefined, 'yli 512 tavun näyte hylätään');
+  assert.equal(va.aika, undefined); assert.equal(va.auto, undefined, 'virheellinen aika ja tunniste karsitaan');
+  assert.deepEqual(va.vayla, [{ tunniste: '0x7ED', kpl: 40, taajuus_hz: 4, akku: true, vastaamatta: false, pituus: 7 }, { tunniste: '0x7EB', kpl: 0, taajuus_hz: 0, akku: false, vastaamatta: true }]);
+  assert.equal(va.vayla_tulos, 'ok');
+  // Tilit-näkymä: viimeisin käyttöpäivä, versio ja käyttökerrat
+  const tt = (await pyynto('/api/hallinta/tilit', h)).d.tilit.find(x => x.id === ka.tili);
+  assert.match(tt.nahty, /^\d{4}-\d\d-\d\d$/); assert.ok(tt.versio); assert.equal(tt.kayttokerrat, 2); assert.equal(tt.autot, 1);
+  // Kehitysnipun kuvaus mainitsee kartoitukset
+  const z = await pyynto('/api/hallinta/kehitysnippu', { ...h, raaka: true });
+  assert.equal(z.status, 200);
+});
+
+test('beta-testaaja käsin (1.0.20): lisäys, sama Google-tili vain kerran ja tarkistukset', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const post = (body) => pyynto('/api/hallinta/testaajat', { method: 'POST', ...h, body });
+  const r = await post({ nimi: 'Esa', sahkoposti: 'Esa@Example.com', auto: 'MG Marvel R 2022', lukulaite: 'vLinker FS', kieli: 'fi', muistiinpano: 'Facebook' });
+  assert.equal(r.status, 200); assert.equal(r.d.googleTili, 'esa@example.com'); assert.equal(r.d.tila, 'uusi'); assert.equal(r.d.kasin, true);
+  assert.equal((await post({ nimi: 'Esa 2', sahkoposti: 'toinen@example.com', googleTili: 'esa@example.com' })).status, 409, 'sama Google-tili');
+  assert.equal((await post({ nimi: '', sahkoposti: 'x@example.com' })).status, 400);
+  assert.equal((await post({ nimi: 'X', sahkoposti: 'ei-osoite' })).status, 400);
+  const en = await post({ nimi: 'Bob', sahkoposti: 'bob@example.com', googleTili: 'bob.g@gmail.com', kieli: 'xx' });
+  assert.equal(en.d.kieli, 'fi'); assert.equal(en.d.googleTili, 'bob.g@gmail.com');
+  const d = (await pyynto('/api/hallinta/testaajat', h)).d;
+  assert.equal(d.testaajat.length, 2);
+  assert.ok([401, 403].includes((await pyynto('/api/hallinta/testaajat', { method: 'POST', body: { nimi: 'X', sahkoposti: 'x@example.com' } })).status), 'vain kirjautuneelle');
 });
 
 test('ongelmailmoitus: kuvaus, vapaaehtoinen sähköposti ja mittaustiedosto näkyvät hallinnassa', async (t) => {
@@ -1485,7 +1530,7 @@ test('beta-testaajat 1.0.19: odottavat, valittujen vienti, oma ja yhteinen viest
   // Versiolle 1.0.18 muokattu ohjeviesti korvataan kerran uudella oletuksella (aiempi tallessa)
   const { pyynto, aika, palvelin } = await kaynnista(t, { asetuksia: { betaHaku: true, betaViestit: { fi: { otsikko: 'Vanha', teksti: 'Lisää ensin auto {linkki}' } } } });
   const a = palvelin.varasto.get('asetukset');
-  assert.equal(a.betaViestitVersio, 19); assert.deepEqual(a.betaViestit, {}); assert.equal(a.betaViestitAiemmat.fi.otsikko, 'Vanha');
+  assert.equal(a.betaViestitVersio, 20); assert.deepEqual(a.betaViestit, {}); assert.equal(a.betaViestitAiemmat.fi.otsikko, 'Vanha');
   const s = await kirjauduHallintaan(pyynto, aika);
   const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
   const post = (p, body) => pyynto('/api/hallinta' + p, { method: 'POST', ...h, body: body || {} });

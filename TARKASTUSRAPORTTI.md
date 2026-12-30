@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.19 · **Päivitetty:** 30.12.2026
+**Versio:** 1.0.20 (kehityshaara) · **Päivitetty:** 30.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -87,6 +87,21 @@ Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi 
 **Sovelluksen suojaus.** Julkaisuversion Android-koodi sekoitetaan ja käyttämätön koodi poistetaan (R8). AKVERIn oma koodi ja Pythonin silta säilytetään nimineen, joten toiminta ei muutu. Pythonin mittauskoodi toimitetaan käännettynä (.pyc), ei luettavana lähdekoodina. Käyttöehdoissa kielletään takaisinmallinnus, purkaminen ja kopioiminen. Koonti varmistuu CI:n Android-käännöksessä.
 
 **Hallinta: beta-testaajat.** Tiivis rivilista, valinnat ja suodatus, valittujen Google-tilit Play Consoleen (merkintä muistetaan ja voidaan poistaa), odottavat testaajat (ei viedä Play Consoleen), oma viesti kenelle tahansa ja yhteinen viesti valituille, jokaiselle omalla kielellä, valmiit pohjat kolmella kielellä, testiviesti itselle ja vastaanottajat kielittäin. Lähetys estetään, jos jonkun vastaanottajan kielellä ei ole tekstiä. Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi teksti jää tallteen.
+
+---
+
+## 2 004. Versio 1.0.20 (kehityshaara)
+
+**Ensimmäinen beta-testaajan kartoitus.** MG Marvel R 2022 (70 kWh, Performance AWD) kartoitettiin 1.0.19:llä Vgate vLinker FS -lukijalla Bluetoothin kautta. Kaikki 145 lähetettyä kyselyä olivat lukukyselyjä, ja akunhallinta (7E5) vastasi samoihin kyselyihin samoilla skaalauksilla kuin MG ZS EV. Lohkojen ääriarvot täsmäävät akunhallinnan omiin korkeimpaan ja matalimpaan kennojännitteeseen 1 mV:n tarkkuudella, ja akun jännitteen suhde kennojännitteeseen vastaa 96 sarjakennoa. Marvel R lisättiin kokeellisena omalla kyselyryhmällä (12 lohkoa). Testi käyttää kartoituksen vastauksia sellaisinaan. Mittaus, mittarilukema ja näytön varaustilan alue varmistuvat oikealla autolla.
+
+**Löydökset kehitysaineistosta.**
+- 1.0.18-testaajien viisi epäonnistunutta automaattista tunnistusta eivät sisältäneet yhtään kyselyä eikä lukulaitteen tietoja: lukulaite ei avannut yhteyttä, mutta syyksi kirjattiin "Autoa ei tunnistettu" ja käyttäjälle näytettiin sama viesti. Nyt tunnistus kirjaa lukulaitteen virheen, yhteystavan ja nimen (Bluetooth-laiteosoite poistettuna), ja käyttäjälle kerrotaan, ettei lukulaitteeseen saatu yhteyttä.
+- Kartoituksen pitkät vastaukset (400 tavua) katkesivat 64 tavuun. Näytteet tallentuvat nyt 512 tavuun asti sekä sovelluksessa että palvelimella.
+- Väylän kartoituksen tulos näkyi vain näytöllä. Se tallentuu nyt kehitysaineistoon.
+
+**Käyttökertojen yhdistäminen.** Jokaisessa kokemuksessa on aika minuutin tarkkuudella ja auton pseudonyymi tunniste (SHA-256-tiiviste valmistenumerosta, 16 merkkiä), ja palvelin liittää riviin sovelluksen tilin. Näin saman auton ja saman laitteen käyttökerrat voidaan yhdistää. Aineisto on pseudonymisoitua: tietosuojaseloste (fi/en/sv) ja sovelluksen tekstit päivitettiin, eikä tekstissä enää sanota aineistoa anonyymiksi. Tiliin ei liity nimeä eikä sähköpostia. Ehtojen voimassaolopäivä päivitetään julkaisupäivään.
+
+**Hallinta.** Tilit-näkymässä on viimeisin käyttöpäivä, sovelluksen versio, käyttökerrat ja autojen määrä. Tieto päivittyy tunnistuksen yhteydessä vain, kun päivä tai versio muuttuu. Kehitys-näkymässä on viimeisimmät käyttökerrat. Beta-testaajan voi lisätä käsin. Ohjeviestiin tuli kappale auton kartoituksesta, ja hallinnassa muokattu vanha teksti siirretään kerran talteen.
 
 ---
 

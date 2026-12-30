@@ -496,7 +496,7 @@ views.yleiskuva = {
               <button class="btn" id="bRefresh">Päivitä portit</button></div>
             <details class="kartoitus" id="kartoitus" style="margin-top:12px"><summary>Autoa ei vielä tueta? Kartoita auto</summary>
               <p class="small">Kartoitus selvittää, mitä tietoja autosi ilmoittaa, jotta autosi tuki voidaan rakentaa. AKVERI lähettää autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia. Kartoitus kestää enintään kuusi minuuttia. Auton on oltava käynnistettynä (virta päällä) ja paikallaan.</p>
-              <p class="small muted">Tulokset lähetetään kehitykseen ilman tunnisteita: valmistenumerosta vain 8 ensimmäistä merkkiä. Lopuksi voit kertoa auton merkin, mallin ja akun koon.</p>
+              <p class="small muted">Tulokset lähetetään kehitykseen ilman valmistenumeroa: siitä tallennetaan vain 8 ensimmäistä merkkiä. Lopuksi voit kertoa auton merkin, mallin ja akun koon.</p>
               <div class="row"><button class="btn" id="bKartoita" ${opts ? "" : "disabled"}>Kartoita auto</button></div>
               <div id="kartoitusTila" class="small" style="margin-top:8px"></div>
             </details>
@@ -576,7 +576,7 @@ views.yleiskuva = {
         $("#bKartOhita").onclick = () => tallenna({});
       };
       if ($("#bKartoita")) $("#bKartoita").onclick = async () => {
-        if (!(await kysy("Kartoitus lähettää autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia. Auton on oltava käynnistettynä ja paikallaan, ja kartoitus kestää enintään kuusi minuuttia. Tulokset lähetetään kehitykseen ilman tunnisteita. Aloitetaanko?", { ok: "Aloita kartoitus" }))) return;
+        if (!(await kysy("Kartoitus lähettää autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia. Auton on oltava käynnistettynä ja paikallaan, ja kartoitus kestää enintään kuusi minuuttia. Tulokset lähetetään kehitykseen ilman valmistenumeroa. Aloitetaanko?", { ok: "Aloita kartoitus" }))) return;
         act(() => api("/api/autokartoitus", { method: "POST", body: { suostumus: true, portti: $("#port").value } }), "Kartoitus aloitettu").then(() => setTimeout(kartoitusTila, 1000));
       };
       kartoitusTila();
@@ -2055,7 +2055,7 @@ function naytaEhdot() {
     <p class="small">${ehtolinkki("ehdot", "Käyttöehdot")} · ${ehtolinkki("tietosuoja", "Tietosuojaseloste")}</p>
     <ul class="small">
       <li>Rekisteröidyn raportin tiedot tallennetaan akveri.fi-palveluun, jotta raportin aitouden voi tarkistaa.</li>
-      <li>Mittauksista tallennetaan anonyymia aineistoa ohjelmiston kehittämiseen: mittaustulokset, mittauskäyrät, kennoryhmien jännitteet ja tiedot siitä, mihin auto vastasi. Aineistossa ei ole valmistenumeroa, rekisterinumeroa, nimiä eikä tarkkaa aikaa.</li>
+      <li>Mittauksista tallennetaan anonyymia aineistoa ohjelmiston kehittämiseen: mittaustulokset, mittauskäyrät, kennoryhmien jännitteet ja tiedot siitä, mihin auto vastasi. Aineistossa ei ole valmistenumeroa, rekisterinumeroa eikä nimiä. Tiedot siitä, mihin auto vastasi, liitetään sovelluksen tiliin ja aikaan, jotta saman auton käyttökerrat voidaan yhdistää.</li>
       <li>Jos mittaat muun kuin oman autosi, varmista, että sinulla on omistajan lupa.</li>
     </ul>
     <div class="valinta" style="margin:14px 0"><label class="check"><input type="checkbox" id="eKehitys"><span><b>Lähetä mittaustiedostot kehitykseen (vapaaehtoinen)</b><span class="small muted">${KEHITYSDATA_SELITE}</span></span></label></div>

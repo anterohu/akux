@@ -208,11 +208,26 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       viimeisinVarmuuskopio: varmuus, versio: env.AKVERI_VERSIO || ''
     };
   }
-  function tiliRivi(t) { return { id: t.id, luotu: t.luotu, suljettu: !!t.suljettu, testitili: !!t.testitili, saldo: varasto.saldo(t.id), muistiinpano: t.muistiinpano || '' }; }
+  function tiliRivi(t, kaytto) {
+    return { id: t.id, luotu: t.luotu, suljettu: !!t.suljettu, testitili: !!t.testitili, saldo: varasto.saldo(t.id), muistiinpano: t.muistiinpano || '',
+      nahty: t.nahty || '', versio: t.versio || '', ...(kaytto ? { kayttokerrat: (kaytto[t.id] || {}).n || 0, autot: (kaytto[t.id] || {}).autot ? kaytto[t.id].autot.size : 0 } : {}) };
+  }
+  // Käyttökerrat tileittäin kehitysaineiston riveistä (mittaukset, yhteydet, tunnistukset ja kartoitukset)
+  function kayttoTileittain() {
+    const k = {};
+    for (const r of (sovellus && sovellus.kokemukset ? sovellus.kokemukset() : [])) {
+      if (!r || !r.tili) continue;
+      const x = k[r.tili] || (k[r.tili] = { n: 0, autot: new Set() });
+      x.n++;
+      if (r.auto) x.autot.add(r.auto);
+    }
+    return k;
+  }
   function tilit(kysely) {
     const haku = String(kysely.get('haku') || '').toUpperCase().replace(/[\s-]/g, '');
+    const kaytto = kayttoTileittain();
     return Object.values(varasto.get('tilit')).filter(t => !haku || t.id.includes(haku) || String(t.muistiinpano || '').toUpperCase().includes(haku))
-      .sort((a, b) => String(b.luotu).localeCompare(String(a.luotu))).slice(0, 200).map(tiliRivi);
+      .sort((a, b) => String(b.nahty || b.luotu).localeCompare(String(a.nahty || a.luotu))).slice(0, 200).map(t => tiliRivi(t, kaytto));
   }
   function haeTili(id) { const t = varasto.get('tilit')[String(id).toUpperCase()]; if (!t) throw new Virhe('Tiliä ei löydy.', 404); return t; }
   function testiRivi(t) { return { ...t, tunnusNaytto: muotoileTunnus(t.tunnus), allekirjoitus: undefined }; }
@@ -691,6 +706,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (p === '/asiakkaat' && req.method === 'GET') return json(res, 200, asiakkaat());
       // Beta-testaajat
       if (p === '/testaajat' && req.method === 'GET') return json(res, 200, testaajat.lista());
+      if (p === '/testaajat' && req.method === 'POST') return json(res, 200, testaajat.lisaaKasin(body || {}));
       if (p === '/testaajat/google' && req.method === 'GET') return json(res, 200, { tilit: testaajat.googleTilit(kysely.get('vain') || '', kysely.get('idt') || '') });
       if (p === '/testaajat/viesti' && req.method === 'POST') return json(res, 200, await testaajat.lahetaViesti(body || {}));
       if (p === '/testaajat/esikatselu' && req.method === 'POST') return json(res, 200, testaajat.viestinEsikatselu((body || {}).idt));

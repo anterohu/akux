@@ -5,6 +5,8 @@
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   function el(nimi, teksti, luokka) { var e = document.createElement(nimi); if (teksti !== undefined && teksti !== null) e.textContent = String(teksti); if (luokka) e.className = luokka; return e; }
   function tyhjenna(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
+  var KOKEMUSTILAT = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty', yhteys: 'yhteys ilman mittausta', kartoitus: 'auton kartoitus', vaylakartoitus: 'väylän kartoitus' };
+  function paiva(p) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(p || '')); return m ? Number(m[3]) + '.' + Number(m[2]) + '.' + m[1] : String(p || ''); }
   function aika(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('fi-FI') + ' ' + d.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' }); }
   function koko(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mt' : Math.max(1, Math.round(n / 1024)) + ' kt'; }
   function tunnus(t) { return t ? t.slice(0, 2) + '-' + t.slice(2, 7) + '-' + t.slice(7) : ''; }
@@ -523,6 +525,15 @@
     api('/testaajat/viestipohja', { method: 'PUT', body: body }).then(function (d) { bt.viestipohjat = d.viestipohjat; naytaBetaviesti(); ilmoita('Viesti tallennettu.', true); }).catch(virhe());
   }
   function alustaTestaajat() {
+    $('#bt-kasin-lomake').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var arvo = function (id) { return $(id).value.trim(); };
+      api('/testaajat', { method: 'POST', body: { nimi: arvo('#btk-nimi'), sahkoposti: arvo('#btk-sahkoposti'), googleTili: arvo('#btk-google'), auto: arvo('#btk-auto'),
+        lukulaite: arvo('#btk-lukulaite'), maa: arvo('#btk-maa'), kieli: $('#btk-kieli').value, muistiinpano: arvo('#btk-muistiinpano') } }).then(function (d) {
+        ilmoita('Testaaja ' + d.nimi + ' lisätty. Lisää Google-tili Play Consoleen ja lähetä ohjeet.', true);
+        $('#bt-kasin-lomake').reset(); haeTestaajat();
+      }).catch(virhe());
+    });
     $('#bt-siirra').addEventListener('click', function () { api('/testaajat/siirra', { method: 'POST' }).then(function (d) { ilmoita('Ilmoittautumisia siirretty: ' + d.siirretty + '.', true); haeTestaajat(); }).catch(virhe()); });
     $('#bt-kopioi').addEventListener('click', function () {
       api('/testaajat/google?vain=uudet').then(function (d) {
@@ -614,8 +625,19 @@
     tietosuoja: function () { tyhjenna($('#palautetaulu')); },
     kehitys: function () {
       api('/kokemukset').then(function (d) {
-        $('#kokemus-maara').textContent = 'Mittauksia ' + d.rivit.length + '.';
-        var TILA = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty', yhteys: 'yhteys ilman mittausta' };
+        $('#kokemus-maara').textContent = 'Käyttökertoja ' + d.rivit.length + '.';
+        var TILA = KOKEMUSTILAT;
+        // Viimeisimmät käyttökerrat (rivit, joilla on aika; uusin ensin)
+        var ajalliset = d.rivit.filter(function (r) { return r.aika; }).sort(function (a, b) { return String(b.aika).localeCompare(String(a.aika)); }).slice(0, 50);
+        taulu($('#kayttotaulu'), ['Aika', 'Mitä', 'Auto', 'Lukulaite', 'Tili', 'Lisätieto'], ajalliset, function (r) {
+          var tr = el('tr'); solu(tr, aika(String(r.aika).replace('Z', ':00Z')));
+          solu(tr, (TILA[r.tila] || r.tila) + (r.mittaustyyppi && r.mittaustyyppi !== r.tila ? ' · ' + r.mittaustyyppi : '') + ' · ' + (r.versio || ''));
+          solu(tr, [r.merkki, r.malli, r.vuosimalli].filter(Boolean).join(' ') || (r.vin_alku || '–'));
+          solu(tr, [r.sovitin || r.sovitin_malli, YHTEYS[r.yhteystapa]].filter(Boolean).join(' · ') || '–');
+          solu(tr, r.tili || '–', 'tunnus');
+          solu(tr, r.syy || (r.tila === 'kartoitus' ? Object.keys(r.kyselyt || {}).length + ' kyselyä' : r.tila === 'vaylakartoitus' ? (r.vayla || []).length + ' viestityyppiä' : '') || '–');
+          return tr;
+        });
         taulu($('#kokemustaulu'), ['Merkki', 'Malli', 'Valmistenumeron alku', '#Mittauksia', 'Lopputulokset', '#Kunto saatu', '#Mittarilukema autosta', 'Kennoryhmiä autossa', 'Varaustilan ero levossa', 'Ei vastausta'], kokemusmallit(d.rivit), function (m) {
           var tr = el('tr'); solu(tr, m.merkki); solu(tr, m.malli); solu(tr, Object.keys(m.vin).join(', ') || '–');
           solu(tr, String(m.n), 'luku');
@@ -630,7 +652,7 @@
         });
       }).catch(virhe());
       api('/kokemukset').then(function (d) {
-        var TILA2 = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty', yhteys: 'yhteys ilman mittausta' };
+        var TILA2 = KOKEMUSTILAT;
         taulu($('#sovitintaulu'), ['Lukulaite', 'Yhteys', 'Tuki', 'Alusta', 'Merkki', '#Mittauksia', 'Lopputulokset', '#Laatuseula esti', '#Keskeytetty sovittimen takia', '#Virtatiedot Hz (pienin)', '#Ylivuodot', 'Rikkinäiset rivit'], sovitinkokemukset(d.rivit), function (m) {
           var tr = el('tr'); solu(tr, m.sovitin); solu(tr, m.yhteystapa); solu(tr, m.tuki || '–'); solu(tr, m.alusta); solu(tr, m.merkki);
           solu(tr, String(m.n), 'luku');
@@ -757,8 +779,10 @@
 
   function haeTilit(haku) {
     api('/tilit?haku=' + encodeURIComponent(haku)).then(function (d) {
-      taulu($('#tilitaulu'), HYLLY ? ['Tili', 'Luotu', 'Muistiinpano', 'Tila', ''] : ['Tili', 'Luotu', '#Saldo', 'Muistiinpano', 'Tila', ''], d.tilit, function (t) {
-        var tr = el('tr'); solu(tr, t.id, 'tunnus'); solu(tr, aika(t.luotu)); if (!HYLLY) solu(tr, t.saldo, 'luku'); solu(tr, t.muistiinpano); solu(tr, (t.suljettu ? 'Suljettu' : 'Käytössä') + (t.testitili ? ' · testitili' : ''));
+      taulu($('#tilitaulu'), HYLLY ? ['Tili', 'Viimeksi käytetty', 'Muistiinpano', 'Tila ja käyttö', ''] : ['Tili', 'Viimeksi käytetty', '#Saldo', 'Muistiinpano', 'Tila ja käyttö', ''], d.tilit, function (t) {
+        var tr = el('tr'); solu(tr, t.id, 'tunnus'); solu(tr, t.nahty ? paiva(t.nahty) : 'luotu ' + aika(t.luotu)); if (!HYLLY) solu(tr, t.saldo, 'luku'); solu(tr, t.muistiinpano);
+        solu(tr, (t.suljettu ? 'Suljettu' : 'Käytössä') + (t.testitili ? ' · testitili' : '') + (t.versio ? ' · versio ' + t.versio : '') +
+          ' · ' + (t.kayttokerrat || 0) + (t.kayttokerrat === 1 ? ' käyttökerta' : ' käyttökertaa') + (t.autot ? ', ' + t.autot + (t.autot === 1 ? ' auto' : ' autoa') : ''));
         solu(tr, '').appendChild(nappi('Avaa', function () { avaaTili(t.id); })); return tr;
       });
     }).catch(virhe());

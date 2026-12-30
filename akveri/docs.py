@@ -80,7 +80,7 @@ OHJE = [
                 "<b>Kartoita auto:</b> jos autoasi ei vielä tueta, valitse yhdistämisen kohdasta Kartoita auto. AKVERI lähettää "
                 "autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia, ja selvittää, mitä tietoja auto ilmoittaa. "
                 "Kartoitus kestää enintään kuusi minuuttia, ja auton on oltava käynnistettynä ja paikallaan. Lopuksi voit "
-                "kertoa auton merkin, mallin ja akun koon. Tulokset lähetetään kehitykseen ilman tunnisteita, ja niiden avulla "
+                "kertoa auton merkin, mallin ja akun koon. Tulokset lähetetään kehitykseen ilman valmistenumeroa, ja niiden avulla "
                 "autosi tuki voidaan rakentaa.",
             ]),
             ("ol", [
@@ -196,11 +196,11 @@ OHJE = [
                 "Akkukoot: 45, 52, 58, 59, 77, 79 ja 86 kWh (nettokapasiteetti). LFP-akussa (Škoda Elroq 60, "
                 "2026 alkaen) varaustilaa ei voi päätellä lepojännitteestä, kuten muissakaan LFP-akuissa.",
             ]),
-            ("p", "<b>MG (MG4 Electric, MG5 Electric ja MG ZS EV)</b>"),
+            ("p", "<b>MG (MG4 Electric, MG5 Electric, MG ZS EV ja MG Marvel R)</b>"),
             ("ul", [
-                "Tuetut mallit: MG4 Electric 51, 64 ja 77 kWh, MG5 Electric 50,3 ja 61,1 kWh sekä MG ZS EV 44,5 kWh "
-                "(2019–2021), 51 kWh ja 72,6 kWh (2022 alkaen). Muita MG-malleja (esimerkiksi Marvel R ja MG S5) ei "
-                "vielä tueta.",
+                "Tuetut mallit: MG4 Electric 51, 64 ja 77 kWh, MG5 Electric 50,3 ja 61,1 kWh, MG ZS EV 44,5 kWh "
+                "(2019–2021), 51 kWh ja 72,6 kWh (2022 alkaen) sekä MG Marvel R 70 kWh (2021–2025, kokeellinen). "
+                "Muita MG-malleja (esimerkiksi MG S5) ei vielä tueta.",
                 "Akunhallinta ilmoittaa kennojännitteet lohkoittain: kunkin lohkon matalimman ja korkeimman kennon "
                 "jännitteen. Raportissa on lohkojen ääriarvot, ja jännite-ero on koko akun korkeimman ja matalimman "
                 "kennon erotus.",

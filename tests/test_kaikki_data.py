@@ -1,0 +1,107 @@
+"""Kaikki data kehitykseen (1.0.20): jokaisessa kokemuksessa aika ja auton pseudonyymi tunniste, tunnistuksen
+lukulaitevirheen oikea syy, yhteystapa ja lukulaitteen nimi myös silloin, kun lukulaite ei avannut yhteyttä,
+kartoituksen koko vastaukset ja väylän kartoituksen tallennus."""
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ.setdefault("AKVERI_MITTAUSKANSIO", tempfile.mkdtemp(prefix="akveri-testi-"))
+
+from akveri import kartoitus, kokemukset, sources, tunnistus  # noqa: E402
+
+VIN = "LSJE24096NZ123456"
+
+
+def _app():
+    return SimpleNamespace(storage=SimpleNamespace(dir=tempfile.mkdtemp(prefix="akveri-kok-")))
+
+
+def _jono(app):
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(kokemukset._kansio(app.storage).glob("*.json"))]
+
+
+def test_auton_tunniste_on_vakaa_eika_paljasta_valmistenumeroa():
+    a = kokemukset.auto_tunniste(VIN)
+    assert a == kokemukset.auto_tunniste(VIN.lower()) and len(a) == 16 and all(c in "0123456789abcdef" for c in a)
+    assert VIN[:8].lower() not in a and kokemukset.auto_tunniste("LSJE2409") is None and kokemukset.auto_tunniste("") is None
+    assert kokemukset.auto_tunniste("LSJE24096NZ123457") != a
+
+
+def test_lukulaitteen_nimesta_poistetaan_laiteosoite():
+    assert kokemukset.laitenimi("Veepeak OBDCheck BLE (AA:BB:CC:DD:EE:FF)") == "Veepeak OBDCheck BLE"
+    assert kokemukset.laitenimi("BLE: IOS-Vlink 00:1A:7D:DA:71:13") == "BLE: IOS-Vlink"
+    assert sources.yhteystapa("BLE: Veepeak") == "ble" and sources.yhteystapa("Bluetooth: OBDII") == "bluetooth"
+    assert sources.yhteystapa("/dev/ttyUSB0") == "usb" and sources.yhteystapa("") == ""
+
+
+def test_tunnistus_kun_lukulaite_ei_avannut_yhteytta():
+    """1.0.18-testaajien rivit olivat tyhjiä: syy oli "Autoa ei tunnistettu", vaikka lukulaite ei avannut yhteyttä."""
+    app = _app()
+    tulos = {"alusta": None, "merkki": None, "vin": None, "ehdokkaat": [], "tukematon": None, "kyselyt": {},
+             "naytteet": {}, "sovitin": {}, "virhe": "Bluetooth-yhteys lukulaitteeseen ei auennut.",
+             "portti": "BLE: Veepeak OBDCheck BLE+ (AA:BB:CC:DD:EE:FF)", "laitenimi": "Veepeak OBDCheck BLE+ (AA:BB:CC:DD:EE:FF)"}
+    assert not kokemukset.ehti_autoon(tulos)
+    kokemukset.tallenna_tunnistus(app, tulos)
+    k = _jono(app)[0]
+    assert k["tila"] == "estetty" and k["mittaustyyppi"] == "tunnistus"
+    assert k["syy"].startswith("Lukulaitteeseen ei saatu yhteyttä.") and "ei auennut" in k["syy"]
+    assert k["yhteystapa"] == "ble" and k["sovitin"] == "Veepeak OBDCheck BLE+" and ":" not in k["sovitin"]
+    assert k["aika"].endswith("Z") and len(k["aika"]) == 17 and k["auto"] is None
+
+
+def test_tunnistus_kun_auto_vastasi_mutta_ei_tunnistunut():
+    app = _app()
+    tulos = {"alusta": None, "merkki": "MG", "vin": VIN, "ehdokkaat": [], "tukematon": None,
+             "kyselyt": {hex(tunnistus.K_MG_7E5): [0, 2, 0, None]}, "naytteet": {},
+             "sovitin": {"sovitin": "Vgate vLinker FS (STN2120 v5.8.1)", "malli": "vlinker-fs", "yhteystapa": "bluetooth"},
+             "virhe": "", "portti": "Bluetooth: vLinker FS", "laitenimi": "vLinker FS"}
+    assert kokemukset.ehti_autoon(tulos)
+    kokemukset.tallenna_tunnistus(app, tulos)
+    k = _jono(app)[0]
+    assert k["syy"] == "Autoa ei tunnistettu automaattisesti." and k["yhteystapa"] == "bluetooth"
+    assert k["auto"] == kokemukset.auto_tunniste(VIN) and k["vin_alku"] == VIN[:8] and VIN not in json.dumps(k)
+
+
+def test_kartoitus_tallentaa_pitkat_vastaukset_kokonaan():
+    assert kartoitus.NAYTE_MAX >= 400 and tunnistus.NAYTE_MAX >= 400
+    k = kartoitus.Kartoitus("COM9", lahde=SimpleNamespace(), kesto_s=1)
+    k.vin = VIN
+    k.info = {"sovitin": "Vgate vLinker FS", "yhteystapa": "bluetooth"}
+    cid = kartoitus._K + 1
+    k.kyselyt = {cid: ("7E5", "22B0ED")}
+    k.tilasto = {cid: [2, 0, 400, None]}
+    data = bytes(range(256)) + bytes(144)
+    k.naytteet[cid] = data[:kartoitus.NAYTE_MAX].hex().upper()
+    r = k.kokemus({"merkki": "MG", "malli": "Marvel R"})
+    assert len(bytes.fromhex(r["kyselyt"]["7E5 22B0ED"]["nayte"])) == 400
+    assert r["auto"] == kokemukset.auto_tunniste(VIN) and VIN not in json.dumps(r)
+
+
+def test_vaylan_kartoitus_tallentuu():
+    app = _app()
+    src = SimpleNamespace(simulated=False, info={"sovitin": "OBDLink EX", "yhteystapa": "usb"}, port="/dev/ttyUSB0",
+                          laitenimi="OBDLink EX", kyselytilasto=None)
+    dec = SimpleNamespace(state=SimpleNamespace(platform="m3", vin=VIN, nfp_kwh=None, odometer_km=None, brick_count=0, bricks={}),
+                          counts=lambda: {}, total_frames=1234, hylatyt={})
+    app.source, app.decoder = src, dec
+    app.storage.vehicle = lambda _i: None
+    app.laatu = None
+    app.recorder = SimpleNamespace(marks={})
+    rivit = [{"tunniste": "0x352", "kpl": 26, "taajuus_hz": 2.6, "akku": True, "kuvaus": "x"},
+             {"tunniste": "0x105", "kpl": 0, "taajuus_hz": 0.0, "vastaamatta": True}]
+    kokemukset.tallenna_vayla(app, rivit, "ok", "Liitäntä välittää akun tiedot.")
+    k = _jono(app)[0]
+    assert k["tila"] == "vaylakartoitus" and k["vayla_tulos"] == "ok" and k["syy"] == "Liitäntä välittää akun tiedot."
+    assert k["vayla"][0] == {"tunniste": "0x352", "kpl": 26, "taajuus_hz": 2.6, "akku": True, "vastaamatta": False}
+    assert k["vayla"][1]["vastaamatta"] is True and k["auto"] == kokemukset.auto_tunniste(VIN) and k["aika"]
+
+
+if __name__ == "__main__":
+    for nimi, f in list(globals().items()):
+        if nimi.startswith("test_") and callable(f):
+            f()
+    print("OK")

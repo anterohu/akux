@@ -2290,6 +2290,32 @@
       "tuki": "kokeellinen"
     },
     {
+      "id": "mg-marvel-r-70",
+      "merkki": "MG",
+      "nimi": "MG Marvel R 70 kWh",
+      "malli_koodi": "",
+      "vuodet": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "tehtaat": [],
+      "veto": [],
+      "kemia": "NMC",
+      "kennovalmistaja": null,
+      "sarjakennot": null,
+      "viite_kwh": 70.0,
+      "takuu": "mg",
+      "alusta": "mg",
+      "kyselyryhma": "mg-marvel",
+      "kennotyyppi": "NMC",
+      "kyselyt_varmistettu": true,
+      "akku_lyhyt": "70 kWh",
+      "tuki": "kokeellinen"
+    },
+    {
       "id": "kia-ev3-81",
       "merkki": "Kia",
       "nimi": "Kia EV3 81,4 kWh",

@@ -446,6 +446,11 @@ class Api:
             verdict = ("rajattu", "Liitäntä välittää vain muutaman tiedon, kuten nopeuden ja virtatilan, mutta ei akun tietoja. "
                        "Kytke sovitin auton diagnostiikkaliittimeen mallille sopivalla välikaapelilla. "
                        + self._guide_text())
+        if not running and not sc.get("tallennettu") and not src.simulated:
+            # Väylän kartoituksen tulos kehitysaineistoon kerran, kun kuuntelu on päättynyt
+            sc["tallennettu"] = True
+            from . import kokemukset  # noqa: PLC0415
+            kokemukset.tallenna_vayla(self.app, rows, verdict[0], verdict[1])
         return {"tila": "kaynnissa" if running else "valmis", "jaljella_s": max(0, round(sc["kesto"] - (time.time() - sc["seinakello"]))),
                 "viestit": rows, "lajeja": len(rows), "arvio": verdict[0], "teksti": verdict[1]}
 

@@ -3,16 +3,46 @@
 Kokemus tallennetaan jokaisesta oikean auton mittauksesta lopputuloksesta riippumatta (valmis, hylätty, keskeytetty)
 ja myös silloin, kun mittausta ei voitu aloittaa (estetty) tai yhteys suljettiin aloittamatta mittausta (yhteys). Tiedot lähetetään, kun verkkoyhteys on käytettävissä.
 Tunnisteita ei lähetetä: valmistenumerosta vain 8 ensimmäistä merkkiä (valmistaja ja mallikoodi), ei rekisterinumeroa,
-mittaajaa, raporttia eikä tarkkaa aikaa.
+mittaajaa eikä raporttia. Jokaisessa kokemuksessa on aika (minuutin tarkkuudella) ja auton pseudonyymi tunniste
+(valmistenumerosta laskettu tiiviste, josta valmistenumeroa ei saa takaisin), jotta saman auton ja saman laitteen
+käyttökerrat voidaan yhdistää kehityksessä. Palvelin liittää riviin sovelluksen tilin, jolta kokemus lähetettiin.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import time
 from pathlib import Path
 
 from . import VERSIO, polled, profiles
 from .decoder import kuvaus
+
+
+_MAC = re.compile(r"\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b")     # Bluetooth-laiteosoite ei lähde kehitykseen
+
+
+def auto_tunniste(vin: str | None) -> str | None:
+    """Auton pseudonyymi tunniste: tiiviste valmistenumerosta (16 heksamerkkiä). Valmistenumeroa ei saa takaisin."""
+    v = (vin or "").strip().upper()
+    if len(v) != 17:
+        return None
+    return hashlib.sha256(("akveri-auto-1:" + v).encode("ascii", "ignore")).hexdigest()[:16]
+
+
+def laitenimi(nimi) -> str:
+    """Lukulaitteen nimi kehitysaineistoon ilman Bluetooth-laiteosoitetta."""
+    return re.sub(r"\s*[(\[]\s*[)\]]", "", _MAC.sub("", str(nimi or ""))).strip(" -:")[:60]
+
+
+def _aika() -> str:
+    return time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
+
+
+def _kirjoita(storage, k: dict) -> None:
+    """Kokemus jonoon lähetettäväksi. Aika lisätään, jos sitä ei ole."""
+    k.setdefault("aika", _aika())
+    (_kansio(storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
 
 
 def _kansio(storage) -> Path:
@@ -56,12 +86,14 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
         "merkki": (v or {}).get("merkki") or _merkki_vinista(vin), "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
         "vuosimalli": int(vm) if str(vm or "").isdigit() else None,
         "vin_alku": vin[:8] if len(vin) == 17 else None,
-        "sovitin": str((src.info or {}).get("sovitin") or "")[:60],
+        "auto": auto_tunniste(vin),
+        # Jos lukulaite ei avannut yhteyttä, sen tiedot saadaan portin nimestä
+        "sovitin": str((src.info or {}).get("sovitin") or laitenimi(getattr(src, "laitenimi", None) or "") or "")[:60],
         # Lukulaite ja tiedonsiirron laatu: kehitys näkee, millä lukulaitteilla mittaukset onnistuvat
         "sovitin_malli": str((src.info or {}).get("malli") or "")[:20],
         "sovitin_tuki": str((src.info or {}).get("tuki") or "")[:12],
         "sovitin_perhe": str((src.info or {}).get("perhe") or "")[:4],
-        "yhteystapa": str((src.info or {}).get("yhteystapa") or "")[:12],
+        "yhteystapa": str((src.info or {}).get("yhteystapa") or _yhteystapa(getattr(src, "port", None)))[:12],
         "laatu": _laatu(app, src),
         "keskeytetty_sovitin": bool(_keskeytetty_sovitin(app)),
         # Varaustilan uskottavuusvahti (varaustila.py): viimeisin vertailu ja vahvistettu poikkeama
@@ -75,6 +107,11 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
         "viesteja": int(getattr(dec, "total_frames", 0) or 0),
         "hylatyt_viestit": dict(getattr(dec, "hylatyt", {}) or {}),
     }
+
+
+def _yhteystapa(port) -> str:
+    from .sources import yhteystapa  # noqa: PLC0415
+    return yhteystapa(port)
 
 
 def _merkki_vinista(vin: str) -> str:
@@ -125,7 +162,7 @@ def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -
     try:
         k = kokoa(app, tila, tyyppi, vehicle_id, syy)
         if k:
-            (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
+            _kirjoita(app.storage, k)
     except Exception:  # noqa: BLE001
         pass
 
@@ -144,21 +181,57 @@ def tallenna_tunnistus(app, tulos: dict) -> None:
         if nayte:
             kyselyt[nimi]["nayte"] = nayte
     vin = (tulos.get("vin") or "").upper()
+    sov = tulos.get("sovitin") or {}
+    if tulos.get("ehdokkaat"):
+        syy = ""
+    elif tulos.get("tukematon"):
+        syy = "Tukematon alusta: " + tulos["tukematon"]
+    elif not ehti_autoon(tulos):
+        # Lukulaite ei avannut yhteyttä: auto ei ollut syy, vaan yhteys lukulaitteeseen
+        syy = "Lukulaitteeseen ei saatu yhteyttä." + (f" {tulos['virhe']}" if tulos.get("virhe") else "")
+    else:
+        syy = "Autoa ei tunnistettu automaattisesti."
     k = {"versio": VERSIO, "tila": "valmis" if tulos.get("ehdokkaat") else "estetty", "mittaustyyppi": "tunnistus",
          "alusta": tulos.get("alusta") or "", "malli_id": "", "merkki": tulos.get("merkki") or "", "malli": "",
-         "vuosimalli": None, "vin_alku": vin[:8] if len(vin) == 17 else None,
-         "sovitin": str((tulos.get("sovitin") or {}).get("sovitin") or "")[:60],
-         "sovitin_malli": str((tulos.get("sovitin") or {}).get("malli") or "")[:20],
-         "syy": "" if tulos.get("ehdokkaat") else ("Tukematon alusta: " + tulos["tukematon"] if tulos.get("tukematon")
-                                                    else "Autoa ei tunnistettu automaattisesti."),
+         "vuosimalli": tulos.get("vuosimalli"), "vin_alku": vin[:8] if len(vin) == 17 else None, "auto": auto_tunniste(vin),
+         "sovitin": str(sov.get("sovitin") or laitenimi(tulos.get("laitenimi")) or "")[:60],
+         "sovitin_malli": str(sov.get("malli") or "")[:20],
+         "yhteystapa": str(sov.get("yhteystapa") or _yhteystapa(tulos.get("portti")))[:12],
+         "syy": syy[:300],
          "kunto_saatu": False, "mittarilukema_autosta": False, "vin_autosta": bool(vin),
          "kennoryhmat_autosta": 0, "kennoryhmat_mallissa": None, "kyselyt": kyselyt}
-    (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
+    _kirjoita(app.storage, k)
+
+
+def ehti_autoon(tulos: dict) -> bool:
+    """Saiko tunnistus lukulaitteen auki: lukulaite tunnistettiin tai jokin kysely lähti autolle."""
+    if (tulos.get("sovitin") or {}).get("sovitin") or (tulos.get("sovitin") or {}).get("malli"):
+        return True
+    return any(sum(ks[:2]) > 0 for ks in (tulos.get("kyselyt") or {}).values())
 
 
 def tallenna_valmis(storage, kokemus: dict) -> None:
     """Valmiiksi koottu kokemus (kartoitus) lähetettäväksi."""
-    (_kansio(storage) / f"{time.time():.3f}.json").write_text(json.dumps(kokemus, ensure_ascii=False), encoding="utf-8")
+    _kirjoita(storage, kokemus)
+
+
+def tallenna_vayla(app, rivit: list, tulos: str, viesti: str) -> None:
+    """Väylän kartoituksen (10 s kuuntelu) tulos kehitysaineistoon: mitkä viestit liitännässä kulkivat, millä taajuudella
+    ja mihin kyselyihin auto ei vastannut. Virhe ei koskaan estä käyttöä."""
+    try:
+        k = kokoa(app, "vaylakartoitus", "vaylakartoitus", None, "")
+        if not k:
+            return
+        k["vayla"] = [{"tunniste": str(r.get("tunniste") or "")[:12], "kpl": int(r.get("kpl") or 0),
+                       "taajuus_hz": float(r.get("taajuus_hz") or 0.0), "akku": bool(r.get("akku")),
+                       "vastaamatta": bool(r.get("vastaamatta")),
+                       **({"pituus": int(r["pituus"])} if isinstance(r.get("pituus"), int) else {})}
+                      for r in (rivit or [])[:300]]
+        k["vayla_tulos"] = str(tulos or "")[:10]
+        k["syy"] = str(viesti or "")[:300]
+        _kirjoita(app.storage, k)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def odottavia(storage) -> bool:

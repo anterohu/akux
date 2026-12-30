@@ -1,4 +1,4 @@
-"""MG (SAIC Motor): MG4, MG5 ja MG ZS EV.
+"""MG (SAIC Motor): MG4, MG5, MG ZS EV ja MG Marvel R.
 
 Akun tiedot luetaan kyselyinä akunhallinnalta (palvelu 22, 11-bittiset tunnisteet, 500 kbit/s). Kyselyt ja
 skaalaukset perustuvat avoimeen Open Vehicle Monitoring System -projektiin (OVMS 3, vehicle_mgev, MIT-lisenssi).
@@ -6,6 +6,8 @@ skaalaukset perustuvat avoimeen Open Vehicle Monitoring System -projektiin (OVMS
 Akunhallinnan osoite mallin mukaan:
     MG ZS EV 2019–2021          781 (vastaus 789)
     MG ZS EV 2022– ja MG5       7E5 (vastaus 7ED)
+    MG Marvel R                 7E5 (vastaus 7ED), 12 lohkoa (testaajan kartoitus 30.12.2026: samat kyselyt ja
+                                skaalaukset kuin MG ZS EV:llä, akun jännite / kennojännite ≈ 96 sarjakennoa)
     MG4                         7DF (yleiskysely, vastaus 7ED, vuonohjaus 7E5)
 
 Vastausten arvot (tavut kyselyn tunnisteen jälkeen, iso tavujärjestys):
@@ -17,7 +19,7 @@ Vastausten arvot (tavut kyselyn tunnisteen jälkeen, iso tavujärjestys):
     22 B058 / B059  korkein / matalin kennojännite: u16 / 1000 V
     22 B061  akunhallinnan kuntoarvio (SOH): u16 / 100 %
     22 B001 …  lohkon tiedot: matalin ja korkein kennojännite u16 / 2000 + 1 V, matalin ja korkein lämpötila
-               tavu · 0,5 − 40 °C. Lohkoja on 9 (ZS EV 2019–2021), 21 (MG5) tai 24 (ZS EV 2022–, MG4).
+               tavu · 0,5 − 40 °C. Lohkoja on 9 (ZS EV 2019–2021), 12 (Marvel R), 21 (MG5) tai 24 (ZS EV 2022–, MG4).
     Valmistenumero 22 F190 ja mittarilukema (u24 km): ohjausyksikkö 7E3 (22 E101) tai yhdyskäytävä 710 (22 B921).
 
 Akunhallinta ilmoittaa kennojännitteet lohkoittain (lohkon matalin ja korkein kenno), ei jokaista kennoa erikseen.
@@ -50,6 +52,7 @@ LOHKO_PID = [0xB001, 0xB009, 0xB011, 0xB019, 0xB021, 0xB029, 0xB0A3, 0xB0AB, 0xB
 RYHMAT = {
     "mg-zs1": {"bms": "781", "lohkot": 9, "soc": "raw", "vin": ("7E3", "22F190"), "odo": ("7E3", "22E101")},
     "mg-zs2": {"bms": "7E5", "lohkot": 24, "soc": "raw", "vin": ("7E3", "22F190"), "odo": ("7E3", "22E101")},
+    "mg-marvel": {"bms": "7E5", "lohkot": 12, "soc": "raw", "vin": ("7E3", "22F190"), "odo": ("7E3", "22E101")},
     "mg5": {"bms": "7E5", "lohkot": 21, "soc": "ui", "vin": ("710", "22F190"), "odo": ("710", "22B921")},
     "mg4": {"bms": "7DF", "lohkot": 24, "soc": "ui", "vin": ("710", "22F190"), "odo": ("710", "22B921")},
 }

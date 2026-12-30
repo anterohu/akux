@@ -1,10 +1,10 @@
 # AKVERI – tuetut mallit ja rajoitukset
 
-Versio 1.0.19. Raportti on koottu suoraan ohjelman mallipohjista ja alustojen tiedoista, joten se vastaa ohjelman todellista tukea. Tämä on sisäinen raportti, jota ei julkaista sivustolla.
+Versio 1.0.20. Raportti on koottu suoraan ohjelman mallipohjista ja alustojen tiedoista, joten se vastaa ohjelman todellista tukea. Tämä on sisäinen raportti, jota ei julkaista sivustolla.
 
 **Tuki:** *varmistettu* = toiminta todennettu oikeilla autoilla. *Kokeellinen* = tuki perustuu lähteisiin ja simulointiin; mittaukset merkitään raporttiin ja tarkistussivulle kokeelliseksi, kunnes oikeita mittauksia on riittävästi. **Kennot:** *autosta* = kennomäärä luetaan autosta, koska luotettavaa lähdettä ei ole; määrä tarkistetaan myös akun jännitteestä.
 
-Mallipohjia yhteensä 120: varmistettuja 13, kokeellisia 107.
+Mallipohjia yhteensä 121: varmistettuja 13, kokeellisia 108.
 
 ## 1. Mallit merkeittäin
 
@@ -148,6 +148,7 @@ Mallipohjia yhteensä 120: varmistettuja 13, kokeellisia 107.
 
 | Malli | Vuosimallit | Akku | Kemia | Sarjakennot | Tuki |
 |---|---|---|---|---|---|
+| MG Marvel R 70 kWh | 2021–2025 | 70 kWh | NMC | autosta | kokeellinen |
 | MG ZS EV 44,5 kWh | 2019–2021 | 44,5 kWh | NMC | autosta | kokeellinen |
 | MG ZS EV 51 kWh | 2022–2025 | 51 kWh | LFP | autosta | kokeellinen |
 | MG ZS EV Long Range 72,6 kWh | 2022–2025 | 72,6 kWh | NMC | autosta | kokeellinen |
@@ -244,7 +245,7 @@ Mallipohjia yhteensä 120: varmistettuja 13, kokeellisia 107.
 
 ### MG
 
-- **Merkit:** MG; mallipohjia 8.
+- **Merkit:** MG; mallipohjia 9.
 - **Lukutapa:** kyselyt akunhallinnalle (auto vastaa vain käynnistettynä tai latauksessa). Akunhallinta ilmoittaa kennojännitteet ja lämpötilat lohkoittain: kunkin lohkon matalimman ja korkeimman arvon.
 - **Kennojännitteiden tarkkuus:** 1 mV.
 - **Mahdolliset testit:** Pikatarkastus, Pika-ajotesti, Ajotesti, Kuormitustesti, Kapasiteettimittaus, Täysi akkutesti, Pikalataustesti.

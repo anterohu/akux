@@ -319,6 +319,9 @@ class App:
         ehd = [profiles.get(i) for i in tulos.get("ehdokkaat") or []]
         ehd = [m for m in ehd if m]
         if not ehd:
+            if not kokemukset.ehti_autoon(tulos):
+                raise ValueError("Lukulaitteeseen ei saatu yhteyttä. Tarkista, että lukulaite on kytketty autoon ja "
+                                 "yhdistetty tähän laitteeseen, ja yritä uudelleen. Tiedot lähetetään kehitykseen.")
             if tulos.get("tukematon"):
                 raise ValueError("Auto vastasi, mutta sen alustaa ei vielä tueta. Tunnistuksen tiedot lähetetään "
                                  "kehitykseen.")

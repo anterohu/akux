@@ -122,6 +122,14 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     if (!tili || !vakioaikainenVertailu(tili.avainTiiviste, tiiviste(m[2]))) throw VT('Tunnistus epäonnistui. Sovelluksen tili ei ole voimassa.', 401, 'tunnistus');
     req.akveriTili = tili.id;
     if (tili.suljettu) throw VT('Tili on suljettu. Ota yhteyttä AKVERIn asiakaspalveluun.', 403, 'suljettu_tili');
+    // Viimeisin käyttöpäivä ja sovelluksen versio hallintaan (tallennetaan vain, kun jompikumpi muuttuu)
+    const pv = new Date(nyt()).toISOString().slice(0, 10);
+    const ver = String(req.headers['x-akveri-versio'] || '');
+    if (tili.nahty !== pv || (VERSIO_RE.test(ver) && tili.versio !== ver)) {
+      tili.nahty = pv;
+      if (VERSIO_RE.test(ver)) tili.versio = ver;
+      try { varasto.tallenna('tilit'); } catch (e) { /* tieto päivittyy seuraavalla kerralla */ }
+    }
     return tili;
   }
 
@@ -308,16 +316,21 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
 
   // ---- Autokohtaiset kokemukset: mihin auto vastasi ja mihin ei, jokaisesta mittauksesta lopputuloksesta riippumatta
   // (valmis, hylätty, keskeytetty, estetty) ja yhteyksistä ilman mittausta (yhteys). Ei tunnisteita: valmistenumerosta vain 8 ensimmäistä merkkiä
-  // (valmistaja ja mallikoodi), ei tiliä, raporttia eikä tarkkaa aikaa. Rivit satunnaisessa järjestyksessä.
+  // (valmistaja ja mallikoodi) ja auton pseudonyymi tunniste; rivillä on sovelluksen tili ja aika minuutin tarkkuudella
+  // (käyttökertojen yhdistäminen kehityksessä), ei raporttia eikä rekisterinumeroa.
   const KOKEMUS_TEKSTIT = { alusta: 10, malli_id: 40, merkki: 40, malli: 80, sovitin: 60, mittaustyyppi: 20, tila: 20, versio: 20, liitanta: 40,
     sovitin_malli: 20, sovitin_tuki: 12, sovitin_perhe: 4, yhteystapa: 12, syy: 300 };
-  const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty', 'yhteys', 'kartoitus']);
+  const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty', 'yhteys', 'kartoitus', 'vaylakartoitus']);
   const KOKEMUS_NIMI = /^[A-Za-z0-9 .:_+\-–()]{1,40}$/;
   function lisaaKokemus(tili, body) {
     const b = body && typeof body === 'object' ? body : {};
     const rivi = { kuukausi: new Date(nyt()).toISOString().slice(0, 7), testi: !!(tili && tili.testitili) };
     for (const [k, n] of Object.entries(KOKEMUS_TEKSTIT)) if (typeof b[k] === 'string') rivi[k] = yksiRivi(puhdista(b[k], n));
     if (!KOKEMUS_TILAT.has(rivi.tila)) throw new Virhe('Tuntematon mittauksen tila.');
+    // Käyttökertojen yhdistäminen kehityksessä: sovelluksen tili, auton pseudonyymi tunniste ja aika (minuutti)
+    if (tili && tili.id) rivi.tili = tili.id;
+    if (typeof b.auto === 'string' && /^[0-9a-f]{16}$/.test(b.auto)) rivi.auto = b.auto;
+    if (typeof b.aika === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(b.aika)) rivi.aika = b.aika;
     if (typeof b.vin_alku === 'string' && /^[A-HJ-NPR-Z0-9]{8}$/.test(b.vin_alku)) rivi.vin_alku = b.vin_alku;
     const v = Number(b.vuosimalli); if (Number.isInteger(v) && v >= 1990 && v <= 2100) rivi.vuosimalli = v;
     for (const k of ['kunto_saatu', 'mittarilukema_autosta', 'vin_autosta', 'keskeytetty_sovitin']) if (typeof b[k] === 'boolean') rivi[k] = b[k];
@@ -346,7 +359,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
         const luku = (y, max) => { const n = Number(y); return Number.isInteger(n) && n >= 0 && n <= max ? n : null; };
         kys[nimi] = { vastauksia: luku(x.vastauksia, 1e7), ei_vastausta: luku(x.ei_vastausta, 1e7), kielto: luku(x.kielto, 255), pituus: luku(x.pituus, 4096) };
         // Automaattisen tunnistuksen näytevastaus (heksana, ei valmistenumeroa): tuntemattoman auton tuen rakentamiseen
-        if (typeof x.nayte === 'string' && /^[0-9A-F]{2,128}$/.test(x.nayte)) kys[nimi].nayte = x.nayte;
+        if (typeof x.nayte === 'string' && /^[0-9A-F]{2,1024}$/.test(x.nayte)) kys[nimi].nayte = x.nayte;
       }
     }
     rivi.kyselyt = kys;
@@ -359,6 +372,17 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       const so = Number(kt.soc_naytto); if (Number.isFinite(so) && so >= 0 && so <= 100) t.soc_naytto = Math.round(so * 10) / 10;
       if (typeof kt.lisatiedot === 'string') t.lisatiedot = puhdista(kt.lisatiedot, 300);
       rivi.kayttajan_tiedot = t;
+    }
+    // Väylän kartoitus: liitännässä kulkeneet viestit ja vastaamatta jääneet kyselyt
+    if (rivi.tila === 'vaylakartoitus' && Array.isArray(b.vayla)) {
+      rivi.vayla = b.vayla.slice(0, 300).filter(x => x && typeof x === 'object' && /^0x[0-9A-F]{1,8}$/.test(String(x.tunniste))).map(x => {
+        const r = { tunniste: String(x.tunniste), kpl: Number.isInteger(x.kpl) && x.kpl >= 0 && x.kpl <= 1e7 ? x.kpl : 0,
+          taajuus_hz: Number.isFinite(x.taajuus_hz) && x.taajuus_hz >= 0 && x.taajuus_hz <= 1e5 ? Math.round(x.taajuus_hz * 10) / 10 : 0,
+          akku: x.akku === true, vastaamatta: x.vastaamatta === true };
+        if (Number.isInteger(x.pituus) && x.pituus >= 0 && x.pituus <= 4096) r.pituus = x.pituus;
+        return r;
+      });
+      if (typeof b.vayla_tulos === 'string' && /^(ok|ei|rajattu)$/.test(b.vayla_tulos)) rivi.vayla_tulos = b.vayla_tulos;
     }
     const vn = Number(b.viesteja); if (Number.isInteger(vn) && vn >= 0 && vn <= 1e9) rivi.viesteja = vn;
     if (b.hylatyt_viestit && typeof b.hylatyt_viestit === 'object') {
@@ -738,7 +762,11 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       '                    katkoja (yhteyskatkot ajotestin aikana), datan_aukkoja ja aukot_min (yli 20 s:n aukot näytteissä),',
       '                    yhteysongelmat (vähintään kolme katkoa tai katkeilusta kertova tapahtuma).',
       'mittauskayrat.json  Rekisteröityjen mittausten anonyymit aikasarjat.',
-      'kokemukset.json     Mihin autot vastasivat ja mittausten lopputulokset ilman tunnisteita.',
+      'kokemukset.json     Jokainen käyttökerta ilman tunnisteita: mittausten lopputulokset, yhteydet ilman mittausta,',
+      '                    automaattiset tunnistukset, tuntemattomien autojen kartoitukset (tila kartoitus: kyselyt ja',
+      '                    näytevastaukset, ohjainlaitteet, käyttäjän antamat auton tiedot) ja väylän kartoitukset',
+      '                    (tila vaylakartoitus). Rivillä on sovelluksen tili (tili), auton pseudonyymi tunniste (auto),',
+      '                    aika minuutin tarkkuudella (aika), lukulaite ja yhteystapa.',
       '',
     ].join('\r\n'), 'utf8'));
     await z.lopeta();
@@ -834,7 +862,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (polku === '/api/v1/palaute') return json(res, 200, lahetaPalaute(tili, await lueJson(req, 45 * 1024 * 1024)));
       if (polku === '/api/v1/kehitystiedosto') return json(res, 200, lahetaKehitystiedosto(tili, await lueJson(req, 40 * 1024 * 1024)));
       // Auton kartoitus (1.0.19) sisältää satoja vastausnäytteitä: suurempi raja kuin muilla kutsuilla
-      if (polku === '/api/v1/kokemus') return json(res, 200, lisaaKokemus(tili, await lueJson(req, 512 * 1024)));
+      if (polku === '/api/v1/kokemus') return json(res, 200, lisaaKokemus(tili, await lueJson(req, 2 * 1024 * 1024)));
       const body = await lueJson(req);
       if (polku === '/api/v1/osto') return json(res, 200, await osto(tili, body));
       if (polku === '/api/v1/testi/varaa') return json(res, 200, varaa(tili, body));

@@ -22,7 +22,7 @@ K_EGMP = _T + 3          # E-GMP: neljäs kennosivu on vain E-GMP-autoissa
 K_LEAF = _T + 4          # Nissan Leaf
 K_MEB = _T + 5           # Volkswagen-konsernin MEB
 K_MG_ZS1 = _T + 6        # MG ZS EV 2019–2021
-K_MG_7E5 = _T + 7        # MG ZS EV 2022– ja MG5
+K_MG_7E5 = _T + 7        # MG ZS EV 2022–, MG5 ja MG Marvel R
 K_ARIYA = _T + 8         # Nissan Ariya
 K_VIN11 = _T + 9         # valmistenumero, 11-bittinen yleiskysely
 K_VIN29 = _T + 10        # valmistenumero, 29-bittinen yleiskysely
@@ -44,7 +44,7 @@ RX = {"7E4": "7EC", "79B": "7BB", "17FC007B": "17FE007B", "781": "789", "7E5": "
 # Kartoituskyselyt, joihin vastaaminen kertoo tukemattoman alustan: vastaus tallennetaan kehitysaineistoon.
 # Uusi kartoituskysely lisätään tähän, kun alustan tukea valmistellaan (e-CMP oli tällainen versioon 1.0.19 asti).
 TUKEMATTOMAT: dict = {}
-NAYTE_MAX = 64                     # tallennettavan näytevastauksen enimmäispituus (tavua)
+NAYTE_MAX = 512                    # tallennettavan näytevastauksen enimmäispituus (tavua)
 KESTO_S = 25.0
 
 
@@ -77,7 +77,7 @@ def paattele(vastanneet: set, vin_txt: str | None) -> dict:
     elif K_MG_ZS1 in vastanneet:
         alusta, ryhmat = "mg", {"mg-zs1"}
     elif K_MG_7E5 in vastanneet:
-        alusta, ryhmat = "mg", {"mg-zs2", "mg5"}
+        alusta, ryhmat = "mg", {"mg-zs2", "mg5", "mg-marvel"}
     elif merkki == "MG":
         # MG4:n akunhallinta vastaa vain yleiskyselyyn: muiden MG-osoitteiden vaiettua alusta on MG4
         alusta, ryhmat = "mg", {"mg4"}
@@ -140,6 +140,7 @@ def kokeile(port: str, baud: int | None = None, kesto_s: float = KESTO_S, laiten
     finally:
         tilasto = {hex(c): list(v) for c, v in dict(src.kyselytilasto).items()}
         info = dict(src.info or {})
+        virhe = str(src.error or "")
         src.stop()
         # Bluetooth-lukulaite ehtii vapauttaa yhteyden ennen kuin mittauksen lukija avaa sen uudelleen
         time.sleep(1.0)
@@ -147,4 +148,8 @@ def kokeile(port: str, baud: int | None = None, kesto_s: float = KESTO_S, laiten
     tulos["kyselyt"] = tilasto
     tulos["naytteet"] = {hex(c): v for c, v in naytteet.items()}
     tulos["sovitin"] = info
+    # Kehitysaineistoon: miksi tunnistus ei onnistunut, jos lukulaite ei avannut yhteyttä
+    tulos["virhe"] = virhe
+    tulos["portti"] = port
+    tulos["laitenimi"] = laitenimi or ""
     return tulos

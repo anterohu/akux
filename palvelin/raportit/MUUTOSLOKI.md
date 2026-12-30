@@ -2,6 +2,13 @@
 
 Yksityiskohtainen muutosloki ylläpitoa varten. Tämä on sisäinen asiakirja, joka näkyy vain akveri.fi:n hallinnan Latauksissa. Verkkosivuilla on lyhyt yleiskuvaus muutoksista.
 
+## 1.0.20 (kehityshaara, ei julkaistu)
+
+- **MG Marvel R 70 kWh (2021–2025) kokeellisena:** beta-testaajan kartoituksen perusteella. Akunhallinta 7E5, samat kyselyt ja skaalaukset kuin MG ZS EV:llä, 12 lohkoa. Testattu kartoituksen oikeilla vastauksilla.
+- **Kaikki data kehitykseen:** jokaisessa kokemuksessa aika (minuutti) ja auton pseudonyymi tunniste (tiiviste valmistenumerosta); palvelin liittää riviin sovelluksen tilin. Väylän kartoitus tallentuu. Tunnistus kirjaa lukulaitteen virheen, yhteystavan ja nimen, kun lukulaite ei avaa yhteyttä, ja käyttäjä saa oikean viestin. Kartoituksen vastaukset tallentuvat 512 tavuun asti (aiemmin 64).
+- **Hallinta:** Tilit-näkymässä viimeisin käyttöpäivä, versio, käyttökerrat ja autojen määrä. Kehitys-näkymässä viimeisimmät käyttökerrat. Beta-testaajan lisäys käsin. Ohjeviestissä kappale auton kartoituksesta (fi/en/sv); muokattu vanha teksti siirretään kerran talteen.
+- **Tietosuojaseloste ja sovelluksen tekstit** päivitetty: käyttökerrat liitetään tiliin, aikaan ja auton tunnisteeseen (fi/en/sv). Ehtojen voimassaolopäivä päivitetään julkaisupäivään.
+
 ## 1.0.19
 
 - **Uudet mallit kokeellisina:** Hyundai Kona Electric 2023– (48,4 ja 65,4 kWh), Ioniq 9 (110,3), Inster (42 ja 49), Kia EV3 ja EV4 (58,3 ja 81,4), EV5 (81,4), EV9 (76,1 ja 99,8), PV5 (51,5 ja 71,2), Genesis GV60, Electrified GV70 ja G80. Kyselyt samat kuin E-GMP:ssä; kennomäärät tallennetuista oikeista vastauksista tai autosta. Haamutavu (Ioniq 9) ja nollasivut (Kona 2023–) suodatetaan.

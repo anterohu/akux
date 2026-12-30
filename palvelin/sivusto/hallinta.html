@@ -136,6 +136,23 @@
       <p class="paivays">Odottavia testaajia ei viedä Play Consoleen, mutta he pysyvät listalla, ja heille voi lähettää viestejä. Avaa testaajan tiedot nimestä.</p>
       <div id="testaajalista" class="bt-rivit"></div>
     </div>
+    <div class="kortti">
+      <details id="bt-kasin">
+        <summary><b>Lisää testaaja käsin</b></summary>
+        <p class="paivays">Käytä, kun testaaja on ilmoittautunut muuta kautta kuin akveri.fi:n lomakkeella. Testaajalle ei lähetetä mitään automaattisesti: lisää Google-tili Play Consoleen ja lähetä ohjeet kuten muillekin.</p>
+        <form id="bt-kasin-lomake" class="lomake">
+          <label for="btk-nimi">Nimi</label><input id="btk-nimi" required maxlength="120" autocomplete="off">
+          <label for="btk-sahkoposti">Sähköposti</label><input id="btk-sahkoposti" type="email" required maxlength="160" autocomplete="off">
+          <label for="btk-google">Google-tili (jos eri kuin sähköposti)</label><input id="btk-google" type="email" maxlength="160" autocomplete="off">
+          <label for="btk-auto">Auto (merkki, malli ja vuosimalli)</label><input id="btk-auto" maxlength="160" autocomplete="off">
+          <label for="btk-lukulaite">Lukulaite</label><input id="btk-lukulaite" maxlength="160" autocomplete="off">
+          <label for="btk-maa">Maa</label><input id="btk-maa" maxlength="80" autocomplete="off">
+          <label for="btk-kieli">Viestien kieli</label><select id="btk-kieli"><option value="fi">suomi</option><option value="en">englanti</option><option value="sv">ruotsi</option></select>
+          <label for="btk-muistiinpano">Muistiinpano</label><input id="btk-muistiinpano" maxlength="500" autocomplete="off">
+          <p><button class="nappi" type="submit">Lisää testaaja</button></p>
+        </form>
+      </details>
+    </div>
     <div class="kortti piilossa" id="bt-viestikortti">
       <h2>Viesti testaajille</h2>
       <p id="bt-viesti-vastaanottajat"></p>
@@ -334,8 +351,11 @@
     </div>
     <div class="kortti">
       <h2>Autojen kokemukset</h2>
-      <p class="paivays">Jokaisesta mittauksesta tallennetaan, mihin tietoihin auto vastasi ja mihin ei, myös keskeytetyistä, hylätyistä ja estetyistä mittauksista. Valmistenumerosta tallennetaan vain 8 ensimmäistä merkkiä (valmistaja ja mallikoodi). Rivillä ei ole tiliä, raporttia eikä tarkkaa aikaa. Lataa aineisto JSON-tiedostona, kun haluat selvittää yhteensopivuutta tarkemmin.</p>
+      <p class="paivays">Jokaisesta käyttökerrasta tallennetaan, mihin tietoihin auto vastasi ja mihin ei: mittaukset (myös keskeytetyt, hylätyt ja estetyt), yhteydet ilman mittausta, automaattiset tunnistukset, tuntemattomien autojen kartoitukset ja väylän kartoitukset. Valmistenumerosta tallennetaan vain 8 ensimmäistä merkkiä (valmistaja ja mallikoodi) ja auton pseudonyymi tunniste. Rivillä on sovelluksen tili ja aika minuutin tarkkuudella, ei raporttia, rekisterinumeroa eikä mittaajan tietoja. Lataa aineisto JSON-tiedostona, kun haluat selvittää yhteensopivuutta tarkemmin.</p>
       <p class="paivays" id="kokemus-maara"></p>
+      <h3>Viimeisimmät käyttökerrat</h3>
+      <div class="taulukko"><table id="kayttotaulu"></table></div>
+      <h3>Merkit ja mallit</h3>
       <div class="taulukko"><table id="kokemustaulu"></table></div>
       <h3>Lukulaitteet</h3>
       <p class="paivays">Mittaukset lukulaitteittain ja merkeittäin: lopputulokset, laatuseulan estämät ja keskeyttämät mittaukset sekä tiedonsiirron laatu (akun virtatietojen taajuus, puskurin ylivuodot ja rikkinäiset rivit).</p>

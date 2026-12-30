@@ -140,7 +140,7 @@ const KIELET = {
     ala: ['Användarvillkor', 'Dataskydd', 'Kontakt'], ytunnus: 'FO-nummer', menetelma: 'Metod och vanliga frågor', kieliValikko: 'Språk', alatunniste: 'Sidfot', logo: 'AKVERI – startsida', paavalikko: 'Huvudmeny'
   }
 };
-const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Genesis', 'Nissan Leaf', 'Nissan Ariya', 'Volkswagen ID.', 'Škoda Enyaq', 'Škoda Elroq', 'Audi Q4 e-tron', 'Cupra Born', 'Cupra Tavascan', 'MG4', 'MG5', 'MG ZS EV', 'Peugeot', 'Opel', 'Citroën', 'DS', 'BYD'];
+const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Genesis', 'Nissan Leaf', 'Nissan Ariya', 'Volkswagen ID.', 'Škoda Enyaq', 'Škoda Elroq', 'Audi Q4 e-tron', 'Cupra Born', 'Cupra Tavascan', 'MG4', 'MG5', 'MG ZS EV', 'MG Marvel R', 'Peugeot', 'Opel', 'Citroën', 'DS', 'BYD'];
 const JARJESTYS = ['fi', 'en', 'sv'];
 // Alasivujen osoitteet kielittäin (sivut.js kirjoittaa sivut, server.js reitittää osoitteet).
 const SIVUPOLUT = {

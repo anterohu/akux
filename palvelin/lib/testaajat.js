@@ -50,6 +50,8 @@ Näin pääset alkuun:
 3. Kytke lukulaite autoon, herätä auto ja yhdistä lukulaite sovellukseen. AKVERI lukee auton tiedot ja ehdottaa auton tallentamista.
 4. Aloita kevyestä testistä, esimerkiksi pikatarkastuksesta, jos sovellus tarjoaa sitä autollesi. Näin näemme ensin, että lukulaite, auton tunnistus ja tiedonsiirto toimivat. Tee sen jälkeen muita testejä.
 
+Jos autoasi ei vielä tueta, valitse yhdistämisen kohdasta Kartoita auto. Kartoitus lähettää autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia, ja kysyy lopuksi auton merkin ja mallin. Auton on oltava käynnistettynä ja paikallaan, ja kartoitus kestää enintään kuusi minuuttia. Näin saamme tiedot, joiden avulla autollesi voidaan rakentaa tuki.
+
 Jokainen testi on meille arvokas, myös epäonnistunut: siitä näemme, mitä pitää parantaa. Käymme tiedot läpi muutaman päivän sisällä, ja tuki paranee versio versiolta. Jos autollesi ei vielä voi tehdä kaikkia testejä, tuki laajenee vaiheittain.
 
 Jos jokin näyttää oudolta, valitse sovelluksessa Ilmoita ongelmasta ja liitä mukaan kuvakaappaus. AKVERI siirtää autosta paljon tietoa, enemmän kuin moni muu sovellus, joten kaikki lukulaitteet eivät sovi siihen. Sovellus tarkistaa lukulaitteen tiedonsiirron ennen jokaista mittausta.
@@ -81,6 +83,8 @@ How to get started:
 3. Plug the reader into your car, wake the car and connect the reader to the app. AKVERI reads the car's details and offers to save the car.
 4. Start with a light test, such as the quick check, if the app offers it for your car. This lets us first confirm that the reader, the car identification and the data transfer work. Then run other tests.
 
+If your car is not supported yet, choose Map the car in the connection section. The mapping sends the car only read requests, which do not change the car's settings, and finally asks for the car's make and model. The car must be switched on and stationary, and the mapping takes at most six minutes. This gives us the information we need to build support for your car.
+
 Every test is valuable to us, including one that fails: it shows us what needs to be improved. We review the data within a few days, and support improves with every version. If not all tests are available for your car yet, support will expand step by step.
 
 If something looks odd, choose Report a problem in the app and attach a screenshot. AKVERI transfers a lot of data from the car, more than many other apps, so not every reader is suitable. The app checks the reader's data transfer before every test.
@@ -111,6 +115,8 @@ Så här kommer du i gång:
 2. Godkänn att du blir testare och installera AKVERI från Google Play.
 3. Anslut läsaren till bilen, väck bilen och koppla läsaren till appen. AKVERI läser bilens uppgifter och föreslår att bilen sparas.
 4. Börja med ett lätt test, till exempel snabbkontrollen, om appen erbjuder det för din bil. Då ser vi först att läsaren, identifieringen av bilen och dataöverföringen fungerar. Gör sedan andra test.
+
+Om din bil ännu inte stöds väljer du Kartlägg bilen i anslutningsavsnittet. Kartläggningen skickar endast läsförfrågningar till bilen, som inte ändrar bilens inställningar, och frågar till sist efter bilens märke och modell. Bilen måste vara påslagen och stå still, och kartläggningen tar högst sex minuter. På så sätt får vi de uppgifter vi behöver för att bygga stöd för din bil.
 
 Varje test är värdefullt för oss, även ett som misslyckas: det visar vad som behöver förbättras. Vi går igenom uppgifterna inom några dagar, och stödet blir bättre för varje version. Om alla test ännu inte är tillgängliga för din bil utökas stödet steg för steg.
 
@@ -351,6 +357,25 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     return { uusi: true };
   }
 
+  // Testaajan lisäys käsin hallinnasta (esimerkiksi sähköpostilla tai muuta kautta ilmoittautunut). Sama Google-tili ei
+  // tule listalle kahdesti. Testaajalle ei lähetetä mitään automaattisesti.
+  function lisaaKasin(body) {
+    const kentta = (k, n) => yksiRivi(puhdista((body || {})[k], n)).trim();
+    const nimi = kentta('nimi', 120), sahkoposti = kentta('sahkoposti', 160).toLowerCase();
+    const googleTili = (kentta('googleTili', 160) || sahkoposti).toLowerCase();
+    const kieli = KIELET.includes(String((body || {}).kieli)) ? String(body.kieli) : 'fi';
+    if (!nimi) throw new Virhe('Kirjoita testaajan nimi.');
+    if (!SAHKOPOSTI.test(sahkoposti)) throw new Virhe('Tarkista testaajan sähköpostiosoite.');
+    if (!SAHKOPOSTI.test(googleTili)) throw new Virhe('Tarkista Google-tilin sähköpostiosoite.');
+    if (Object.values(kaikki()).some(x => x.googleTili === googleTili)) throw new Virhe('Tämä Google-tili on jo testaajalistalla.', 409);
+    if (Object.keys(kaikki()).length >= ENINTAAN) throw new Virhe('Testaajalista on täynnä.', 409);
+    const id = crypto.randomBytes(8).toString('hex');
+    kaikki()[id] = uusiRivi({ nimi, sahkoposti, googleTili, auto: kentta('auto', 160), lukulaite: kentta('lukulaite', 160), puhelin: kentta('puhelin', 120),
+      maa: kentta('maa', 80), viesti: '', kieli, googleTieto: true, kasin: true, muistiinpano: kentta('muistiinpano', 500) });
+    tallenna();
+    return { id, ...kaikki()[id] };
+  }
+
   // Viestit-listaan aiemmin tulleet beta-ilmoittautumiset omaan näkymään
   const vanhatViestit = () => Object.entries(varasto.get('viestit')).filter(([, v]) => v.aihe === BETA_AIHE);
   function siirraViesteista() {
@@ -461,14 +486,27 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     return viestipohjat();
   }
   // Versio 1.0.19: väliaikainen yhdistetty ohjeviesti (versiolle 1.0.18 hallinnassa muokattu) korvataan kerran uudella
-  // oletusohjeella, jossa auton lisäys tapahtuu yhdistettäessä. Myöhemmin muokatut tekstit säilyvät.
+  // oletusohjeella, jossa auton lisäys tapahtuu yhdistettäessä.
+  // Versio 1.0.20: ohjeviestiin tuli kappale auton kartoituksesta. Hallinnassa muokattu teksti, jossa kappaletta ei ole,
+  // siirretään kerran talteen (betaViestitAiemmat) ja tilalle tulee uusi oletus. Myöhemmin muokatut tekstit säilyvät.
+  const KARTOITUSKAPPALE = { fi: /Kartoita auto/, en: /Map the car/, sv: /Kartlägg bilen/ };
   function paivitaOletusviestit() {
     const a = asetukset();
-    if (a.betaViestitVersio >= 19) return false;
-    a.betaViestitVersio = 19;
-    const oli = !!(a.betaViestit && Object.keys(a.betaViestit).length);
-    if (oli) { a.betaViestitAiemmat = a.betaViestit; a.betaViestit = {}; }
-    varasto.tallenna('asetukset');
+    let oli = false, muutos = false;
+    if (!(a.betaViestitVersio >= 19)) {
+      a.betaViestitVersio = 19; muutos = true;
+      if (a.betaViestit && Object.keys(a.betaViestit).length) { a.betaViestitAiemmat = a.betaViestit; a.betaViestit = {}; oli = true; }
+    }
+    if (a.betaViestitVersio < 20) {
+      a.betaViestitVersio = 20; muutos = true;
+      const omat = { ...(a.betaViestit || {}) }, talteen = {};
+      for (const k of Object.keys(omat)) {
+        if (!KARTOITUSKAPPALE[k] || !KARTOITUSKAPPALE[k].test(String((omat[k] || {}).teksti || ''))) { talteen[k] = omat[k]; delete omat[k]; }
+      }
+      if (Object.keys(talteen).length) { a.betaViestitAiemmat = { ...(a.betaViestitAiemmat || {}), ...talteen }; oli = true; }
+      a.betaViestit = omat;
+    }
+    if (muutos) varasto.tallenna('asetukset');
     return oli;
   }
   // Korvaus funktiolla: nimessä oleva $-merkki ei saa muuttaa viestiä.
@@ -582,7 +620,7 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     return n;
   }
 
-  return { ilmoittaudu, siirraViesteista, lista, maarat, googleTilit, merkitseKopioiduiksi, muokkaa, poista, paataTestaus, viestipohjat, tallennaViestipohja, laheta, lahetaViesti, viestinEsikatselu, paivitaOletusviestit, tarkistaLinkki, osoitteella, poistaOsoitteella, siivoa };
+  return { ilmoittaudu, lisaaKasin, siirraViesteista, lista, maarat, googleTilit, merkitseKopioiduiksi, muokkaa, poista, paataTestaus, viestipohjat, tallennaViestipohja, laheta, lahetaViesti, viestinEsikatselu, paivitaOletusviestit, tarkistaLinkki, osoitteella, poistaOsoitteella, siivoa };
 }
 
 module.exports = { luoTestaajat, googleTiliTekstista, VIESTIT, POHJAT, VIRHEET, BETA_AIHE };
