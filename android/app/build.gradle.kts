@@ -126,7 +126,7 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("com.github.mik3y:usb-serial-for-android:3.8.0")
     // Krediittien osto Google Playssa. Palvelin (akveri.fi) tarkistaa jokaisen oston Googlelta ennen kuin krediitit lisätään.
-    implementation("com.android.billingclient:billing-ktx:8.0.0")
+    implementation("com.android.billingclient:billing-ktx:9.2.1")
     // Pakollinen päivitys: Google Playn oma päivitysikkuna, kun versio on palvelimen vähimmäisversiota vanhempi.
     implementation("com.google.android.play:app-update:2.1.0")
 
