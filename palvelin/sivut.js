@@ -198,7 +198,7 @@ const TEKSTIT = {
 <h3>Tarvitaanko tietokone?</h3>
 <p>Ei. Mittauksen voi tehdä Android-puhelimella ja lukulaitteella.</p>
 <h3>Mitä lukulaitteita tuetaan?</h3>
-<p>Varmistettu lukulaite on OBDLink EX (USB), ja sitä suosittelemme. Muut OBDLink-mallit (MX+, LX, SX ja MX), Vgate vLinker -mallit, ELS27 ja ELM327-yhteensopivat lukulaitteet ovat kokeellisia, ja niiden käyttö on käyttäjän vastuulla. Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä lukulaitteita (esimerkiksi OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta.</p>
+<p>Varmistettu lukulaite on OBDLink EX (USB), ja sitä suosittelemme. Muut OBDLink-mallit (MX+, LX, SX ja MX), Vgate vLinker -mallit, ELS27 ja ELM327-yhteensopivat lukulaitteet ovat kokeellisia, ja niiden käyttö on käyttäjän vastuulla. Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Wi-Fi-lukulaitteita ei tueta. Bluetooth Low Energy -lukulaitteet (esimerkiksi OBDLink CX ja Veepeak BLE) toimivat Android-sovelluksessa kokeellisina.</p>
 <h3>Miten heikko lukulaite huomataan?</h3>
 <p>AKVERI tunnistaa lukulaitteen sen omista vastauksista ja tarkistaa jokaisessa mittauksessa ennen aloitusta ja koko mittauksen ajan, että akun tiedot tulevat luotettavasti. Heikolla tiedonsiirrolla mittausta ei aloiteta, ja jos tiedonsiirto heikkenee mittauksen aikana, mittaus keskeytetään ennen kuin tulos vääristyy. Silloin raporttia ei tehdä, eikä mittauksesta veloiteta. Raportissa ja tarkistussivulla kerrotaan, millä lukulaitteella mittaus tehtiin.</p>
 <h3>Voiko mittauksen keskeyttää?</h3>
@@ -249,7 +249,7 @@ const TEKSTIT = {
 <h3>Do I need a computer?</h3>
 <p>No. The test can be carried out with an Android phone and an OBD reader.</p>
 <h3>Which adapters are supported?</h3>
-<p>The verified reader is the OBDLink EX (USB), and it is the one we recommend. Other OBDLink models (MX+, LX, SX and MX), Vgate vLinker models, the ELS27 and ELM327-compatible readers are experimental, and they are used at the user’s own responsibility. Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Readers that only use Bluetooth Low Energy (for example the OBDLink CX) and Wi-Fi readers are not supported.</p>
+<p>The verified reader is the OBDLink EX (USB), and it is the one we recommend. Other OBDLink models (MX+, LX, SX and MX), Vgate vLinker models, the ELS27 and ELM327-compatible readers are experimental, and they are used at the user’s own responsibility. Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Wi-Fi readers are not supported. Bluetooth Low Energy readers (for example the OBDLink CX and Veepeak BLE) work in the Android app as experimental.</p>
 <h3>How is a weak reader detected?</h3>
 <p>AKVERI identifies the reader from its own responses and, in every test, checks before the start and throughout the test that the battery data comes through reliably. With weak data transfer the test is not started, and if the data transfer weakens during the test, the test is stopped before the result is distorted. In that case no report is made and the test is not charged. The report and the verification page show which reader was used.</p>
 <h3>Can a test be paused?</h3>
@@ -300,7 +300,7 @@ const TEKSTIT = {
 <h3>Behövs en dator?</h3>
 <p>Nej. Testet kan utföras med en Android-telefon och en OBD-läsare.</p>
 <h3>Vilka adaptrar stöds?</h3>
-<p>Den verifierade läsaren är OBDLink EX (USB), och den rekommenderar vi. Andra OBDLink-modeller (MX+, LX, SX och MX), Vgate vLinker-modeller, ELS27 och ELM327-kompatibla läsare är experimentella och används på användarens eget ansvar. Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.</p>
+<p>Den verifierade läsaren är OBDLink EX (USB), och den rekommenderar vi. Andra OBDLink-modeller (MX+, LX, SX och MX), Vgate vLinker-modeller, ELS27 och ELM327-kompatibla läsare är experimentella och används på användarens eget ansvar. Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Wi-Fi-läsare stöds inte. Bluetooth Low Energy-läsare (till exempel OBDLink CX och Veepeak BLE) fungerar i Android-appen som experimentella.</p>
 <h3>Hur upptäcks en svag läsare?</h3>
 <p>AKVERI identifierar läsaren utifrån dess egna svar och kontrollerar vid varje test före starten och under hela testet att batteriuppgifterna kommer fram tillförlitligt. Vid svag dataöverföring startas testet inte, och om dataöverföringen försämras under testet avbryts testet innan resultatet förvrängs. Då görs ingen rapport och testet debiteras inte. I rapporten och på kontrollsidan anges vilken läsare som användes.</p>
 <h3>Kan ett test pausas?</h3>

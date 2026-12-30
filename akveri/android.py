@@ -74,12 +74,13 @@ def list_ports():
     out = []
     from . import sovittimet
     for d in map(str, devs):
-        if d.startswith("Bluetooth: "):
-            nimi = d[len("Bluetooth: "):].rsplit(" ", 1)[0].strip()
-            if not sovittimet.bt_sallittu(nimi):
-                continue          # muut paritetut Bluetooth-laitteet (kuulokkeet, auto, kello) eivät näy
-            out.append({"laite": d, "kuvaus": "Bluetooth", "todennakoinen": True, "nimi": nimi,
-                        "merkinta": sovittimet.merkinta(sovittimet.nimesta(nimi))})
+        if d.startswith("Bluetooth: ") or d.startswith("BLE: "):
+            ble = d.startswith("BLE: ")
+            nimi = d.split(": ", 1)[1].rsplit(" ", 1)[0].strip()
+            if not sovittimet.bt_sallittu(nimi, ble=ble):
+                continue          # muut Bluetooth-laitteet (kuulokkeet, auto, kello) eivät näy
+            out.append({"laite": d, "kuvaus": "Bluetooth LE" if ble else "Bluetooth", "todennakoinen": True,
+                        "nimi": nimi, "merkinta": sovittimet.merkinta(sovittimet.nimesta(nimi))})
         else:
             nimi = d.rsplit(" ", 1)[0].strip()
             out.append({"laite": d, "kuvaus": "USB-sovitin", "todennakoinen": True, "nimi": nimi,

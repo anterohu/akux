@@ -26,10 +26,15 @@ VUOSIMERKIT = {2011: "B", 2012: "C", 2013: "D", 2014: "E", 2015: "F", 2016: "G",
                2019: "K", 2020: "L", 2021: "M", 2022: "N", 2023: "P", 2024: "R", 2025: "S", 2026: "T",
                2027: "V"}
 WMI = {"Hyundai": "KMH", "Kia": "KNA", "Nissan": "JN1", "Volkswagen": "WVW", "Škoda": "TMB", "Audi": "WAU",
-       "Cupra": "VSS", "MG": "LSJ"}
+       "Cupra": "VSS", "MG": "LSJ", "Genesis": "KMT", "Peugeot": "VR3", "Opel": "VXK", "Citroën": "VR7", "DS": "VR1"}
 # Kennoryhmien määrä simuloidussa autossa, kun mallipohja ei kerro sitä (luetaan autosta). Kona ja e-Niro 39 kWh:
 # nimellisjännite 327 V eli 90 sarjakennoa (90s2p).
-OLETUSKENNOT = {"hy-kona-39": 90, "kia-eniro-39": 90, "skoda-meb-58-lfp": 102}
+OLETUSKENNOT = {"hy-kona-39": 90, "kia-eniro-39": 90, "skoda-meb-58-lfp": 102,
+                # Uudet mallit, joiden kennomäärä luetaan autosta: simuloinnissa nimellisjännitteestä arvioitu määrä
+                # (Kian ja Hyundain ilmoittamat nimellisjännitteet / 3,65 V)
+                "kia-ev3-58": 101, "kia-ev4-81": 93, "kia-ev4-58": 101, "kia-ev5-81": 110, "kia-ev9-76": 174,
+                "kia-pv5-71": 110, "kia-pv5-51": 80, "hy-kona2-48": 88, "hy-inster-49": 85, "hy-inster-42": 73,
+                "gen-g80e-87": 192, "peu-ecmp-54": 102, "opel-ecmp-54": 102, "cit-ecmp-54": 102, "ds-ecmp-54": 102}
 
 KYSELYMALLIT = [m for m in profiles.models() if polled.for_model(m)]
 

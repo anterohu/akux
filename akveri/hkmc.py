@@ -45,7 +45,9 @@ RYHMAT = {
     "ioniq28": {"palvelu": "21", "sivut": 3, "lisakennot": 0},
     "ioniq38": {"palvelu": "22", "sivut": 3, "lisakennot": 0},  # uudistettu Ioniq Electric (2019–2022), 88 kennoa
     "kona": {"palvelu": "22", "sivut": 3, "lisakennot": 2},     # Kona, e-Niro, Soul 64 kWh: 98 kennoa
-    "egmp": {"palvelu": "22", "sivut": 6, "lisakennot": 0},     # Ioniq 5, Ioniq 6, EV6
+    # Ioniq 5, Ioniq 6, Ioniq 9, EV6, EV9, Genesis sekä uudemmat 400 V:n mallit (EV3, EV4, EV5, Kona 2023–, Inster,
+    # PV5), jotka vastaavat samoihin kuuteen kennosivuun (tyhjä sivu = nollia)
+    "egmp": {"palvelu": "22", "sivut": 6, "lisakennot": 0},
 }
 
 
@@ -72,7 +74,7 @@ def requests(ryhma: str, cells: int | None) -> tuple[list, list]:
 
 
 NIMI = "Hyundai ja Kia"
-MERKIT = ("Hyundai", "Kia")
+MERKIT = ("Hyundai", "Kia", "Genesis")
 KENNOLUKUTAPA = "Akunhallinta ilmoittaa kennojännitteet 32 kennon ryhmissä 20 mV:n tarkkuudella ja lämpötilat moduuleittain."
 RESOLUUTIO_MV = 20.0            # kennojännitteet 20 mV:n portain
 ITSEPURKAUS_OK = False
@@ -188,6 +190,13 @@ def _cells(page):
             k = page * 32 + j + 1
             raw = d[4 + j]
             if 100 <= raw <= 225:           # 2,0–4,5 V; muu arvo tarkoittaa puuttuvaa kennoa
+                if not n:
+                    # Kennomäärä luetaan autosta (mallipohjassa ei kennomäärää): viimeisen kennon jälkeen sivulla voi
+                    # olla muuta tietoa, joka osuu jännitealueelle (Ioniq 9: kennon 168 jälkeen 2,58 V:n arvo).
+                    # Arvo, joka poikkeaa muiden kennojen keskiarvosta yli 0,5 V, ei ole kenno.
+                    muut = [v for v in dec.state.bricks.values() if v]
+                    if len(muut) >= 8 and abs(raw / 50 - sum(muut) / len(muut)) > 0.5:
+                        continue
                 if n and k > n:
                     # Valitun mallin ylittävä kenno lasketaan kennomäärän tunnistukseen vain, jos sen jännite on
                     # muiden kennojen tasolla (täytetavu ei ole kenno). Jännitettä ei käytetä ennen korjausta.

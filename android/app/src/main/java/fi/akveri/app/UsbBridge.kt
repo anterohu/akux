@@ -2,8 +2,18 @@ package fi.akveri.app
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothSocket
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.os.Build
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -18,7 +28,8 @@ import java.util.UUID
 
 /**
  * Sarjayhteys lukulaitteeseen Android-laitteessa: USB (OBDLink EX, SX, vLinker FS USB, ELM327-yhteensopivat)
- * tai Bluetooth (OBDLink MX+, LX, vLinker ja muut klassista Bluetoothia käyttävät). Pythonin mittauskoodi kutsuu näitä metodeja samaan
+ * tai Bluetooth (OBDLink MX+, LX, vLinker ja muut klassista Bluetoothia käyttävät) tai Bluetooth Low Energy
+ * (Veepeak OBDCheck BLE/BLE+, OBDLink CX, Lelink², Vgate iCar Pro BLE ym.). Pythonin mittauskoodi kutsuu näitä metodeja samaan
  * tapaan kuin pyserial-kirjastoa.
  */
 class UsbBridge(private val context: Context) {
@@ -34,6 +45,15 @@ class UsbBridge(private val context: Context) {
     private var btReader: Thread? = null
     private val btBuf = ByteArrayOutputStream()
     private val btLock = Object()
+
+    // Bluetooth Low Energy (Veepeak OBDCheck BLE/BLE+, OBDLink CX, Lelink², vLinker ja Vgate iCar Pro BLE-tilassa)
+    @Volatile private var gatt: BluetoothGatt? = null
+    @Volatile private var bleWrite: BluetoothGattCharacteristic? = null
+    @Volatile private var bleConnected = false
+    @Volatile private var bleMtu = 23
+    private val bleWriteDone = java.util.concurrent.Semaphore(0)
+    private val bleFound = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var bleHaettu = 0L
 
     private fun drivers() = UsbSerialProber.getDefaultProber().findAllDrivers(usb)
 
@@ -54,8 +74,192 @@ class UsbBridge(private val context: Context) {
             val name = dev.productName ?: "USB-sovitin"
             "%s %04X:%04X".format(name, dev.vendorId, dev.productId)
         }
-        val btDevs = bondedObd().map { (n, a) -> "Bluetooth: $n $a" }
-        return (usbDevs + btDevs).toTypedArray()
+        val bonded = bondedObd()
+        val btDevs = bonded.map { (n, a) -> "Bluetooth: $n $a" }
+        val paritetut = bonded.map { it.second }.toSet()
+        val bleDevs = scanBle().filter { it.second !in paritetut }.map { (n, a) -> "BLE: $n $a" }
+        return (usbDevs + btDevs + bleDevs).toTypedArray()
+    }
+
+    /**
+     * Hakee lähellä olevat Bluetooth Low Energy -laitteet noin neljän sekunnin ajan (Android 12+, lupa
+     * BLUETOOTH_SCAN ilman sijaintia). Python suodattaa listalta muut kuin lukulaitteet nimen perusteella.
+     */
+    @SuppressLint("MissingPermission")
+    private fun scanBle(): List<Pair<String, String>> {
+        if (Build.VERSION.SDK_INT < 31) return emptyList()
+        // Haku vie neljä sekuntia: tuoreet tulokset käytetään uudelleen, eikä hakua tehdä yhteyden aikana
+        val nyt = System.currentTimeMillis()
+        if (gatt != null || nyt - bleHaettu < 15000) return bleFound.entries.map { it.value to it.key }
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_SCAN)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
+        return try {
+            val mgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val adapter = mgr.adapter
+            val scanner = adapter?.bluetoothLeScanner
+            if (adapter == null || !adapter.isEnabled || scanner == null) return emptyList()
+            val cb = object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    val nimi = result.scanRecord?.deviceName ?: result.device.name ?: return
+                    bleFound[result.device.address] = nimi
+                }
+                override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                    results.forEach { onScanResult(0, it) }
+                }
+            }
+            val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+            bleFound.clear()
+            scanner.startScan(null, settings, cb)
+            Thread.sleep(4000)
+            try { scanner.stopScan(cb) } catch (_: Exception) {}
+            bleHaettu = System.currentTimeMillis()
+            bleFound.entries.map { it.value to it.key }
+        } catch (_: SecurityException) {
+            emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    // Tunnettujen lukulaiteperheiden sarjapalvelut: (palvelu, luku, kirjoitus). Muilla etsitään ominaisuuksista.
+    private val tunnetut = listOf(
+        Triple("0000fff0", "0000fff1", "0000fff2"),   // Veepeak, Lelink, useimmat ELM327 BLE
+        Triple("0000ffe0", "0000ffe1", "0000ffe1"),   // HM-10-tyyppiset (Vgate iCar Pro BLE ym.)
+        Triple("000018f0", "00002af0", "00002af1"),   // vLinker, Konnwei
+        Triple("e7810a71", "bef8d6c9", "bef8d6c9"),   // vLinker / OBDLink CX (yksi ominaisuus luku ja kirjoitus)
+    )
+    private val ohitettavat = setOf("00001800", "00001801", "0000180a", "0000180f")
+
+    private fun lyhyt(u: UUID) = u.toString().substring(0, 8).lowercase()
+
+    /** Valitsee sarjayhteyden luku- ja kirjoitusominaisuuden: ensin tunnetut, sitten ensimmäinen sopiva pari. */
+    private fun valitse(g: BluetoothGatt): Pair<BluetoothGattCharacteristic, BluetoothGattCharacteristic>? {
+        for ((palvelu, luku, kirj) in tunnetut) {
+            val svc = g.services.firstOrNull { lyhyt(it.uuid) == palvelu } ?: continue
+            val r = svc.characteristics.firstOrNull { lyhyt(it.uuid) == luku }
+            val w = svc.characteristics.firstOrNull { lyhyt(it.uuid) == kirj }
+            if (r != null && w != null) return r to w
+        }
+        for (svc in g.services) {
+            if (lyhyt(svc.uuid) in ohitettavat) continue
+            val ilm = BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE
+            val kir = BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE
+            val r = svc.characteristics.firstOrNull { it.properties and ilm != 0 }
+            val w = svc.characteristics.firstOrNull { it.properties and kir != 0 }
+            if (r != null && w != null) return r to w
+        }
+        return null
+    }
+
+    private fun bleData(value: ByteArray?) {
+        if (value == null || value.isEmpty()) return
+        synchronized(btLock) {
+            btBuf.write(value, 0, value.size)
+            btLock.notifyAll()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openBle(name: String) {
+        val mgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        val adapter = mgr.adapter ?: throw IOException("Puhelimessa ei ole Bluetoothia.")
+        if (!adapter.isEnabled) throw IOException("Kytke Bluetooth päälle puhelimen asetuksista.")
+        val address = name.substringAfterLast(' ')
+        val dev: BluetoothDevice = try {
+            adapter.getRemoteDevice(address)
+        } catch (_: IllegalArgumentException) {
+            throw IOException("Lukulaitetta ei löydy. Kytke lukulaite autoon ja päivitä lista.")
+        }
+        val valmis = java.util.concurrent.CountDownLatch(1)
+        var virhe: String? = null
+        val cb = object : BluetoothGattCallback() {
+            override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                    bleConnected = true
+                    // Isompi paketti nopeuttaa pitkiä vastauksia (kennojännitteet). Palvelut haetaan MTU:n jälkeen.
+                    if (!g.requestMtu(247)) g.discoverServices()
+                } else {
+                    bleConnected = false
+                    if (valmis.count > 0L) { virhe = "yhteys"; valmis.countDown() }
+                    synchronized(btLock) { btLock.notifyAll() }
+                    bleWriteDone.release()
+                }
+            }
+            override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                if (status == BluetoothGatt.GATT_SUCCESS) bleMtu = mtu
+                g.discoverServices()
+            }
+            override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                val pari = if (status == BluetoothGatt.GATT_SUCCESS) valitse(g) else null
+                if (pari == null) { virhe = "palvelu"; valmis.countDown(); return }
+                val (r, w) = pari
+                bleWrite = w
+                g.setCharacteristicNotification(r, true)
+                val d = r.getDescriptor(CCCD)
+                if (d == null) { valmis.countDown(); return }
+                val arvo = if (r.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
+                    BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+                val ok = if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, arvo) == BluetoothGatt.GATT_SUCCESS
+                else @Suppress("DEPRECATION") run { d.value = arvo; g.writeDescriptor(d) }
+                if (!ok) valmis.countDown()
+            }
+            override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+                valmis.countDown()
+            }
+            override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+                bleData(value)
+            }
+            @Deprecated("Android 12 ja vanhemmat")
+            override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+                if (Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") bleData(c.value)
+            }
+            override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+                bleWriteDone.release()
+            }
+        }
+        val g = try {
+            dev.connectGatt(context, false, cb, BluetoothDevice.TRANSPORT_LE)
+        } catch (_: SecurityException) {
+            throw IOException("Salli AKVERIlle lähellä olevien laitteiden käyttö puhelimen asetuksista (Sovellukset > AKVERI > Luvat).")
+        } ?: throw IOException("Bluetooth-yhteys sovittimeen ei onnistunut. Tarkista, että sovitin on kytketty autoon ja lähellä.")
+        gatt = g
+        synchronized(btLock) { btBuf.reset() }
+        if (!valmis.await(15, java.util.concurrent.TimeUnit.SECONDS) || virhe != null || bleWrite == null) {
+            val palvelu = virhe == "palvelu"
+            closeLocked()
+            throw IOException(
+                if (palvelu) "Lukulaitteesta ei löytynyt sarjayhteyttä. Lukulaite ei ehkä ole OBD-lukulaite."
+                else "Bluetooth-yhteys sovittimeen ei onnistunut. Tarkista, että sovitin on kytketty autoon ja lähellä."
+            )
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun writeBle(data: ByteArray) {
+        val g = gatt ?: throw IOException("Sovitin ei ole yhteydessä.")
+        val w = bleWrite ?: throw IOException("Sovitin ei ole yhteydessä.")
+        if (!bleConnected) throw IOException("Bluetooth-yhteys katkesi.")
+        val ilmanKuittausta = w.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0
+        val tyyppi = if (ilmanKuittausta) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        val koko = maxOf(20, bleMtu - 3)
+        var i = 0
+        while (i < data.size) {
+            val pala = data.copyOfRange(i, minOf(data.size, i + koko))
+            bleWriteDone.drainPermits()
+            var yritys = 0
+            while (true) {
+                val ok = if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(w, pala, tyyppi) == BluetoothGatt.GATT_SUCCESS
+                else @Suppress("DEPRECATION") run { w.writeType = tyyppi; w.value = pala; g.writeCharacteristic(w) }
+                if (ok) break
+                // Edellinen kirjoitus on vielä kesken: odotetaan hetki
+                if (++yritys > 50) throw IOException("Bluetooth-yhteys sovittimeen ei vastaa.")
+                Thread.sleep(10)
+            }
+            bleWriteDone.tryAcquire(2, java.util.concurrent.TimeUnit.SECONDS)
+            i += pala.size
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -105,6 +309,10 @@ class UsbBridge(private val context: Context) {
                 openBluetooth(name)
                 return
             }
+            if (name.startsWith("BLE: ")) {
+                openBle(name)
+                return
+            }
             val all = drivers()
             if (all.isEmpty()) throw IOException("Lukulaitetta ei löydy. Kytke lukulaite puhelimeen OTG-sovittimella.")
             val driver = all.firstOrNull { name.endsWith("%04X:%04X".format(it.device.vendorId, it.device.productId)) }
@@ -130,6 +338,10 @@ class UsbBridge(private val context: Context) {
     }
 
     fun write(data: ByteArray) {
+        if (gatt != null) {
+            writeBle(data)
+            return
+        }
         bt?.let {
             it.outputStream.write(data)
             it.outputStream.flush()
@@ -142,10 +354,11 @@ class UsbBridge(private val context: Context) {
     /** Lukee enintään maxLen tavua. Palauttaa tyhjän taulukon, jos dataa ei tullut aikarajan sisällä. */
     fun read(maxLen: Int, timeoutMs: Int): ByteArray {
         val sock = bt
-        if (sock != null) {
+        if (sock != null || gatt != null) {
             synchronized(btLock) {
                 if (btBuf.size() == 0) {
-                    if (btReader?.isAlive != true) throw IOException("Bluetooth-yhteys katkesi.")
+                    val elossa = if (gatt != null) bleConnected else btReader?.isAlive == true
+                    if (!elossa) throw IOException("Bluetooth-yhteys katkesi.")
                     btLock.wait(maxOf(1, timeoutMs).toLong())
                 }
                 val all = btBuf.toByteArray()
@@ -166,6 +379,7 @@ class UsbBridge(private val context: Context) {
         synchronized(lock) { closeLocked() }
     }
 
+    @SuppressLint("MissingPermission")
     private fun closeLocked() {
         try {
             port?.close()
@@ -178,6 +392,13 @@ class UsbBridge(private val context: Context) {
         }
         bt = null
         btReader = null
+        try {
+            gatt?.let { it.disconnect(); it.close() }
+        } catch (_: Exception) {
+        }
+        gatt = null
+        bleWrite = null
+        bleConnected = false
     }
 
     /**

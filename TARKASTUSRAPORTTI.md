@@ -1,6 +1,6 @@
 # AKVERI – tarkastusraportti
 
-**Versio:** 1.0.18 · **Päivitetty:** 30.12.2026
+**Versio:** 1.0.18 + kehityshaara uudet-mallit (ei julkaistu) · **Päivitetty:** 30.12.2026
 
 Raportti kertoo, mitä AKVERIsta on tarkastettu, mitä löytyi ja miten löydökset korjattiin, mitkä mallit on varmistettu oikeilla autoilla ja mitä rajoituksia sovelluksella on. Raportti päivitetään jokaisessa versiossa, ja se liitetään jokaiseen julkaisuun.
 
@@ -46,8 +46,22 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | Nissan | Leaf 24, 30, 40 ja 62 kWh | Kokeellinen | Ei vielä oikeita mittauksia. |
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
 | Nissan | Ariya 63 ja 87 kWh | Kokeellinen | Uusi alusta (1.0.17). Kyselyt avoimesta, oikeasta autosta varmistetusta aineistosta. Ei vielä oikeita mittauksia. |
-| Kia | PV5 (E-GMP.S) | Ei tuettu | Akunhallinnan kyselyistä ei ole julkista tietoa. |
-| Stellantis | Peugeot e-208/e-2008, Opel Corsa-e/Mokka-e ym. | Ei tuettu | Valmisteltu kehityshaaraan. Virran skaalaus ja etumerkki ovat lähteissä epävarmoja, ja diagnostiikkaväylän nastat poikkeavat tavallisesta (nastat 3 ja 8). Ei toteuteta ennen kuin ne on varmistettu. |
+| Hyundai, Kia, Genesis | Kona Electric 2023–, Ioniq 9, Inster, EV3, EV4, EV5, EV9, PV5, GV60, Electrified GV70 ja G80 | Kokeellinen (kehityshaara) | Kyselyt samat kuin E-GMP:ssä; kennomäärät EV3 81, EV9 100, Kona 65 ja Ioniq 9 tallennetuista oikeista vastauksista (OBDb), muut luetaan autosta ja tarkistetaan jännitteestä. Ei vielä oikeita mittauksia. Julkaistussa 1.0.18:ssa PV5 ei tuettu. |
+| Stellantis | Peugeot e-208/e-2008, Opel Corsa-e/Mokka-e, Citroën ë-C4/ë-C4 X, DS 3 E-Tense (50 ja 54 kWh) | Kokeellinen (kehityshaara) | Skaalaukset tallennetuista oikeista vastauksista (OBDb e-208, WiCAN Mokka-e), virran etumerkki opitaan autosta. Väylän nastat varmistettava oikealla autolla. Julkaistussa 1.0.18:ssa ei tuettu. |
+
+---
+
+## 2 002. Uudet mallit ja Tuetut mallit -raportti (kehityshaara uudet-mallit, ei julkaistu)
+
+**Mallipohjat.** 26 uutta kokeellista mallipohjaa (yhteensä 107): Hyundai Kona Electric 2023– (48,4 ja 65,4 kWh), Ioniq 9 (110,3), Inster (42 ja 49), Kia EV3 ja EV4 (58,3 ja 81,4), EV5 (81,4), EV9 (76,1 ja 99,8), PV5 (51,5 ja 71,2), Genesis GV60 (77,4 ja 84), Electrified GV70 (77,4) ja Electrified G80 (87,2) sekä Stellantis e-CMP neljällä merkillä (50 ja 54 kWh).
+
+**Löydökset tallennetuista vastauksista.** Kona 2023– vastaa kaikkiin kuuteen kennosivuun, ja sivut 4–6 ovat nollia; Ioniq 9 lähettää kennon 168 jälkeen ylimääräisen tavun (2,58 V). Kun kennomäärä ei ole tiedossa, muista yli 0,5 V poikkeava arvo hylätään. Uudet mallit ilmoittavat kuntoarvion 100 %, joten pikatarkastus pysyy estettynä.
+
+**Korjattu.** Viiden mallipohjan akun lyhyt nimi oli väärä (Niro EV, Ioniq 5 ja 6 sekä EV6 63 kWh, Ioniq 6 84 kWh). Virhe näkyi vain mallivalinnan tekstissä, ei laskennassa.
+
+**Tuetut mallit ja rajoitukset -raportti.** tools/tuetut_mallit.py kokoaa mallipohjista ja alustamoduuleista raportin (palvelin/raportit/TUETUT_MALLIT.md): mallit merkeittäin, lukutapa, tarkkuus, sallitut ja estetyt testit syineen, itsepurkauksen vähimmäiskesto ja yleiset rajoitukset. Raportti ja tämä tarkastusraportti ovat palvelinpaketissa ja näkyvät akveri.fi:n hallinnan Latauksissa vain kirjautuneelle. Testi varmistaa, että raportti on ajan tasalla.
+
+**Käänteinen tarkistuslista.** TARKISTUSLISTA.md:n kohta E kokoaa kaiken opitun uuden auton lisäämistä varten sekä varautumisen tilanteisiin, joita ei ole vielä tullut vastaan.
 
 ---
 

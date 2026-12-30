@@ -27,7 +27,7 @@ const MALLIRYHMAT = [
   ["Volkswagen-konserni (MEB)", m => m.alusta === "meb"],
   ["MG", m => m.merkki === "MG"],
 ];
-const MERKIT = ["Tesla", "Hyundai", "Kia", "Nissan", "Volkswagen", "Škoda", "Audi", "Cupra", "MG"];
+const MERKIT = ["Tesla", "Hyundai", "Kia", "Genesis", "Nissan", "Volkswagen", "Škoda", "Audi", "Cupra", "MG", "Peugeot", "Opel", "Citroën", "DS"];
 const merkki = m => (m && m.merkki) || "Tesla";
 // Mallivalikon sisältö merkin mukaan; Teslan mallit ryhmitellään mallisarjoittain
 function malliOptions(mallit, brand, selected) {
@@ -481,7 +481,7 @@ views.yleiskuva = {
         ${ports.pyserial && !ports.portit.length ? `<div class="notice"><b>Kytke sovitin, niin pääset alkuun.</b>
           <ol class="small" style="margin:8px 0 0 18px;padding:0">
             <li>Kytke lukulaite auton diagnostiikkaliittimeen. Suosittelemme OBDLink EX -lukulaitetta.</li>
-            <li>${ANDROID ? "Liitä USB-lukulaite puhelimeen OTG-sovittimella. Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista." : "Liitä USB-lukulaite tietokoneeseen USB-kaapelilla. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
+            <li>${ANDROID ? "Liitä USB-lukulaite puhelimeen OTG-sovittimella. Bluetooth-lukulaite paritetaan ensin puhelimen Bluetooth-asetuksista. Bluetooth LE -lukulaitetta (esimerkiksi Veepeak BLE tai OBDLink CX) ei pariteta: se löytyy listalta, kun painat Päivitä portit." : "Liitä USB-lukulaite tietokoneeseen USB-kaapelilla. Bluetooth-lukulaite paritetaan ensin Windowsin Bluetooth-asetuksista."}</li>
             <li>Paina Päivitä portit. Sovitin tulee näkyviin listaan.</li>
           </ol>${ports.windows ? `<p class="small muted" style="margin:8px 0 0">Windows asentaa sovittimen ajurin yleensä itse ensimmäisellä kytkentäkerralla, kun tietokone on verkossa. Jos sovitin ei näy hetken kuluttua, asenna FTDI:n VCP-ajuri osoitteesta ftdichip.com/drivers/vcp-drivers.</p>` : ""}</div>` : ""}
         <div class="grid g2">
@@ -512,11 +512,12 @@ views.yleiskuva = {
               <optgroup label="Tesla"><option value="m3-lr">Model 3 Long Range 2020 (NCA)</option><option value="m3-nmc">Model 3 Long Range 2022 (NMC)</option><option value="m3-lfp">Model 3 SR+ 2020, LFP-akku</option>
                 <option value="my-lr">Model Y Long Range 2022 (NMC)</option><option value="ms-85">Model S 85 2015</option></optgroup>
               <optgroup label="Hyundai ja Kia"><option value="kona-64">Hyundai Kona Electric 64 kWh</option><option value="ioniq-28">Hyundai Ioniq Electric 28 kWh</option>
-                <option value="ev6-77">Kia EV6 77,4 kWh</option></optgroup>
+                <option value="ev6-77">Kia EV6 77,4 kWh</option><option value="ev9-100">Kia EV9 99,8 kWh</option><option value="ev3-81">Kia EV3 81,4 kWh</option></optgroup>
               <optgroup label="Nissan"><option value="leaf-40">Nissan Leaf 40 kWh</option><option value="leaf-24">Nissan Leaf 24 kWh</option><option value="ariya-87">Nissan Ariya 87 kWh</option></optgroup>
               <optgroup label="Volkswagen-konserni"><option value="id3-58">Volkswagen ID.3 58 kWh</option><option value="id7-86">Volkswagen ID.7 86 kWh</option><option value="enyaq-77">Škoda Enyaq 77 kWh</option>
                 <option value="q4-77">Audi Q4 e-tron 77 kWh</option><option value="born-58">Cupra Born 58 kWh</option></optgroup>
               <optgroup label="MG"><option value="mg4-64">MG4 Electric 64 kWh</option><option value="mgzs-44">MG ZS EV 44,5 kWh</option></optgroup>
+              <optgroup label="Peugeot, Opel, Citroën ja DS"><option value="e208-50">Peugeot e-208 50 kWh</option></optgroup>
             </select></label>
             <div class="row"><button class="btn primary" id="bDemo">Käynnistä esittelytila</button>
               <button class="btn" id="bEx">Esimerkkiraportit</button></div>`;
@@ -892,15 +893,23 @@ views.mittaus = {
     const s = await api("/api/asetukset");
     if (g !== reittiNro) return;
     const b = $("#mBody");
+    // Autosta luettu valmistenumero, jota ei ole vielä tallennettu: auto lisätään tässä autosta luetuilla tiedoilla
+    const liveVin = (S && S.live && S.live.vin) ? String(S.live.vin).toUpperCase() : "";
+    this.renderVin = liveVin;
+    if (liveVin && !ajoneuvot.some(v => String(v.vin || "").toUpperCase() === liveVin)) {
+      await this.renderQuickAdd(b, liveVin, g);
+      return;
+    }
     if (!ajoneuvot.length) {
-      b.innerHTML = `<div class="card empty"><p>Lisää ensin auto. Ohjelma tunnistaa mallin valmistenumerosta.</p><a class="btn primary" href="#/autot/uusi">Lisää auto</a></div>`;
+      b.innerHTML = `<div class="card empty"><p>Yhdistä autoon, niin auton tiedot luetaan autosta ja voit aloittaa mittauksen heti. Voit myös lisätä auton käsin.</p><a class="btn" href="#/autot/uusi">Lisää auto käsin</a></div>`;
       return;
     }
     const { mittaukset } = await api("/api/mittaukset");
     if (g !== reittiNro) return;
     // Oletuksena valmistenumerosta tunnistettu auto; ennen tunnistusta viimeksi mitattu auto.
     const va = viimeisinAuto(ajoneuvot, mittaukset);
-    const known = S && S.auto_tunnettu ? S.auto_tunnettu.id : (va ? va.id : null);
+    const vinAuto = liveVin ? ajoneuvot.find(v => String(v.vin || "").toUpperCase() === liveVin) : null;
+    const known = S && S.auto_tunnettu ? S.auto_tunnettu.id : (vinAuto ? vinAuto.id : (va ? va.id : null));
     this.ajoneuvot = ajoneuvot;
     this.autoKasin = false;
     const open = mittaukset.filter(t => t.tila === "kesken");
@@ -987,7 +996,44 @@ views.mittaus = {
       ajoneuvo_id: Number($("#mVeh").value), tyyppi: this.type, mittarilukema: mittaristosta($("#mOdo").value),
       mittaaja: $("#mWho").value.trim(), lisatiedot: $("#mNote").value } }), S && S.yhteys.simuloitu ? "Esittelymittaus aloitettu" : "Mittaus aloitettu").then(poll);
   },
+  async renderQuickAdd(b, vin, g) {
+    const [r, { mallit }] = await Promise.all([api("/api/vin", { method: "POST", body: { vin } }), api("/api/mallit")]);
+    if (g !== reittiNro) return;
+    const t = r.tiedot || {};
+    const mid = (S && S.live && S.live.malli_id) || (r.malli && r.malli.id) || "";
+    const m = mallit.find(x => x.id === mid) || r.malli || null;
+    b.innerHTML = `<div class="card" id="qForm">
+        <h2>Uusi auto</h2>
+        <p class="small muted">Auton tiedot luettiin autosta. Lisää nimi ja rekisterinumero, niin voit aloittaa mittauksen.</p>
+        <dl class="kv"><dt>Valmistenumero</dt><dd>${esc(vin)}</dd><dt>Merkki</dt><dd>${esc(t.merkki || merkki(m) || "–")}</dd>
+          <dt>Malli ja akku</dt><dd>${m ? esc(m.nimi) : "<span>Valitse malli auton tiedoista</span>"}</dd><dt>Vuosimalli</dt><dd>${esc(t.vuosimalli || "–")}</dd></dl>
+        <div class="grid g2" style="margin-top:12px">
+          <label class="f"><span>Nimi</span><input name="nimi" placeholder="${esc(m ? m.nimi : "Esimerkiksi asiakkaan auto")}"></label>
+          <label class="f"><span>Rekisterinumero</span><input name="rekisteri"></label>
+          <label class="f"><span>Omistaja tai tilaaja</span><input name="omistaja"></label>
+        </div>
+        <input type="hidden" name="vin" value="${esc(vin)}"><input type="hidden" name="malli_id" value="${esc(m ? m.id : "")}">
+        <input type="hidden" name="vuosimalli" value="${esc(t.vuosimalli || "")}">
+        <div class="row"><button class="btn primary" id="qSave">Tallenna ja jatka mittaukseen</button><a class="btn" href="#/autot/uusi">Muokkaa kaikkia tietoja</a></div>
+      </div>`;
+    $("#qSave").onclick = () => {
+      const body = form($("#qForm"));
+      act(() => api("/api/ajoneuvot", { method: "POST", body }), "Tallennettu").then(() => {
+        if (g !== reittiNro) return;
+        this.mode = "new";
+        this.renderNew();
+      });
+    };
+  },
   updateNew(S) {
+    // Uusi valmistenumero luettiin autosta näkymän avaamisen jälkeen: näkymä päivitetään
+    const lv = (S && S.live && S.live.vin) ? String(S.live.vin).toUpperCase() : "";
+    if (lv && lv !== this.renderVin && !S.auto_tunnettu && !this.quickBusy) {
+      this.renderVin = lv;
+      this.quickBusy = true;
+      Promise.resolve(this.renderNew()).finally(() => { this.quickBusy = false; });
+      return;
+    }
     const w = $("#mWarn"), st = $("#mStart");
     if (!w || !st) return;
     let msg = "";

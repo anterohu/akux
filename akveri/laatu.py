@@ -48,6 +48,7 @@ VAATIMUKSET = {
     "meb": {"hv": (0x7B1E3B, 0x7B1E3D), "min_hz": 0.15, "max_vali": 8.0, "lahettaa": False},
     "mg": {"hv": (0x4DB042, 0x4DB043), "min_hz": 0.15, "max_vali": 8.0, "lahettaa": False},
     "ariya": {"hv": (0xA19006, 0xA19284), "min_hz": 0.15, "max_vali": 8.0, "lahettaa": False},
+    "ecmp": {"hv": (0xECD815, 0xECD816), "min_hz": 0.15, "max_vali": 8.0, "lahettaa": False},
 }
 
 SYY_YLIVUOTO = "Sovitin ei pysy auton tiedonsiirron tahdissa: sen puskuri täyttyy, ja viestejä katoaa."

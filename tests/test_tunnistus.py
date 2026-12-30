@@ -72,12 +72,18 @@ def test_automaattinen_yhdistaminen(tmp_path):
 
 
 def test_tukematon_alusta_ja_vahvistus(tmp_path):
-    # Stellantis e-CMP vastaa kartoituskyselyyn: ei tueta, mutta vastaus tallennetaan kehitykseen
+    # Stellantis e-CMP vastaa kyselyyn: alusta ja merkki tunnistetaan, vuosimalli rajaa akun (2020: 50 kWh)
     k = tu.paattele({tu.K_ECMP}, "VR3UKZKXZLJ012345")
-    assert k["ehdokkaat"] == [] and k["tukematon"] and "e-CMP" in k["tukematon"]
+    assert k["alusta"] == "ecmp" and k["merkki"] == "Peugeot" and k["tukematon"] is None
+    assert k["ehdokkaat"] == ["peu-ecmp-50"], k["ehdokkaat"]
     assert ("6B4", "22D815", tu.K_ECMP) in tu.KOKEILUT and tu.RX["6B4"] == "694"
+    # Opel Corsa-e 2023: molemmat akut mahdollisia (vaihtovuosi), akun koko selvitetään autosta
+    k = tu.paattele({tu.K_ECMP}, "VXKUKZKXZPW012345")
+    assert k["merkki"] == "Opel" and sorted(k["ehdokkaat"]) == ["opel-ecmp-50", "opel-ecmp-54"], k
     # Tuettu alusta vastaa ensin: e-CMP:n vastausta ei käytetä
     assert tu.paattele({tu.K_MEB, tu.K_ECMP}, None)["alusta"] == "meb"
+    # Tukematon alusta (kartoituslista on nyt tyhjä): ei ehdokkaita, ei tulkintaa
+    assert tu.paattele(set(), None)["alusta"] is None
 
 
 def test_automaattisesti_tunnistettu_vahvistetaan(tmp_path):

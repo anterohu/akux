@@ -26,7 +26,7 @@ K_MG_7E5 = _T + 7        # MG ZS EV 2022– ja MG5
 K_ARIYA = _T + 8         # Nissan Ariya
 K_VIN11 = _T + 9         # valmistenumero, 11-bittinen yleiskysely
 K_VIN29 = _T + 10        # valmistenumero, 29-bittinen yleiskysely
-K_ECMP = _T + 11         # kartoitus: Stellantis e-CMP (Peugeot, Opel, Citroën, DS), ei vielä tuettu
+K_ECMP = _T + 11         # Stellantis e-CMP (Peugeot, Opel, Citroën, DS)
 
 KOKEILUT = [
     ("7E4", "220101", K_HK22), ("7E4", "2101", K_HK21), ("7E4", "22010A", K_EGMP),
@@ -39,8 +39,9 @@ KOKEILUT = [
 ]
 RX = {"7E4": "7EC", "79B": "7BB", "17FC007B": "17FE007B", "781": "789", "7E5": "7ED", "18DADBF1": "18DAF1DB",
       "6B4": "694", "7DF": None, "18DB33F1": None}
-# Kartoituskyselyt, joihin vastaaminen kertoo tukemattoman alustan: vastaus tallennetaan kehitysaineistoon
-TUKEMATTOMAT = {K_ECMP: "Stellantis e-CMP (Peugeot, Opel, Citroën, DS)"}
+# Kartoituskyselyt, joihin vastaaminen kertoo tukemattoman alustan: vastaus tallennetaan kehitysaineistoon.
+# Uusi kartoituskysely lisätään tähän, kun alustan tukea valmistellaan (e-CMP oli tällainen versioon 1.0.19 asti).
+TUKEMATTOMAT: dict = {}
 NAYTE_MAX = 64                     # tallennettavan näytevastauksen enimmäispituus (tavua)
 KESTO_S = 25.0
 
@@ -61,6 +62,8 @@ def paattele(vastanneet: set, vin_txt: str | None) -> dict:
         alusta, ryhmat = "ariya", {"ariya"}
     elif K_MEB in vastanneet:
         alusta, ryhmat = "meb", {"meb"}
+    elif K_ECMP in vastanneet:
+        alusta, ryhmat = "ecmp", {"ecmp"}
     elif K_LEAF in vastanneet:
         alusta, ryhmat = "leaf", None
     elif K_EGMP in vastanneet:

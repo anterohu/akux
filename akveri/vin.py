@@ -94,6 +94,11 @@ MUUT_VALMISTAJAT = {
     # Audin maastoautot (Q4 e-tron) ja Hyundain Yhdysvalloissa myydyt maastoautot (Ioniq 5) käyttävät omaa tunnustaan
     "WA1": ("Audi", "Saksa"), "KM8": ("Hyundai", "Etelä-Korea"),
     "LSJ": ("MG", "Kiina"),
+    # Genesis (Hyundai Motor Group, Etelä-Korea)
+    "KMT": ("Genesis", "Etelä-Korea"), "KMU": ("Genesis", "Etelä-Korea"),
+    # Stellantis e-CMP: Peugeot, Opel (Corsa F: VXK), Citroën ja DS
+    "VR3": ("Peugeot", "Ranska"), "VF3": ("Peugeot", "Ranska"), "VXK": ("Opel", "Espanja"),
+    "W0V": ("Opel", "Saksa"), "VR7": ("Citroën", "Ranska"), "VF7": ("Citroën", "Ranska"), "VR1": ("DS", "Ranska"),
 }
 # Eurooppalaisissa Nissanin valmistenumeroissa 10. merkki ei ole vuosimalli
 VUOSI_EI_VIN = {"SJN"}
@@ -117,7 +122,7 @@ def decode(vin: str) -> dict:
                    tehdas=maa, sarjanumero=vin[11:], tarkistusmerkki=check_digit_ok(vin))
         return out
     if not valm:
-        out["virheet"].append(f"Valmistajatunnusta {wmi} ei tunneta. AKVERI tukee näiden merkkien sähköautoja: Tesla, Hyundai, Kia, Nissan, Volkswagen-konsernin MEB-alusta ja MG.")
+        out["virheet"].append(f"Valmistajatunnusta {wmi} ei tunneta. AKVERI tukee näiden merkkien sähköautoja: Tesla, Hyundai, Kia, Genesis, Nissan, Volkswagen-konsernin MEB-alusta, MG sekä Stellantiksen e-CMP-alusta (Peugeot, Opel, Citroën ja DS).")
         return out
     out["kelvollinen"] = True
     out["valmistaja"] = valm[0]

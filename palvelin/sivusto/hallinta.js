@@ -580,7 +580,7 @@
     lataukset: function () {
       api('/lataukset').then(function (d) {
         taulu($('#lataustaulu'), ['Tiedosto', '#Koko', 'Päivitetty', ''], d.lataukset, function (l) {
-          var tr = el('tr'); solu(tr, l.nimi); solu(tr, koko(l.koko), 'luku'); solu(tr, aika(l.muokattu));
+          var tr = el('tr'); solu(tr, l.raportti ? l.nimi + ' (sisäinen raportti, palvelinpaketista)' : l.nimi); solu(tr, koko(l.koko), 'luku'); solu(tr, aika(l.muokattu));
           var a = el('a', 'Lataa', 'nappi pieni'); a.href = '/api/hallinta/lataukset/' + encodeURIComponent(l.nimi); a.setAttribute('download', l.nimi); solu(tr, '').appendChild(a); return tr;
         });
       }).catch(virhe());

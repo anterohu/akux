@@ -183,6 +183,10 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 31 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
         ) needed += Manifest.permission.BLUETOOTH_CONNECT
+        // Bluetooth Low Energy -lukulaitteiden haku (Veepeak BLE, OBDLink CX ym.)
+        if (Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+        ) needed += Manifest.permission.BLUETOOTH_SCAN
         if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 1)
         // Mittausohjelma käynnistyy tavallisena palveluna. Etualalle se siirtyy vasta mittauksen ajaksi (AkveriService).
         startService(Intent(this, AkveriService::class.java))

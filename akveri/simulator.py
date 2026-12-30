@@ -50,6 +50,15 @@ ESITTELYAUTOT = {
     "ev6-77": {"nimi": "Kia EV6 77,4 kWh 2022 (NMC, 800 V)", "malli_id": "kia-ev6-77",
                "opts": {"chem": "NMC", "cells": 192, "nfp_kwh": 74.3, "bol_kwh": 77.4, "weak_cell": 150,
                         "vin": "KNACC81GFN5123456"}},
+    "ev9-100": {"nimi": "Kia EV9 99,8 kWh 2025 (NMC, 800 V)", "malli_id": "kia-ev9-100",
+                "opts": {"chem": "NMC", "cells": 152, "nfp_kwh": 97.3, "bol_kwh": 99.8, "weak_cell": 77,
+                         "vin": "KNAKV81CFS5123456"}},
+    "ev3-81": {"nimi": "Kia EV3 81,4 kWh 2025 (NMC)", "malli_id": "kia-ev3-81",
+               "opts": {"chem": "NMC", "cells": 93, "nfp_kwh": 79.8, "bol_kwh": 81.4, "weak_cell": 31,
+                        "vin": "KNAA181AFS5123456"}},
+    "e208-50": {"nimi": "Peugeot e-208 50 kWh 2021 (NMC)", "malli_id": "peu-ecmp-50",
+                "opts": {"chem": "NMC", "cells": 108, "nfp_kwh": 46.4, "bol_kwh": 50.0, "weak_cell": 64,
+                         "vin": "VR3UKZKXZMT012345"}},
     "leaf-40": {"nimi": "Nissan Leaf 40 kWh 2019 (NMC)", "malli_id": "nis-leaf-40",
                 "opts": {"chem": "NMC", "cells": 96, "nfp_kwh": 36.4, "bol_kwh": 40.0, "weak_cell": 57,
                          "vin": "SJNFAAZE1U6012345"}},
@@ -405,7 +414,8 @@ class BatterySimulator(Source):
         self.status = "Esittelytila käynnissä"
         self.info = {"sovitin": "Simuloitu " + getattr(self, "car_name", {"hkmc": "Hyundai Kona Electric", "leaf": "Nissan Leaf",
                                                                      "meb": "Volkswagen ID.3", "mg": "MG4",
-                                                                     "ariya": "Nissan Ariya"}.get(
+                                                                     "ariya": "Nissan Ariya",
+                                                                     "ecmp": "Peugeot e-208"}.get(
                                                                self.platform, "Model 3 Long Range 2020")),
                      "portti": "-", "suodatus": True}
         tick = 0.1
@@ -582,6 +592,41 @@ class AriyaSimulator(HkmcSimulator):
                     (ariya.A_ODO, ariya.encode(ariya.A_ODO, km=self.odo)),
                     (ariya.A_SOH, ariya.encode(ariya.A_SOH, soh=soh)),
                     (ariya.A_ENERGY, ariya.encode(ariya.A_ENERGY, kwh=self.nfp * min(100.0, soc) / 100))]
+        return out
+
+
+class EcmpSimulator(HkmcSimulator):
+    """Stellantis e-CMP: kaikki kennot yhdellä pitkällä vastauksella (120 paikkaa, mV), virran raaka-arvo
+    positiivinen latauksessa (ecmp.encode)."""
+
+    def __init__(self, *, model: dict | None = None, raw_sign: int = -1, **kw):
+        kw.setdefault("platform", "ecmp")
+        super().__init__(ryhma="kona", **kw)
+        self.model = model or {}
+        self.raw_sign = raw_sign
+
+    def _hv_frame(self, pack_v, cur):
+        from . import ecmp
+        cb = self._cb
+        if cb:
+            cb(self.sim_t, ecmp.E_V, ecmp.encode(ecmp.E_V, v=pack_v))
+        return ecmp.E_I, ecmp.encode(ecmp.E_I, i=cur, sign=self.raw_sign)
+
+    def _frames(self, t):
+        from . import ecmp
+        vs = self._volts(self.current)
+        soc = sum(self._cell_socs()) / self.n * 100
+        out = [(ecmp.E_CELLS, ecmp.encode(ecmp.E_CELLS, volts=vs)),
+               (ecmp.E_SOC, ecmp.encode(ecmp.E_SOC, soc=max(0.0, min(100.0, soc)))),
+               (ecmp.E_TMAX, ecmp.encode(ecmp.E_TMAX, c=self.temp + 0.4)),
+               (ecmp.E_TMIN, ecmp.encode(ecmp.E_TMIN, c=self.temp - 0.4))]
+        self._page += 1
+        if self._page % 20 == 1:
+            soh = self.bms_soh if self.bms_soh is not None else self.nfp / self.bol * 100
+            out += [(ecmp.E_VIN, ecmp.encode(ecmp.E_VIN, vin=self.vin)),
+                    (ecmp.E_ODO, ecmp.encode(ecmp.E_ODO, km=self.odo)),
+                    (ecmp.E_SOH, ecmp.encode(ecmp.E_SOH, soh=soh)),
+                    (ecmp.E_ENERGY, ecmp.encode(ecmp.E_ENERGY, kwh=self.nfp * min(100.0, soc) / 100))]
         return out
 
 

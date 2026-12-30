@@ -28,6 +28,9 @@ const TOIMETON_MS = 30 * 60000;          // istunto päättyy, jos hallintaa ei 
 const EVASTE = 'akveri_hallinta';
 const SAHKOPOSTI = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
 const LATAUS_NIMI = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(exe|zip|apk|aab|msi)$/;
+// Palvelinpaketin mukana tulevat sisäiset raportit (tuetut mallit, tarkastusraportti): vain hallinnasta ladattavissa.
+const RAPORTTI_NIMI = /^[A-Z][A-Z0-9_]{0,60}\.md$/;
+const RAPORTTIKANSIO = path.join(__dirname, '..', 'raportit');
 
 async function tiivistaSalasana(s) {
   const suola = crypto.randomBytes(16);
@@ -555,15 +558,33 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     return julkisetAsetukset();
   }
 
-  function lataukset() {
+  function raportit() {
     try {
-      return fs.readdirSync(latauskansio).filter(n => LATAUS_NIMI.test(n)).map(n => {
+      return fs.readdirSync(RAPORTTIKANSIO).filter(n => RAPORTTI_NIMI.test(n)).map(n => {
+        const s = fs.statSync(path.join(RAPORTTIKANSIO, n));
+        return { nimi: n, koko: s.size, muokattu: s.mtime.toISOString(), raportti: true };
+      }).sort((a, b) => a.nimi.localeCompare(b.nimi));
+    } catch (e) { return []; }
+  }
+  function lataukset() {
+    let omat = [];
+    try {
+      omat = fs.readdirSync(latauskansio).filter(n => LATAUS_NIMI.test(n)).map(n => {
         const s = fs.statSync(path.join(latauskansio, n));
         return { nimi: n, koko: s.size, muokattu: s.mtime.toISOString() };
       }).sort((a, b) => b.muokattu.localeCompare(a.muokattu));
-    } catch (e) { return []; }
+    } catch (e) { omat = []; }
+    return [...raportit(), ...omat];
   }
   function lahetaLataus(res, nimi) {
+    if (RAPORTTI_NIMI.test(nimi)) {
+      const polku = path.join(RAPORTTIKANSIO, nimi);
+      let s;
+      try { s = fs.lstatSync(polku); } catch (e) { throw new Virhe('Tiedostoa ei löydy.', 404); }
+      if (!s.isFile()) throw new Virhe('Tiedostoa ei löydy.', 404);
+      res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Content-Length': s.size, 'Content-Disposition': `attachment; filename="${nimi}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      return fs.createReadStream(polku).pipe(res);
+    }
     if (!LATAUS_NIMI.test(nimi)) throw new Virhe('Tiedostoa ei löydy.', 404);
     const polku = path.join(latauskansio, nimi);
     let s;

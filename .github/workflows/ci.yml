@@ -66,7 +66,7 @@ jobs:
             tests/test_kehitysaineisto.py tests/test_merkkien_muuttujat.py \
             tests/test_mittarilukema_ja_kokemukset.py tests/test_uskottavuus.py tests/test_hylly.py tests/test_etuala.py tests/test_pika_harvat.py tests/test_pika_virta.py tests/test_kennokeruu.py \
             tests/test_mallin_tuki.py tests/test_valmistenumero.py tests/test_virhepiikki.py tests/test_ci_kattavuus.py \
-            tests/test_sovittimet.py tests/test_teema.py tests/test_laite.py tests/test_yksikot.py tests/test_id7_ja_varaustila.py tests/test_ariya.py tests/test_tunnistus.py
+            tests/test_sovittimet.py tests/test_teema.py tests/test_laite.py tests/test_yksikot.py tests/test_id7_ja_varaustila.py tests/test_ariya.py tests/test_tunnistus.py tests/test_ecmp.py tests/test_hkmc_uudet.py tests/test_tuetut_mallit.py
 
   palvelin:
     name: akveri.fi-palvelin ja krediitit
@@ -133,8 +133,8 @@ jobs:
       - name: Jokainen mallipohja, vuosimalli ja akun koko
         run: |
           case "${{ matrix.osa }}" in
-            hkmc-leaf-ariya) K="(oikein or vaarin or jokainen_malli) and (hy- or kia- or nis-)";;
-            meb-mg) K="(oikein or vaarin or jokainen_malli) and not (hy- or kia- or nis-)";;
+            hkmc-leaf-ariya) K="(oikein or vaarin or jokainen_malli) and (hy- or kia- or nis- or gen-)";;
+            meb-mg) K="(oikein or vaarin or jokainen_malli) and not (hy- or kia- or nis- or gen-)";;
             *) K="tesla or valmistenumero or itsepurkaus or epavarma";;
           esac
           python -m pytest -q tests/test_kaikki_mallit.py -k "$K"
@@ -146,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        auto: [m3-lr, m3-nmc, m3-lfp, my-lr, ms-85, kona-64, ioniq-28, ioniq-38, ev6-77, leaf-40, leaf-24,
+        auto: [m3-lr, m3-nmc, m3-lfp, my-lr, ms-85, kona-64, ioniq-28, ioniq-38, ev6-77, ev9-100, ev3-81, e208-50, leaf-40, leaf-24,
                ariya-87, id3-58, id7-86, enyaq-77, q4-77, born-58, mg4-64, mgzs-44]
     steps:
       - uses: actions/checkout@v4

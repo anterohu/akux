@@ -308,7 +308,14 @@ test('hallinta: asetukset, asiakirjat, lataukset ja IP-rajaus', async (t) => {
   const l = await pyynto('/api/hallinta/lataukset/AKVERI-2.0.0.exe', { evaste: s.evaste });
   assert.equal(l.status, 200); assert.equal(l.d, 'MZ');
   assert.equal((await pyynto('/api/hallinta/lataukset/..%2Fomistaja.json', { evaste: s.evaste })).status, 404);
-  assert.equal((await pyynto('/api/hallinta/lataukset', { evaste: s.evaste })).d.lataukset.length, 1);
+  // Omien latausten lisäksi palvelinpaketin sisäiset raportit (tuetut mallit, tarkastusraportti)
+  const lista = (await pyynto('/api/hallinta/lataukset', { evaste: s.evaste })).d.lataukset;
+  assert.equal(lista.filter(x => !x.raportti).length, 1);
+  assert.ok(lista.some(x => x.raportti && x.nimi === 'TUETUT_MALLIT.md'));
+  const rap = await pyynto('/api/hallinta/lataukset/TUETUT_MALLIT.md', { evaste: s.evaste });
+  assert.equal(rap.status, 200); assert.match(String(rap.d), /tuetut mallit/i);
+  assert.equal((await pyynto('/api/hallinta/lataukset/TUETUT_MALLIT.md')).status, 401);
+  assert.equal((await pyynto('/raportit/TUETUT_MALLIT.md')).status, 404);
   // Julkisella sivustolla ei ole asennustiedostoja
   assert.equal((await pyynto('/AKVERI-2.0.0.exe')).status, 404);
   assert.equal((await pyynto('/lataukset/AKVERI-2.0.0.exe')).status, 404);

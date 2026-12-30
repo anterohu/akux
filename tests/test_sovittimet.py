@@ -95,6 +95,25 @@ def test_android_lista_suodattaa_bluetooth_nimet():
     assert lista["Bluetooth: OBDII 11:22:33:44:55:66"]["nimi"] == "OBDII"
 
 
+def test_android_lista_bluetooth_le():
+    """Bluetooth Low Energy -lukulaitteet (Veepeak BLE/BLE+, OBDLink CX, Lelink²) näkyvät ilman paritusta. Haussa
+    näkyvät muut lähellä olevat laitteet ja nimettömät laitteet jätetään pois."""
+    from akveri import android
+    vanha = android._bridge
+    android._bridge = types.SimpleNamespace(listDevices=lambda: [
+        "BLE: VEEPEAK AA:BB:CC:00:11:22", "BLE: OBDLink CX 00:04:3E:AA:BB:CC", "BLE: Lelink^2-BLE 11:22:33:44:55:01",
+        "BLE: IOS-Vlink 11:22:33:44:55:02", "BLE: Galaxy Watch6 11:22:33:44:55:03", "BLE:  11:22:33:44:55:04"])
+    try:
+        lista = {p["laite"]: p for p in android.list_ports()}
+    finally:
+        android._bridge = vanha
+    assert set(lista) == {"BLE: VEEPEAK AA:BB:CC:00:11:22", "BLE: OBDLink CX 00:04:3E:AA:BB:CC",
+                          "BLE: Lelink^2-BLE 11:22:33:44:55:01", "BLE: IOS-Vlink 11:22:33:44:55:02"}
+    assert all(p["kuvaus"] == "Bluetooth LE" for p in lista.values())
+    assert sovittimet.nimesta("OBDLink CX") == "obdlink-cx"
+    assert sovittimet.MALLIT["obdlink-cx"][1] == "stn"
+
+
 # ---------------------------------------------------------------- laatuseula ristiin
 ALUSTAT = {
     # alusta: (pakolliset, virtaviestit, virtaviestien taajuus oikealla lukulaitteella, muiden taajuus)

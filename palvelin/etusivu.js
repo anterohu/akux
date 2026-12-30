@@ -29,7 +29,7 @@ const KIELET = {
       laitteet: [
         ['OBDLink EX (USB), varmistettu', 'Suosittelemme. Kytketään puhelimeen sen liitäntään sopivalla USB-sovittimella (OTG). Pitkässä mittauksessa sovittimessa pitää olla latausportti (PD).'],
         ['Kokeelliset', 'Muut OBDLink-mallit (MX+, LX, SX), Vgate vLinker, ELS27 ja ELM327-yhteensopivat lukulaitteet. Käyttö on käyttäjän vastuulla. AKVERI tarkistaa tiedonsiirron jokaisessa mittauksessa ja keskeyttää mittauksen, jos tiedot eivät tule luotettavasti.'],
-        ['Ei käy', 'Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Pelkkää Bluetooth Low Energy -yhteyttä käyttäviä (esimerkiksi OBDLink CX) ja Wi-Fi-lukulaitteita ei tueta.']
+        ['Ei käy', 'Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Wi-Fi-lukulaitteita ei tueta. Bluetooth Low Energy -lukulaitteet (esimerkiksi OBDLink CX ja Veepeak BLE) toimivat Android-sovelluksessa kokeellisina.']
       ],
       autoOtsikko: 'Kytkentä autoon',
       autot: [
@@ -73,7 +73,7 @@ const KIELET = {
       laitteet: [
         ['OBDLink EX (USB), verified', 'Recommended. Connects to the phone with a USB adapter (OTG) that fits the phone’s port. For long tests the adapter needs a charging port (PD).'],
         ['Experimental', 'Other OBDLink models (MX+, LX, SX), Vgate vLinker, ELS27 and ELM327-compatible readers. Used at the user’s own responsibility. AKVERI checks the data transfer in every test and stops the test if the data does not come through reliably.'],
-        ['Not suitable', 'Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Readers that only use Bluetooth Low Energy (for example the OBDLink CX) and Wi-Fi readers are not supported.']
+        ['Not suitable', 'Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Wi-Fi readers are not supported. Bluetooth Low Energy readers (for example the OBDLink CX and Veepeak BLE) work in the Android app as experimental.']
       ],
       autoOtsikko: 'Connecting to the car',
       autot: [
@@ -117,7 +117,7 @@ const KIELET = {
       laitteet: [
         ['OBDLink EX (USB), verifierad', 'Rekommenderas. Ansluts till telefonen med en USB-adapter (OTG) som passar telefonens uttag. Vid långa tester behöver adaptern en laddningsport (PD).'],
         ['Experimentella', 'Andra OBDLink-modeller (MX+, LX, SX), Vgate vLinker, ELS27 och ELM327-kompatibla läsare. Används på användarens eget ansvar. AKVERI kontrollerar dataöverföringen vid varje test och avbryter testet om uppgifterna inte kommer fram tillförlitligt.'],
-        ['Passar inte', 'Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Läsare som endast använder Bluetooth Low Energy (till exempel OBDLink CX) och Wi-Fi-läsare stöds inte.']
+        ['Passar inte', 'Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Wi-Fi-läsare stöds inte. Bluetooth Low Energy-läsare (till exempel OBDLink CX och Veepeak BLE) fungerar i Android-appen som experimentella.']
       ],
       autoOtsikko: 'Anslutning till bilen',
       autot: [

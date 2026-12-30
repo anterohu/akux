@@ -22,6 +22,7 @@ MALLIT = {
     "obdlink-mxplus": ("OBDLink MX+", "stn"),
     "obdlink-mx": ("OBDLink MX", "stn"),
     "obdlink-lx": ("OBDLink LX", "stn"),
+    "obdlink-cx": ("OBDLink CX", "stn"),
     "obdlink": ("OBDLink", "stn"),
     "vlinker-fs": ("Vgate vLinker FS", "stn"),
     "vlinker-mc": ("Vgate vLinker MC", "stn"),
@@ -37,18 +38,20 @@ MALLIT = {
 STN_PIIRIT = {"STN1130": "obdlink-sx", "STN1150": "obdlink-mx", "STN1151": "obdlink-mx", "STN1155": "obdlink-lx",
               "STN2255": "obdlink-mxplus", "STN2232": "obdlink-ex"}
 _OBDLINK_MALLIT = (("MX+", "obdlink-mxplus"), ("MXPLUS", "obdlink-mxplus"), ("EX", "obdlink-ex"), ("SX", "obdlink-sx"),
-                   ("LX", "obdlink-lx"), ("MX", "obdlink-mx"))
+                   ("LX", "obdlink-lx"), ("CX", "obdlink-cx"), ("MX", "obdlink-mx"))
 _VLINKER_MALLIT = ("FS", "MC", "FD", "MS", "BM")
 
 # Bluetooth-laitteet, jotka näytetään sovitinlistalla. Muut paritetut laitteet (kuulokkeet, auto, kello) eivät näy.
 # Android-sovellus antaa kaikki paritetut laitteet, ja suodatus tehdään tässä (android.list_ports).
-BT_NIMET = ("OBD", "ELM", "ELS27", "VLINK", "VGATE", "ICAR", "VEEPEAK", "KONNWEI", "KW90", "VIECAR")
+BT_NIMET = ("OBD", "ELM", "ELS27", "VLINK", "VGATE", "ICAR", "VEEPEAK", "KONNWEI", "KW90", "VIECAR", "LELINK",
+            "CARLY", "THINKCAR", "FOXWELL", "ANCEL", "TOPDON", "AUTEL")
 
 
-def bt_sallittu(nimi: str | None) -> bool:
-    """Näytetäänkö paritettu Bluetooth-laite sovitinlistalla. Nimetön laite näytetään (nimeä ei saatu luettua)."""
+def bt_sallittu(nimi: str | None, ble: bool = False) -> bool:
+    """Näytetäänkö Bluetooth-laite sovitinlistalla. Nimetön paritettu laite näytetään (nimeä ei saatu luettua).
+    Bluetooth Low Energy -haussa näkyy kaikki lähellä oleva, joten nimetön BLE-laite jätetään pois."""
     if not nimi:
-        return True
+        return not ble
     n = nimi.upper().replace(" ", "").replace("-", "")
     return any(k in n for k in BT_NIMET)
 

@@ -392,6 +392,7 @@ class App:
                          if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
                          and m.get("sarjakennot") is None and m["id"] != nykyinen["id"]
                          and (not kemia_vaara or (m["kemia"] == "LFP") != (nykyinen["kemia"] == "LFP"))]
+        ehdokkaat = self._vuosimallin_ehdokkaat(ehdokkaat, nykyinen)
         if not n:
             # Kennomäärää ei tiedetä (MG ilmoittaa vain lohkojen ääriarvot): vain mallit, joiden kyselyihin auto
             # vastaa samalla tavalla (sama kyselyryhmä), kelpaavat.
@@ -412,6 +413,23 @@ class App:
         self._vaihda_malli(uusi, nykyinen, kennot)
         self.malli_epaselva = None
         return uusi["id"]
+
+    def _vuosimallin_ehdokkaat(self, ehdokkaat, nykyinen):
+        """Valmistenumeron vuosimalli rajaa saman kennomäärän akut. Jos yksikään ei sovi vuosimalliin (esimerkiksi
+        88 kennoa: Ioniq Electric 38,3 kWh päättyi 2022, uusi Kona 48,4 kWh alkoi 2023), ehdokkaiksi otetaan saman
+        merkin vuosimalliin sopivat akut, joiden kennomäärä luetaan autosta. Ilman vuosimallia mikään ei muutu."""
+        from . import vin as vinmod  # noqa: PLC0415
+        v = vinmod.decode(self.decoder.state.vin) if self.decoder.state.vin else {}
+        vuosi = v.get("vuosimalli") if v.get("kelvollinen") else None
+        if not vuosi or not ehdokkaat:
+            return ehdokkaat
+        vuodelta = [m for m in ehdokkaat if vuosi in m["vuodet"]]
+        if vuodelta:
+            return vuodelta
+        tuntemattomat = [m for m in profiles.models()
+                         if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
+                         and m.get("sarjakennot") is None and m["id"] != nykyinen["id"] and vuosi in m["vuodet"]]
+        return tuntemattomat or ehdokkaat
 
     def _rajaa_ehdokkaat(self, ehdokkaat, energia, soh):
         """Rajaa samaan kennomäärään sopivat akut. Valmistenumeron vuosimalli rajaa ensin. Energiasisältö ja kunto

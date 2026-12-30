@@ -14,7 +14,7 @@ const crypto = require('crypto');
 
 const JUURI = __dirname;
 // sivut.js ja etusivu.js tarvitaan myös ajon aikana: hallinta lukee niistä ehtojen ja tietosuojaselosteen oletustekstit.
-const MUKAAN = ['server.js', 'yllapito.js', 'sivut.js', 'etusivu.js', 'package.json', 'README.md', 'lib', 'sivusto'];
+const MUKAAN = ['server.js', 'yllapito.js', 'sivut.js', 'etusivu.js', 'package.json', 'README.md', 'lib', 'sivusto', 'raportit'];
 
 function listaa(rel) {
   const polku = path.join(JUURI, rel);

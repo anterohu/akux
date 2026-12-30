@@ -15,10 +15,11 @@ OHJE = [
             ("p", "<b>Tuetut autot</b>"),
             ("ul", [
                 "<b>Tesla</b>: Model 3 ja Model Y kaikki vuosimallit ja akkutyypit sekä Model S ja Model X.",
-                "<b>Hyundai ja Kia</b>: Ioniq Electric, Kona Electric, e-Niro, Niro EV, e-Soul, Ioniq 5, Ioniq 6 ja EV6.",
+                "<b>Hyundai, Kia ja Genesis</b>: Ioniq Electric, Kona Electric (myös 2023 alkaen), e-Niro, Niro EV, e-Soul, Ioniq 5, Ioniq 6, Ioniq 9, Inster, EV3, EV4, EV5, EV6, EV9, PV5 sekä Genesis GV60, Electrified GV70 ja Electrified G80.",
                 "<b>Nissan</b>: Leaf 24, 30, 40 ja 62 kWh sekä Ariya 63 ja 87 kWh.",
                 "<b>Volkswagen-konsernin MEB-alusta</b>: Volkswagen ID.3, ID.4, ID.5, ID.7 ja ID. Buzz, Škoda Enyaq ja Elroq, Audi Q4 e-tron sekä Cupra Born ja Tavascan.",
                 "<b>MG</b>: MG4 Electric, MG5 Electric ja MG ZS EV.",
+                "<b>Stellantiksen e-CMP-alusta</b>: Peugeot e-208 ja e-2008, Opel Corsa-e ja Mokka-e, Citroën ë-C4 ja ë-C4 X sekä DS 3 E-Tense.",
             ]),
             ("p", "Merkkien erot on koottu kohtaan <b>Automerkit</b>."),
             ("p", "<b>Mallien tuki:</b> Teslan Model 3 (2017–2023) ja Model Y (2020–2024) sekä Hyundai Ioniq Electric "
@@ -65,8 +66,12 @@ OHJE = [
                 ("<b>Bluetooth:</b> kytke lukulaite autoon ja herätä auto. Paina tarvittaessa lukulaitteen painiketta ja muodosta "
                  "pari puhelimen Bluetooth-asetuksista. Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus kysyy. "
                  "Listalla näkyvät vain lukulaitteet, eivät muut paritetut laitteet.", AND),
-                "<b>Ei tueta:</b> pelkkää Bluetooth Low Energy -yhteyttä käyttävät lukulaitteet (esimerkiksi OBDLink CX) ja "
-                "Wi-Fi-lukulaitteet.",
+                ("<b>Bluetooth Low Energy:</b> Bluetooth Low Energy -lukulaitteita (esimerkiksi OBDLink CX, Veepeak OBDCheck "
+                 "BLE ja BLE+ sekä Lelink²) ei pariteta puhelimen asetuksista. Kytke lukulaite autoon, herätä auto ja paina "
+                 "Päivitä portit: AKVERI hakee lähellä olevat lukulaitteet, ja ne näkyvät listassa merkinnällä Bluetooth LE. "
+                 "Salli AKVERIlle lähellä olevien laitteiden käyttö, kun sovellus kysyy. Toimii Android 12:sta alkaen. Jos "
+                 "lukulaite on jo yhteydessä toiseen sovellukseen, sulje se ensin.", AND),
+                "<b>Ei tueta:</b> Wi-Fi-lukulaitteet. Windowsissa Bluetooth Low Energy -lukulaitteet eivät toimi.",
                 "<b>Tunnista auto automaattisesti:</b> jos et tiedä auton akun kokoa, valitse Auto-luettelosta Tunnista "
                 "auto automaattisesti. AKVERI kokeilee tuettujen merkkien lukukyselyitä ja päättelee alustan, merkin ja "
                 "akun koon autosta. Jos akun koko ei selviä yksiselitteisesti, AKVERI näyttää vaihtoehdot, ja mittauksen "
@@ -128,11 +133,15 @@ OHJE = [
                 "Vuosien 2012–2021 Model S ja 2015–2021 Model X eivät ilmoita akun alkuperäistä kapasiteettia. Syötä se "
                 "auton tietoihin, niin kunto lasketaan siitä.",
             ]),
-            ("p", "<b>Hyundai ja Kia</b>"),
+            ("p", "<b>Hyundai, Kia ja Genesis</b>"),
             ("ul", [
                 "Tuetut mallit: Ioniq Electric 28 ja 38 kWh, Kona Electric 39 ja 64 kWh, Kia e-Niro 39 ja 64 kWh, "
                 "Kia Niro EV 64,8 kWh (2022 alkaen), e-Soul 64 kWh sekä E-GMP-alustan Ioniq 5, Ioniq 6 ja Kia EV6 "
                 "kaikilla akkuvaihtoehdoilla (53–84 kWh).",
+                "Kokeellisesti tuetut uudet mallit: Kona Electric 48,4 ja 65,4 kWh (2023 alkaen), Ioniq 9 110,3 kWh, "
+                "Inster 42 ja 49 kWh, Kia EV3 ja EV4 58,3 ja 81,4 kWh, EV5 81,4 kWh, EV9 76,1 ja 99,8 kWh, PV5 51,5 "
+                "ja 71,2 kWh sekä Genesis GV60, Electrified GV70 ja Electrified G80. Mallien kennomäärä luetaan "
+                "autosta, ja se tarkistetaan myös akun jännitteestä.",
                 "Akunhallinta vastaa vain, kun auto on käynnistetty (READY tai virta päällä) tai latautuu. Kun mittaus "
                 "pyytää lepojakson loppuarvoja, käynnistä auto hetkeksi.",
                 "Akunhallinta ilmoittaa oman kuntoarvionsa (SOH) prosentteina, ei täyden akun energiaa. AKVERI laskee "
@@ -196,6 +205,18 @@ OHJE = [
                 "Omistajat ovat kertoneet, että murtohälytin voi laueta, jos auto lukitaan lukulaitteen ollessa "
                 "yhteydessä autoon. Jätä auto mittauksen ajaksi lukitsematta turvalliseen paikkaan, tai katkaise "
                 "lukulaitteen yhteys ennen lukitsemista ja yhdistä uudelleen lepojakson lopussa.",
+            ]),
+            ("p", "<b>Stellantis e-CMP (Peugeot, Opel, Citroën ja DS)</b>"),
+            ("ul", [
+                "Kokeellisesti tuetut mallit: Peugeot e-208 ja e-2008, Opel Corsa-e ja Mokka-e, Citroën ë-C4 ja "
+                "ë-C4 X sekä DS 3 E-Tense, 50 kWh:n akku (2019–2023) ja 54 kWh:n akku (2023 alkaen).",
+                "Akunhallinta ilmoittaa kaikki kennojännitteet yhdellä vastauksella 1 mV:n tarkkuudella, joten "
+                "itsepurkaustesti on mahdollinen. Lukulaitteen on tuettava pitkiä vastauksia.",
+                "Akunhallinnan kuntoarvio voi olla yli 100 %. Raportissa kunto on enintään 100 %.",
+                "Elinkaaren energialaskureita ei ole. Kapasiteettimittaus perustuu jännitteen ja virran mittaukseen, "
+                "eikä mittausta voi tallentaa tauolle latauksen aikana.",
+                "Virran suunta varmistetaan varaustilan muutoksesta (noin 0,5 %-yksikköä ajoa tai latausta).",
+                "Akun koko (50 tai 54 kWh) tarkistetaan autosta kennomäärän ja valmistenumeron vuosimallin perusteella.",
             ]),
             ("note", "Ajomäärään perustuva vertailu tehdään vain malleille, joista on riittävä vertailuaineisto. "
                      "Muilla malleilla raportissa ei ole tätä kohtaa."),

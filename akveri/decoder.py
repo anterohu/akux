@@ -57,6 +57,7 @@ ALUSTAT = {
     "meb": "Volkswagen-konsernin MEB",
     "mg": "MG",
     "ariya": "Nissan Ariya",
+    "ecmp": "Stellantis e-CMP",
 }
 
 TUNNISTE_KUVAUS = {
