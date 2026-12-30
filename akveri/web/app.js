@@ -494,6 +494,12 @@ views.yleiskuva = {
               <select id="port">${opts || `<option value="">Ei sovitinta kytkettynä</option>`}</select></label>
             <div class="row"><button class="btn primary" id="bConnect" disabled>Yhdistä autoon</button>
               <button class="btn" id="bRefresh">Päivitä portit</button></div>
+            <details class="kartoitus" id="kartoitus" style="margin-top:12px"><summary>Autoa ei vielä tueta? Kartoita auto</summary>
+              <p class="small">Kartoitus selvittää, mitä tietoja autosi ilmoittaa, jotta autosi tuki voidaan rakentaa. AKVERI lähettää autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia. Kartoitus kestää enintään kuusi minuuttia. Auton on oltava käynnistettynä (virta päällä) ja paikallaan.</p>
+              <p class="small muted">Tulokset lähetetään kehitykseen ilman tunnisteita: valmistenumerosta vain 8 ensimmäistä merkkiä. Lopuksi voit kertoa auton merkin, mallin ja akun koon.</p>
+              <div class="row"><button class="btn" id="bKartoita" ${opts ? "" : "disabled"}>Kartoita auto</button></div>
+              <div id="kartoitusTila" class="small" style="margin-top:8px"></div>
+            </details>
             <p class="small muted" style="margin-top:10px">${ANDROID ? "Kytke sovitin auton diagnostiikkaliittimeen ja OTG-sovittimella puhelimeen. Kun Android kysyy lupaa käyttää sovitinta, valitse Salli." : "Kytke sovitin auton diagnostiikkaliittimeen ja tietokoneeseen."} Auton on oltava hereillä: Teslassa riittää oven avaaminen, muissa merkeissä virta päälle. <a href="#/ohjeet/yhdistaminen">Ohje</a></p>
           </div>
           ${E && T ? `<div class="demo-paneeli">
@@ -542,6 +548,38 @@ views.yleiskuva = {
         if (auto) toast("Tunnistetaan autoa. Tämä kestää enintään puoli minuuttia.");
         return act(() => api("/api/yhdista", { method: "POST", body: { tyyppi: "obdlink", portti: $("#port").value, malli_id: $("#connModel").value } }), auto ? "Auto tunnistettu" : "Yhdistetään…").then(poll);
       };
+      const kt = $("#kartoitusTila");
+      const kartoitusTila = async () => {
+        let k;
+        try { k = await api("/api/autokartoitus"); } catch (e) { return; }
+        if (!k.vaihe || !$("#kartoitusTila")) return;
+        $("#kartoitus").open = true;
+        if (!k.valmis) {
+          kt.innerHTML = `<b>Kartoitetaan…</b> <span>${k.edistyminen} %</span> · <span>ohjainlaitteita ${k.ohjainlaitteita}</span>`;
+          setTimeout(kartoitusTila, 2000);
+          return;
+        }
+        if (k.virhe) { kt.innerHTML = `<div class="notice warn">${esc(tr(k.virhe))}</div>`; return; }
+        if (k.tallennettu) { kt.innerHTML = `<div class="notice">Kiitos! Kartoitus on tallennettu, ja se lähetetään kehitykseen.</div>`; return; }
+        kt.innerHTML = `<div class="notice"><b>Kartoitus valmis.</b> <span>Vastanneita ohjainlaitteita ${k.ohjainlaitteita}.</span> Kerro vielä autosi tiedot. Älä kirjoita rekisterinumeroa tai nimiä.</div>
+          <div class="grid g2" id="kartoitusLomake" style="margin-top:8px">
+            <label class="f"><span>Merkki</span><input name="merkki" maxlength="40"></label>
+            <label class="f"><span>Malli</span><input name="malli" maxlength="80"></label>
+            <label class="f"><span>Vuosimalli</span><input name="vuosimalli" inputmode="numeric" maxlength="4"></label>
+            <label class="f"><span>Akun koko (kWh), jos tiedossa</span><input name="akku_kwh" inputmode="decimal"></label>
+            <label class="f"><span>Näytön varaustila (%)</span><input name="soc_naytto" inputmode="decimal"></label>
+            <label class="f"><span>Lisätiedot</span><input name="lisatiedot" maxlength="300" placeholder="Esimerkiksi varustetaso"></label>
+          </div>
+          <div class="row"><button class="btn primary" id="bKartTall">Tallenna ja lähetä</button><button class="btn" id="bKartOhita">Lähetä ilman tietoja</button></div>`;
+        const tallenna = body => act(() => api("/api/autokartoitus/tiedot", { method: "POST", body }), "Kiitos! Kartoitus lähetetään kehitykseen.").then(kartoitusTila);
+        $("#bKartTall").onclick = () => tallenna(form($("#kartoitusLomake")));
+        $("#bKartOhita").onclick = () => tallenna({});
+      };
+      if ($("#bKartoita")) $("#bKartoita").onclick = async () => {
+        if (!(await kysy("Kartoitus lähettää autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia. Auton on oltava käynnistettynä ja paikallaan, ja kartoitus kestää enintään kuusi minuuttia. Tulokset lähetetään kehitykseen ilman tunnisteita. Aloitetaanko?", { ok: "Aloita kartoitus" }))) return;
+        act(() => api("/api/autokartoitus", { method: "POST", body: { suostumus: true, portti: $("#port").value } }), "Kartoitus aloitettu").then(() => setTimeout(kartoitusTila, 1000));
+      };
+      kartoitusTila();
       if ($("#bEx")) $("#bEx").onclick = () => act(() => api("/api/esimerkit", { method: "POST", body: {} }), "Esimerkkiautot ovat käytettävissä").then(() => (location.hash = "#/mittaukset"));
       if ($("#bDemo")) $("#bDemo").onclick = () => act(() => api("/api/yhdista", { method: "POST", body: { tyyppi: "demo", soc: 12, nopeutus: 60, auto: $("#demoCar").value } }), "Esittelytila käynnistetty").then(poll);
     } else {

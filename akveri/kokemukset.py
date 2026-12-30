@@ -53,7 +53,7 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
     return {
         "versio": VERSIO, "tila": tila, "mittaustyyppi": tyyppi or "",
         "alusta": platform or "", "malli_id": (model or {}).get("id") or "",
-        "merkki": (v or {}).get("merkki") or "", "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
+        "merkki": (v or {}).get("merkki") or _merkki_vinista(vin), "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
         "vuosimalli": int(vm) if str(vm or "").isdigit() else None,
         "vin_alku": vin[:8] if len(vin) == 17 else None,
         "sovitin": str((src.info or {}).get("sovitin") or "")[:60],
@@ -61,6 +61,7 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
         "sovitin_malli": str((src.info or {}).get("malli") or "")[:20],
         "sovitin_tuki": str((src.info or {}).get("tuki") or "")[:12],
         "sovitin_perhe": str((src.info or {}).get("perhe") or "")[:4],
+        "yhteystapa": str((src.info or {}).get("yhteystapa") or "")[:12],
         "laatu": _laatu(app, src),
         "keskeytetty_sovitin": bool(_keskeytetty_sovitin(app)),
         # Varaustilan uskottavuusvahti (varaustila.py): viimeisin vertailu ja vahvistettu poikkeama
@@ -74,6 +75,15 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
         "viesteja": int(getattr(dec, "total_frames", 0) or 0),
         "hylatyt_viestit": dict(getattr(dec, "hylatyt", {}) or {}),
     }
+
+
+def _merkki_vinista(vin: str) -> str:
+    """Merkki valmistenumeron valmistajatunnuksesta, kun autoa ei ole tallennettu (yhteyskokemus)."""
+    try:
+        from . import vin as vinmod  # noqa: PLC0415
+        return (vinmod.decode(vin).get("merkki") or "") if len(vin) == 17 else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _laatu(app, src) -> dict:
@@ -144,6 +154,11 @@ def tallenna_tunnistus(app, tulos: dict) -> None:
          "kunto_saatu": False, "mittarilukema_autosta": False, "vin_autosta": bool(vin),
          "kennoryhmat_autosta": 0, "kennoryhmat_mallissa": None, "kyselyt": kyselyt}
     (_kansio(app.storage) / f"{time.time():.3f}.json").write_text(json.dumps(k, ensure_ascii=False), encoding="utf-8")
+
+
+def tallenna_valmis(storage, kokemus: dict) -> None:
+    """Valmiiksi koottu kokemus (kartoitus) lähetettäväksi."""
+    (_kansio(storage) / f"{time.time():.3f}.json").write_text(json.dumps(kokemus, ensure_ascii=False), encoding="utf-8")
 
 
 def odottavia(storage) -> bool:

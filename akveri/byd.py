@@ -26,6 +26,7 @@ itsepurkaustestiä ei tehdä. Elinkaaren laskurit ovat 1 kWh:n ja 1 Ah:n tarkkuu
 jännitteen ja virran mittaukseen. Akunhallinnan kapasiteettiarvion (1FFC) ja kapasiteetin (1FFE) suhdetta
 käytetään akunhallinnan kuntoarviona, mutta kentän merkitystä ei ole varmistettu valmistajan tiedoista, joten
 pikatarkastusta ei tehdä: kunto mitataan. LFP-akussa varaustilaa ei voi päätellä lepojännitteestä.
+Akun koko tarkistetaan autosta: sarjakennojen määrä lasketaan akun jännitteestä ja lohkojen kennojännitteistä levossa.
 """
 from __future__ import annotations
 
@@ -158,11 +159,38 @@ def _learn_sign(dec, t, raw_i):
         hk["sign_locked"] = True
 
 
+def _kennomaara(dec):
+    """Sarjakennojen määrä akun jännitteestä ja lohkojen ääriarvojen keskiarvosta levossa (virta alle 3 A).
+    LFP-kennojen jännite-erot levossa ovat muutamia millivoltteja, joten lohkojen ääriarvojen keskiarvo vastaa
+    kennojen keskiarvoa; 1 V:n jännitetarkkuudella virhe on alle 0,3 kennoa. Määrä hyväksytään, kun neljä
+    peräkkäistä arviota on samoja. Jos valitussa mallissa on eri määrä, akun koko korjataan ennen mittausta
+    (app.mallitarkistus)."""
+    st, hk = dec.state, dec.hk
+    if hk.get("kennomaara_korjattu") or not st.pack_v or st.pack_i is None or abs(st.pack_i) > 3.0:
+        return
+    arvot = [v for v in st.bricks.values() if v]
+    if len(arvot) < 8:
+        return
+    n = st.pack_v / (sum(arvot) / len(arvot))
+    if abs(n - round(n)) > 0.45:
+        hk["_n_arviot"] = []
+        return
+    arviot = (hk.get("_n_arviot") or [])[-3:] + [int(round(n))]
+    hk["_n_arviot"] = arviot
+    if len(arviot) == 4 and len(set(arviot)) == 1:
+        valittu = hk.get("cells")
+        hk["kennomaara_korjattu"] = True
+        if valittu and valittu != arviot[0]:
+            hk["kennomaara_valittu"] = valittu
+        hk["cells"] = arviot[0]
+
+
 def _v(dec, t, d):
     if len(d) >= 2:
         v = float(_le(d[:2]))
         if 150.0 < v < 900.0:
             dec.state.pack_v = v
+            _kennomaara(dec)
 
 
 def _i(dec, t, d):

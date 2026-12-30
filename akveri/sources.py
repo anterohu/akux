@@ -213,9 +213,12 @@ class ObdLinkSource(Source):
 
     def _info(self, **lisa) -> dict:
         t = self.tunnistus or {}
+        p = str(self.port or "")
+        # Yhteystapa kehitysaineistoon: millä yhteydellä mittaukset onnistuvat milläkin autolla
+        tapa = "ble" if p.startswith("BLE: ") else ("bluetooth" if p.startswith("Bluetooth: ") or "Bluetooth" in p else "usb")
         return {"sovitin": t.get("naytto") or "", "malli": t.get("avain"), "tuki": t.get("tuki"),
                 "perhe": t.get("perhe"), "piiri": t.get("piiri"), "varoitukset": t.get("varoitukset") or [],
-                "portti": self.port, "nopeus": self.baud, **lisa}
+                "portti": self.port, "nopeus": self.baud, "yhteystapa": tapa, **lisa}
 
     def _init_adapter(self):
         self._cmd("ATZ", 3.0)

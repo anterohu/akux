@@ -201,6 +201,10 @@ class App:
             self.recorder.on_frame(t, cid, data)
 
     def connect(self, kind: str, port: str | None = None, baud: int | None = None, **opts):
+        k = getattr(self, "kartoitus", None)
+        if k and not k.valmis and kind != "demo":
+            raise ValueError("Auton kartoitus on käynnissä. Odota, että se valmistuu.")
+        self._tallenna_kartoitus()
         with self.lock:
             self.disconnect()
             self.decoder.reset()
@@ -385,6 +389,13 @@ class App:
         ehdokkaat = [m for m in profiles.models()
                      if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
                      and profiles._cells_match(m, n) and m["id"] != nykyinen["id"]]
+        if ehdokkaat and ristiriita:
+            # Saman merkin akut, joiden kennomäärää ei tiedetä (luetaan autosta), voivat olla yhtä hyvin oikeita:
+            # ne tarjotaan vaihtoehtoina, eikä mallia vaihdeta yksin kennomäärän perusteella toiseen malliin
+            # (esimerkiksi BYD Atto 2 45 kWh ja Dolphin 44,9 kWh: molemmissa 104 kennoa). Vuosimalli rajaa alla.
+            ehdokkaat += [m for m in profiles.models()
+                          if m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
+                          and m.get("sarjakennot") is None and m["id"] != nykyinen["id"] and m not in ehdokkaat]
         if kemia_vaara:
             ehdokkaat = [m for m in ehdokkaat if (m["kemia"] == "LFP") != (nykyinen["kemia"] == "LFP")]
         if not ehdokkaat and (ristiriita or kemia_vaara):
@@ -628,6 +639,47 @@ class App:
         pm = polled.for_model(model)
         if pm:
             self.decoder.configure(pm.PLATFORM, **pm.decoder_opts(model))
+
+    # -- auton kartoitus (autot, joita ei vielä tueta) -----------------------
+    def aloita_kartoitus(self, port: str, baud: int | None = None, lahde=None):
+        """Käynnistää kartoituksen (kartoitus.py: vain lukukyselyt). Nykyinen yhteys katkaistaan ensin, koska
+        lukulaitetta voi käyttää vain yksi lukija kerrallaan. Mittauksen aikana kartoitusta ei tehdä."""
+        from . import kartoitus  # noqa: PLC0415
+        if self.recorder.active:
+            raise ValueError("Kartoitusta ei voi tehdä mittauksen aikana.")
+        k = getattr(self, "kartoitus", None)
+        if k and not k.valmis:
+            raise ValueError("Kartoitus on jo käynnissä.")
+        self._tallenna_kartoitus()                  # edellinen, jos tietoja ei annettu
+        self.disconnect()
+        self.kartoitus = kartoitus.Kartoitus(port, baud, laitenimi=self._laitenimi(port), lahde=lahde)
+        self.kartoitus_tallennettu = False
+        self.kartoitus.aloita()
+        return self.kartoitus.tila()
+
+    def _tallenna_kartoitus(self, kayttaja: dict | None = None) -> bool:
+        k = getattr(self, "kartoitus", None)
+        if not k or not k.valmis or getattr(self, "kartoitus_tallennettu", True):
+            return False
+        from . import kokemukset  # noqa: PLC0415
+        self.kartoitus_tallennettu = True
+        kokemukset.tallenna_valmis(self.storage, k.kokemus(kayttaja))
+        return True
+
+    def kartoituksen_tiedot(self, body: dict) -> bool:
+        """Käyttäjän antamat auton tiedot liitetään kartoitukseen, ja se tallennetaan lähetettäväksi."""
+        def luku(x, lo, hi):
+            try:
+                v = float(str(x).replace(",", ".").strip())
+            except (TypeError, ValueError):
+                return None
+            return v if lo <= v <= hi else None
+        vm = luku(body.get("vuosimalli"), 1990, 2100)
+        kayttaja = {"merkki": str(body.get("merkki") or "").strip()[:40], "malli": str(body.get("malli") or "").strip()[:80],
+                    "vuosimalli": int(vm) if vm else None, "akku_kwh": luku(body.get("akku_kwh"), 5, 250),
+                    "soc_naytto": luku(body.get("soc_naytto"), 0, 100),
+                    "lisatiedot": str(body.get("lisatiedot") or "").strip()[:300]}
+        return self._tallenna_kartoitus(kayttaja)
 
     def _kirjaa_yhteys(self):
         """Yhteyskokemus kehitysaineistoon, kun yhteys suljetaan ilman mittausta (myös silloin, kun auto ei vastannut

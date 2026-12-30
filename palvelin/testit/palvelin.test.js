@@ -970,12 +970,18 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: kokemus })).status, 200);
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'muu' } })).status, 400);
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'yhteys', mittaustyyppi: '' } })).status, 200, 'yhteys ilman mittausta (1.0.19)');
+  // Kartoitus: satoja vastausnäytteitä, ohjainlaitteet ja käyttäjän tiedot hyväksytään, muut karsitaan
+  const kys = {}; for (let i = 0; i < 300; i++) kys['7E7 22' + i.toString(16).toUpperCase().padStart(4, '0')] = { vastauksia: 1, ei_vastausta: 0, kielto: null, pituus: 2, nayte: 'A1B2' };
+  assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'kartoitus', kyselyt: kys, ohjainlaitteet: ['7E7', '18DADBF1', 'paha<'], kayttajan_tiedot: { akku_kwh: 60.48, soc_naytto: 61, lisatiedot: 'x'.repeat(400), muu: 1 } } })).status, 200, 'kartoitus (1.0.19)');
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', body: kokemus })).status, 401);
   const s = await kirjauduHallintaan(pyynto, aika);
   const r = (await pyynto('/api/hallinta/kokemukset', { evaste: s.evaste, otsakkeet: s.otsakkeet })).d.rivit;
-  assert.equal(r.length, 2);
-  assert.deepEqual(r.map(x => x.tila).sort(), ['estetty', 'yhteys']);
-  const k = r.find(x => x.tila !== 'yhteys');
+  assert.equal(r.length, 3);
+  assert.deepEqual(r.map(x => x.tila).sort(), ['estetty', 'kartoitus', 'yhteys']);
+  const ka = r.find(x => x.tila === 'kartoitus');
+  assert.equal(Object.keys(ka.kyselyt).length, 300); assert.deepEqual(ka.ohjainlaitteet, ['7E7', '18DADBF1']);
+  assert.deepEqual(ka.kayttajan_tiedot, { akku_kwh: 60.48, soc_naytto: 61, lisatiedot: 'x'.repeat(300) });
+  const k = r.find(x => x.tila === 'estetty');
   assert.equal(k.vin_alku, 'WVGZZZE2');
   for (const pois of ['vin', 'rekisteri', 'mittaaja', 'tili']) assert.equal(k[pois], undefined, pois);
   assert.deepEqual(Object.keys(k.kyselyt), ['BMS 2250CE']);
@@ -1682,7 +1688,7 @@ test('muokatut ehdot ja tietosuojaseloste: hallinta kertoo, jos uudet kohdat puu
   const puuttuu = async () => (await pyynto('/api/hallinta/yhteenveto', h)).d.puuttuvatKohdat.map(x => x.tyyppi + ':' + x.kieli);
   assert.deepEqual(await puuttuu(), [], 'oletustekstit ovat ajan tasalla');
   await put('ehdot', 'fi', '## Omat ehdot\n\nVanha teksti.'); await put('tietosuoja', 'en', '## Own policy\n\nOld text.');
-  assert.deepEqual(await puuttuu(), ['ehdot:fi', 'tietosuoja:en', 'tietosuoja:en'], 'beta-testaajat ja yhteyskokemus (1.0.19)');
+  assert.deepEqual(await puuttuu(), ['ehdot:fi', 'tietosuoja:en', 'tietosuoja:en', 'tietosuoja:en'], 'beta-testaajat, yhteyskokemus ja kartoitus (1.0.19)');
   const { muokattavaTeksti } = require('../sivut');
   await put('ehdot', 'fi', muokattavaTeksti('ehdot', false, 'fi') + '\n\nLisäys.'); await put('tietosuoja', 'en', '');
   assert.deepEqual(await puuttuu(), []);

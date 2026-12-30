@@ -310,8 +310,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // (valmis, hylätty, keskeytetty, estetty) ja yhteyksistä ilman mittausta (yhteys). Ei tunnisteita: valmistenumerosta vain 8 ensimmäistä merkkiä
   // (valmistaja ja mallikoodi), ei tiliä, raporttia eikä tarkkaa aikaa. Rivit satunnaisessa järjestyksessä.
   const KOKEMUS_TEKSTIT = { alusta: 10, malli_id: 40, merkki: 40, malli: 80, sovitin: 60, mittaustyyppi: 20, tila: 20, versio: 20, liitanta: 40,
-    sovitin_malli: 20, sovitin_tuki: 12, sovitin_perhe: 4, syy: 300 };
-  const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty', 'yhteys']);
+    sovitin_malli: 20, sovitin_tuki: 12, sovitin_perhe: 4, yhteystapa: 12, syy: 300 };
+  const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty', 'yhteys', 'kartoitus']);
   const KOKEMUS_NIMI = /^[A-Za-z0-9 .:_+\-–()]{1,40}$/;
   function lisaaKokemus(tili, body) {
     const b = body && typeof body === 'object' ? body : {};
@@ -341,7 +341,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     }
     const kys = {};
     if (b.kyselyt && typeof b.kyselyt === 'object') {
-      for (const [nimi, x] of Object.entries(b.kyselyt).slice(0, 80)) {
+      for (const [nimi, x] of Object.entries(b.kyselyt).slice(0, rivi.tila === 'kartoitus' ? 1500 : 80)) {
         if (!KOKEMUS_NIMI.test(nimi) || !x || typeof x !== 'object') continue;
         const luku = (y, max) => { const n = Number(y); return Number.isInteger(n) && n >= 0 && n <= max ? n : null; };
         kys[nimi] = { vastauksia: luku(x.vastauksia, 1e7), ei_vastausta: luku(x.ei_vastausta, 1e7), kielto: luku(x.kielto, 255), pituus: luku(x.pituus, 4096) };
@@ -350,6 +350,16 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       }
     }
     rivi.kyselyt = kys;
+    // Kartoitus: vastanneet ohjainlaitteet ja käyttäjän antamat auton tiedot (ei tunnisteita)
+    if (rivi.tila === 'kartoitus') {
+      if (Array.isArray(b.ohjainlaitteet)) rivi.ohjainlaitteet = b.ohjainlaitteet.filter(x => typeof x === 'string' && /^[0-9A-F]{3,8}$/.test(x)).slice(0, 40);
+      const kt = b.kayttajan_tiedot && typeof b.kayttajan_tiedot === 'object' ? b.kayttajan_tiedot : {};
+      const t = {};
+      const a = Number(kt.akku_kwh); if (Number.isFinite(a) && a >= 5 && a <= 250) t.akku_kwh = Math.round(a * 100) / 100;
+      const so = Number(kt.soc_naytto); if (Number.isFinite(so) && so >= 0 && so <= 100) t.soc_naytto = Math.round(so * 10) / 10;
+      if (typeof kt.lisatiedot === 'string') t.lisatiedot = puhdista(kt.lisatiedot, 300);
+      rivi.kayttajan_tiedot = t;
+    }
     const vn = Number(b.viesteja); if (Number.isInteger(vn) && vn >= 0 && vn <= 1e9) rivi.viesteja = vn;
     if (b.hylatyt_viestit && typeof b.hylatyt_viestit === 'object') {
       const h = {};
@@ -823,6 +833,8 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (polku === '/api/v1/palaute' || polku === '/api/v1/kehitystiedosto') rajoita(req, 'liitteet', 40, 86400000);
       if (polku === '/api/v1/palaute') return json(res, 200, lahetaPalaute(tili, await lueJson(req, 45 * 1024 * 1024)));
       if (polku === '/api/v1/kehitystiedosto') return json(res, 200, lahetaKehitystiedosto(tili, await lueJson(req, 40 * 1024 * 1024)));
+      // Auton kartoitus (1.0.19) sisältää satoja vastausnäytteitä: suurempi raja kuin muilla kutsuilla
+      if (polku === '/api/v1/kokemus') return json(res, 200, lisaaKokemus(tili, await lueJson(req, 512 * 1024)));
       const body = await lueJson(req);
       if (polku === '/api/v1/osto') return json(res, 200, await osto(tili, body));
       if (polku === '/api/v1/testi/varaa') return json(res, 200, varaa(tili, body));
@@ -831,7 +843,6 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
       if (polku === '/api/v1/testi/raportti') return json(res, 200, rekisteroi(tili, body));
       if (polku === '/api/v1/testi/poista-tiedot') return json(res, 200, poistaOmaRaportti(tili, body));
       if (polku === '/api/v1/tili/tiedot') return json(res, 200, tilinTiedot(tili.id));
-      if (polku === '/api/v1/kokemus') return json(res, 200, lisaaKokemus(tili, body));
       // Suostumuksen peruminen poistaa suostumuksella lähetetyt tiedostot. Beta-vaiheen tiedostot ovat osa beta-testausta, ja ne poistuvat tilin poiston yhteydessä.
       if (polku === '/api/v1/kehitystiedosto/poista') return json(res, 200, { ok: true, poistettu: poistaKehitys(r => r.tili === tili.id && !r.beta) });
       if (polku === '/api/v1/tili/poista') {

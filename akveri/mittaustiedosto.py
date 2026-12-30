@@ -211,6 +211,7 @@ _POIS_KYSELYT = {"0902", "902", "0904", "904", "0906", "906", "22F190", "22F18C"
                  "22220E", "2181"}
 _VIN = re.compile(rb"[A-HJ-NPR-Z0-9]{17}")
 _KM = re.compile(r"\d[\d  ]*(?:[.,]\d+)?\s?km\b")
+_MAC = re.compile(r"\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b")     # Bluetooth-lukulaitteen laiteosoite
 
 
 def _puhdista(x, t0, tunnisteet):
@@ -232,7 +233,7 @@ def _puhdista(x, t0, tunnisteet):
         for tunniste in tunnisteet:
             if tunniste and tunniste in x:
                 x = x.replace(tunniste, "[poistettu]")
-        return _KM.sub("[km]", x)
+        return _MAC.sub("[laite]", _KM.sub("[km]", x))
     return x
 
 

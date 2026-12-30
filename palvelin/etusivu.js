@@ -28,12 +28,12 @@ const KIELET = {
       laiteOtsikko: 'Lukulaite',
       laitteet: [
         ['OBDLink EX (USB), varmistettu', 'Suosittelemme. Kytketään puhelimeen sen liitäntään sopivalla USB-sovittimella (OTG). Pitkässä mittauksessa sovittimessa pitää olla latausportti (PD).'],
-        ['Kokeelliset', 'Muut OBDLink-mallit (MX+, LX, SX), Vgate vLinker, ELS27 ja ELM327-yhteensopivat lukulaitteet. Käyttö on käyttäjän vastuulla. AKVERI tarkistaa tiedonsiirron jokaisessa mittauksessa ja keskeyttää mittauksen, jos tiedot eivät tule luotettavasti.'],
-        ['Ei käy', 'Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Wi-Fi-lukulaitteita ei tueta. Bluetooth Low Energy -lukulaitteet (esimerkiksi OBDLink CX ja Veepeak BLE) toimivat Android-sovelluksessa kokeellisina.']
+        ['Kokeelliset', 'Muut OBDLink-mallit (MX+, LX, SX, CX), Vgate vLinker, ELS27 ja ELM327-yhteensopivat lukulaitteet sekä Android-sovelluksessa Bluetooth LE -lukulaitteet (esimerkiksi Veepeak BLE). Käyttö on käyttäjän vastuulla. AKVERI tarkistaa tiedonsiirron jokaisessa mittauksessa ja keskeyttää mittauksen, jos tiedot eivät tule luotettavasti.'],
+        ['Ei käy', 'Halvat ELM327-kopiot eivät yleensä pysy Teslan tiedonsiirron tahdissa. Wi-Fi-lukulaitteita ei tueta.']
       ],
       autoOtsikko: 'Kytkentä autoon',
       autot: [
-        ['Hyundai, Kia, Nissan Leaf ja Ariya, Volkswagen-konserni (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan) ja MG', 'Kuljettajan jalkatilan OBD-liitäntä', 'Lukulaite kytketään suoraan, välikaapelia ei tarvita.'],
+        ['Hyundai, Kia ja Genesis, Nissan Leaf ja Ariya, Volkswagen-konserni (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan), MG, Peugeot, Opel, Citroën ja DS (e-CMP) sekä BYD', 'Kuljettajan jalkatilan OBD-liitäntä', 'Lukulaite kytketään suoraan, välikaapelia ei tarvita.'],
         ['Tesla Model 3 ja Model Y 2019–2020', '20-pinninen huoltoliitin keskikonsolin takapäässä', '20-pinninen Model 3/Y -välikaapeli'],
         ['Tesla Model 3 ja Model Y 2021–2024', '26-pinninen huoltoliitin keskikonsolin takapäässä', '26-pinninen Model 3/Y -välikaapeli'],
         ['Uudistettu Tesla Model 3 (2024–) ja Model Y (2025–)', 'Liitin ja sen paikka poikkeavat aiemmista', 'Juuri tälle mallille tehty välikaapeli. Varmista sopivuus myyjältä.'],
@@ -72,12 +72,12 @@ const KIELET = {
       laiteOtsikko: 'Reader',
       laitteet: [
         ['OBDLink EX (USB), verified', 'Recommended. Connects to the phone with a USB adapter (OTG) that fits the phone’s port. For long tests the adapter needs a charging port (PD).'],
-        ['Experimental', 'Other OBDLink models (MX+, LX, SX), Vgate vLinker, ELS27 and ELM327-compatible readers. Used at the user’s own responsibility. AKVERI checks the data transfer in every test and stops the test if the data does not come through reliably.'],
-        ['Not suitable', 'Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Wi-Fi readers are not supported. Bluetooth Low Energy readers (for example the OBDLink CX and Veepeak BLE) work in the Android app as experimental.']
+        ['Experimental', 'Other OBDLink models (MX+, LX, SX, CX), Vgate vLinker, ELS27 and ELM327-compatible readers, and in the Android app Bluetooth LE readers (for example Veepeak BLE). Used at the user’s own responsibility. AKVERI checks the data transfer in every test and stops the test if the data does not come through reliably.'],
+        ['Not suitable', 'Low-cost ELM327 copies usually cannot keep up with a Tesla’s data traffic. Wi-Fi readers are not supported.']
       ],
       autoOtsikko: 'Connecting to the car',
       autot: [
-        ['Hyundai, Kia, Nissan Leaf and Ariya, Volkswagen Group (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan) and MG', 'OBD port in the driver’s footwell', 'The reader plugs in directly; no adapter cable needed.'],
+        ['Hyundai, Kia and Genesis, Nissan Leaf and Ariya, Volkswagen Group (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan), MG, Peugeot, Opel, Citroën and DS (e-CMP) and BYD', 'OBD port in the driver’s footwell', 'The reader plugs in directly; no adapter cable needed.'],
         ['Tesla Model 3 and Model Y 2019–2020', '20-pin service connector at the rear of the centre console', '20-pin Model 3/Y adapter cable'],
         ['Tesla Model 3 and Model Y 2021–2024', '26-pin service connector at the rear of the centre console', '26-pin Model 3/Y adapter cable'],
         ['Refreshed Tesla Model 3 (2024–) and Model Y (2025–)', 'The connector and its location differ from earlier cars', 'An adapter cable made for this exact model. Check the fit with the seller.'],
@@ -116,12 +116,12 @@ const KIELET = {
       laiteOtsikko: 'Läsare',
       laitteet: [
         ['OBDLink EX (USB), verifierad', 'Rekommenderas. Ansluts till telefonen med en USB-adapter (OTG) som passar telefonens uttag. Vid långa tester behöver adaptern en laddningsport (PD).'],
-        ['Experimentella', 'Andra OBDLink-modeller (MX+, LX, SX), Vgate vLinker, ELS27 och ELM327-kompatibla läsare. Används på användarens eget ansvar. AKVERI kontrollerar dataöverföringen vid varje test och avbryter testet om uppgifterna inte kommer fram tillförlitligt.'],
-        ['Passar inte', 'Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Wi-Fi-läsare stöds inte. Bluetooth Low Energy-läsare (till exempel OBDLink CX och Veepeak BLE) fungerar i Android-appen som experimentella.']
+        ['Experimentella', 'Andra OBDLink-modeller (MX+, LX, SX, CX), Vgate vLinker, ELS27 och ELM327-kompatibla läsare samt i Android-appen Bluetooth LE-läsare (till exempel Veepeak BLE). Används på användarens eget ansvar. AKVERI kontrollerar dataöverföringen vid varje test och avbryter testet om uppgifterna inte kommer fram tillförlitligt.'],
+        ['Passar inte', 'Billiga ELM327-kopior hinner oftast inte med en Teslas dataöverföring. Wi-Fi-läsare stöds inte.']
       ],
       autoOtsikko: 'Anslutning till bilen',
       autot: [
-        ['Hyundai, Kia, Nissan Leaf och Ariya, Volkswagenkoncernen (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan) och MG', 'OBD-uttaget i förarens fotutrymme', 'Läsaren ansluts direkt, ingen mellankabel behövs.'],
+        ['Hyundai, Kia och Genesis, Nissan Leaf och Ariya, Volkswagenkoncernen (ID.3, ID.4, ID.5, ID.7, ID. Buzz, Enyaq, Elroq, Q4 e-tron, Born, Tavascan), MG, Peugeot, Opel, Citroën och DS (e-CMP) samt BYD', 'OBD-uttaget i förarens fotutrymme', 'Läsaren ansluts direkt, ingen mellankabel behövs.'],
         ['Tesla Model 3 och Model Y 2019–2020', '20-polig servicekontakt baktill i mittkonsolen', '20-polig mellankabel för Model 3/Y'],
         ['Tesla Model 3 och Model Y 2021–2024', '26-polig servicekontakt baktill i mittkonsolen', '26-polig mellankabel för Model 3/Y'],
         ['Uppdaterad Tesla Model 3 (2024–) och Model Y (2025–)', 'Kontakten och dess placering skiljer sig från tidigare bilar', 'En mellankabel gjord för just den här modellen. Kontrollera passformen med säljaren.'],
@@ -140,7 +140,7 @@ const KIELET = {
     ala: ['Användarvillkor', 'Dataskydd', 'Kontakt'], ytunnus: 'FO-nummer', menetelma: 'Metod och vanliga frågor', kieliValikko: 'Språk', alatunniste: 'Sidfot', logo: 'AKVERI – startsida', paavalikko: 'Huvudmeny'
   }
 };
-const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Nissan Leaf', 'Nissan Ariya', 'Volkswagen ID.', 'Škoda Enyaq', 'Škoda Elroq', 'Audi Q4 e-tron', 'Cupra Born', 'Cupra Tavascan', 'MG4', 'MG5', 'MG ZS EV'];
+const MERKIT = ['Tesla', 'Hyundai', 'Kia', 'Genesis', 'Nissan Leaf', 'Nissan Ariya', 'Volkswagen ID.', 'Škoda Enyaq', 'Škoda Elroq', 'Audi Q4 e-tron', 'Cupra Born', 'Cupra Tavascan', 'MG4', 'MG5', 'MG ZS EV', 'Peugeot', 'Opel', 'Citroën', 'DS', 'BYD'];
 const JARJESTYS = ['fi', 'en', 'sv'];
 // Alasivujen osoitteet kielittäin (sivut.js kirjoittaa sivut, server.js reitittää osoitteet).
 const SIVUPOLUT = {

@@ -85,11 +85,12 @@
     return Object.keys(m).sort().map(function (k) { return m[k]; });
   }
 
+  var YHTEYS = { usb: 'USB', bluetooth: 'Bluetooth', ble: 'Bluetooth LE' };
   function sovitinkokemukset(rivit) {
     var m = {};
     rivit.forEach(function (r) {
-      var k = (r.sovitin_malli || r.sovitin || '–') + '\u0000' + (r.alusta || '–');
-      var x = m[k] || (m[k] = { sovitin: r.sovitin_malli || r.sovitin || '–', tuki: r.sovitin_tuki || '', alusta: r.alusta || '–', n: 0, tilat: {}, estetty: 0, keskeytetty: 0, hz: [], ylivuodot: 0, roska: 0, rivit: 0 });
+      var k = (r.sovitin_malli || r.sovitin || '–') + '\u0000' + (r.yhteystapa || '') + '\u0000' + (r.alusta || '–') + '\u0000' + (r.merkki || '');
+      var x = m[k] || (m[k] = { sovitin: r.sovitin_malli || r.sovitin || '–', tuki: r.sovitin_tuki || '', alusta: r.alusta || '–', yhteystapa: YHTEYS[r.yhteystapa] || '–', merkki: r.merkki || '–', n: 0, tilat: {}, estetty: 0, keskeytetty: 0, hz: [], ylivuodot: 0, roska: 0, rivit: 0 });
       x.n++; x.tilat[r.tila] = (x.tilat[r.tila] || 0) + 1;
       if (r.keskeytetty_sovitin) x.keskeytetty++;
       if (r.tila === 'estetty' && r.syy && /luotettavasti|tarkistetaan|Autosta ei tule/.test(r.syy)) x.estetty++;
@@ -630,8 +631,8 @@
       }).catch(virhe());
       api('/kokemukset').then(function (d) {
         var TILA2 = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty', yhteys: 'yhteys ilman mittausta' };
-        taulu($('#sovitintaulu'), ['Lukulaite', 'Tuki', 'Alusta', '#Mittauksia', 'Lopputulokset', '#Laatuseula esti', '#Keskeytetty sovittimen takia', '#Virtatiedot Hz (pienin)', '#Ylivuodot', 'Rikkinäiset rivit'], sovitinkokemukset(d.rivit), function (m) {
-          var tr = el('tr'); solu(tr, m.sovitin); solu(tr, m.tuki || '–'); solu(tr, m.alusta);
+        taulu($('#sovitintaulu'), ['Lukulaite', 'Yhteys', 'Tuki', 'Alusta', 'Merkki', '#Mittauksia', 'Lopputulokset', '#Laatuseula esti', '#Keskeytetty sovittimen takia', '#Virtatiedot Hz (pienin)', '#Ylivuodot', 'Rikkinäiset rivit'], sovitinkokemukset(d.rivit), function (m) {
+          var tr = el('tr'); solu(tr, m.sovitin); solu(tr, m.yhteystapa); solu(tr, m.tuki || '–'); solu(tr, m.alusta); solu(tr, m.merkki);
           solu(tr, String(m.n), 'luku');
           solu(tr, Object.keys(m.tilat).map(function (t) { return (TILA2[t] || t) + ' ' + m.tilat[t]; }).join(', '));
           solu(tr, String(m.estetty), 'luku'); solu(tr, String(m.keskeytetty), 'luku');

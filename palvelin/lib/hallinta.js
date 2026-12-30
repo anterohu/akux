@@ -167,7 +167,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   const ASIAKIRJAN_KOHDAT = [
     ['ehdot', { fi: /ei myy lukulaitteita/, en: /does not sell readers/, sv: /säljer inte läsare/ }, 'Lukulaitteen hankinta'],
     ['tietosuoja', { fi: /Google Play Console/, en: /Google Play Console/, sv: /Google Play Console/ }, 'Beta-testaajat ja osoitteen välittäminen Googlelle'],
-    ['tietosuoja', { fi: /mittausta ei aloitettu/, en: /no measurement was started/, sv: /ingen mätning startades/ }, 'Yhteyskokemus, kun mittausta ei aloiteta (versio 1.0.19)']
+    ['tietosuoja', { fi: /mittausta ei aloitettu/, en: /no measurement was started/, sv: /ingen mätning startades/ }, 'Yhteyskokemus, kun mittausta ei aloiteta (versio 1.0.19)'],
+    ['tietosuoja', { fi: /auton kartoituksen/, en: /map a car/, sv: /kartlägger en bil/ }, 'Auton kartoitus (versio 1.0.19)']
   ];
   function puuttuvatKohdat() {
     const omat = julkisetAsetukset().asiakirjat;

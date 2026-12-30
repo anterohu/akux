@@ -47,6 +47,7 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 | MG | MG4, MG5, MG ZS EV | Kokeellinen | Ei vielä oikeita mittauksia. |
 | Nissan | Ariya 63 ja 87 kWh | Kokeellinen | Uusi alusta (1.0.17). Kyselyt avoimesta, oikeasta autosta varmistetusta aineistosta. Ei vielä oikeita mittauksia. |
 | Hyundai, Kia, Genesis | Kona Electric 2023–, Ioniq 9, Inster, EV3, EV4, EV5, EV9, PV5, GV60, Electrified GV70 ja G80 | Kokeellinen (kehityshaara) | Kyselyt samat kuin E-GMP:ssä; kennomäärät EV3 81, EV9 100, Kona 65 ja Ioniq 9 tallennetuista oikeista vastauksista (OBDb), muut luetaan autosta ja tarkistetaan jännitteestä. Ei vielä oikeita mittauksia. Julkaistussa 1.0.18:ssa PV5 ei tuettu. |
+| BYD | Atto 2, Atto 3 (myös EVO), Dolphin, Dolphin Surf, Seal, Seal U, Sealion 7 (Blade, LFP) | Kokeellinen (kehityshaara) | Kyselyt oikeista Atto 3 -autoista tallennetuista vastauksista (OBDb, 2022–2025); muiden mallien kyselyt varmistetaan ensimmäisistä mittauksista. Pikatarkastus, pika-ajo ja itsepurkaus estetty. |
 | Stellantis | Peugeot e-208/e-2008, Opel Corsa-e/Mokka-e, Citroën ë-C4/ë-C4 X, DS 3 E-Tense (50 ja 54 kWh) | Kokeellinen (kehityshaara) | Skaalaukset tallennetuista oikeista vastauksista (OBDb e-208, WiCAN Mokka-e), virran etumerkki opitaan autosta. Väylän nastat varmistettava oikealla autolla. Julkaistussa 1.0.18:ssa ei tuettu. |
 
 ---
@@ -62,6 +63,23 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 **Tuetut mallit ja rajoitukset -raportti.** tools/tuetut_mallit.py kokoaa mallipohjista ja alustamoduuleista raportin (palvelin/raportit/TUETUT_MALLIT.md): mallit merkeittäin, lukutapa, tarkkuus, sallitut ja estetyt testit syineen, itsepurkauksen vähimmäiskesto ja yleiset rajoitukset. Raportti ja tämä tarkastusraportti ovat palvelinpaketissa ja näkyvät akveri.fi:n hallinnan Latauksissa vain kirjautuneelle. Testi varmistaa, että raportti on ajan tasalla.
 
 **Käänteinen tarkistuslista.** TARKISTUSLISTA.md:n kohta E kokoaa kaiken opitun uuden auton lisäämistä varten sekä varautumisen tilanteisiin, joita ei ole vielä tullut vastaan.
+
+**BYD.** Uusi alusta (byd.py) 13 mallipohjalla. Akunhallinta ilmoittaa kennot lohkoittain, joten MG:lle tehdyt lohkokohtaiset ratkaisut (raportin kennosivut, poikkeavien kennojen tekstit, kennomäärän päättely jännitteestä) yleistettiin kaikille lohkoittaisille alustoille. Automaattinen tunnistus tulkitsee BYD:n viimeisenä ja vain, jos valmistenumero ei kerro muuta merkkiä, koska osoite 7E7 on käytössä muillakin merkeillä. Täysi testisarja simuloituna: kapasiteettimittaus −0,0 %, ajotesti −0,7 %, kuormitus ja pikalataus.
+
+**Löydökset tässä vaiheessa.**
+- e-CMP: täyden akun energia (jäljellä / varaustila) jäi oikeasta autosta tallennetussa aineistossa selvästi kuntoarviota pienemmäksi. Arvoa ei käytetä akun koon tunnistukseen, vaan koko ratkaistaan kennomäärästä ja vuosimallista.
+- 88-kennoinen uusi Kona 48,4 kWh vaihtui väärin valittuna Ioniq Electric 38,3 kWh:ksi. Valmistenumeron vuosimalli rajaa nyt saman kennomäärän akut.
+- Uusien merkkien genetiivit puuttuivat raporttiteksteistä (Genesis, Peugeot, Opel, Citroën, DS, BYD).
+
+**Lukulaitteet.** Bluetooth LE -lukulaitteet (Veepeak OBDCheck BLE ja BLE+, OBDLink CX, Lelink², Vgate iCar Pro BLE-tilassa) Androidissa 12:sta alkaen. Haku ei käytä sijaintia. Kotlin-osa käännetään vasta CI:ssä, ja toiminta oikealla lukijalla varmistuu testaajien mittauksista.
+
+**Sovellus.** Tallentamaton auto lisätään yhdistettäessä autosta luetuilla tiedoilla (valmistenumero, merkki, malli, akku), ja mittaukseen pääsee heti. Estetyt testit näkyvät testilistassa syineen. Yhteydestä, jossa mittausta ei aloitettu, tallennetaan anonyymi yhteyskokemus (tietosuojaseloste päivitetty; hallinta huomauttaa, jos muokatusta selosteesta puuttuu kohta).
+
+**Auton kartoitus.** Autolle, jota ei vielä tueta, voi tehdä kartoituksen. Kartoitus lähettää vain lukukyselyjä (palvelu 22, OBD 01 ja 09 02). Jokainen komento tarkistetaan sallittujen listaa vasten ennen lähettämistä, eikä kirjoittavia, nollaavia tai istuntoa vaihtavia palveluja voi lähettää. Kesto on rajattu kuuteen minuuttiin ja kahteen ohjainlaitteeseen. Tunnistetiedot (F18x/F19x) eivät tallennu, ja näytteistä poistetaan valmistenumero. Käyttäjä voi lisätä auton tiedot. Kartoitus on testattu simuloidulla väylällä, ei vielä oikealla autolla.
+
+**Kehitysaineisto.** Jokaisessa kokemuksessa on auto (merkki, malli, vuosimalli, valmistenumeron alku) ja lukulaitteen yhteystapa (USB, Bluetooth, Bluetooth LE). Hallinnan lukijataulukko näyttää ne yhdessä. Bluetooth-lukijan laiteosoite poistetaan kehitystiedostosta.
+
+**Hallinta: beta-testaajat.** Tiivis rivilista, valinnat ja suodatus, valittujen Google-tilit Play Consoleen (merkintä muistetaan ja voidaan poistaa), odottavat testaajat (ei viedä Play Consoleen), oma viesti kenelle tahansa ja yhteinen viesti valituille, jokaiselle omalla kielellä, valmiit pohjat kolmella kielellä, testiviesti itselle ja vastaanottajat kielittäin. Lähetys estetään, jos jonkun vastaanottajan kielellä ei ole tekstiä. Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi teksti jää tallteen.
 
 ---
 

@@ -88,6 +88,17 @@ Päivitetty versiossa 1.0.17. Kehityshaara uudet-mallit (30.12.): uudet Hyundai-
 - 1 mV:n tarkkuus → itsepurkaustesti mahdollinen (12 h vähimmäisseisonta). Ei elinkaarilaskureita → tauko kapasiteettimittauksessa hylkää tuloksen. **OK**
 - 54 kWh (2023–) kennomäärä ei tiedossa (luetaan autosta). Akunhallinnan väylän nastat (osa lähteistä mainitsee nastat 3 ja 8 jalkatilan liittimen vakionastojen 6 ja 14 sijaan) varmistetaan oikealla autolla. **Auto**
 
+### BYD e-Platform 3.0 (Atto 2, Atto 3, Dolphin, Dolphin Surf, Seal, Seal U, Sealion 7)
+- Kehityshaarassa kokeellisena. Lähde: OBDb BYD Atto 3, oikeista autoista tallennetut vastaukset 2022–2025. Akunhallinta 7E7 → 7EF (11-bittinen), arvot PIENESSÄ tavujärjestyksessä. **OK** (tallennetut vastaukset testissä), **Auto**
+- Jännite 1 V:n tarkkuudella (0008), virta /10 − 500 A (+ = purku tallennetuissa vastauksissa, varmistetaan varaustilasta), varaustila 0,01 % (1FFC), kapasiteettiarvio Ah (1FFC) ja kapasiteetti Ah (1FFE), elinkaarilaskurit 1 Ah / 1 kWh, mittarilukema 01A6 (2025–). **OK**
+- Kennot vain lohkoittain (lohkon matalin ja korkein, 6–13 lohkoa, määrä autosta) → itsepurkaus estetty, raportti lohkomuotoinen (sama kuin MG, yleistetty: polled.lohkoittain). **OK**
+- Kuntoarvion merkitys varmistamatta → pikatarkastus ja pika-ajo estetty; kunto mitataan. **OK**
+- LFP: varaustilaa ei jännitteestä; varaustilavahti ei käytössä. **OK**
+- Kennomäärät valmistajan nimellisjännitteistä (3,2 V): Atto 3 60,48 = 126, Atto 3 EVO 74,8 = 156, Dolphin 44,9 = 104, Atto 2 64,8 = 112, Seal ja Sealion 7 82,5 = 172 (800 V), Seal U 71,8 = 132. Muut autosta. **OK** (lähteet), **Auto**
+- Akun koko tarkistetaan autosta: sarjakennot akun jännitteestä ja lohkojen ääriarvojen keskiarvosta levossa (neljä samaa arviota). Saman kennomäärän eri mallit (Atto 2 45 / Dolphin 44,9, 104 kennoa) ja mallit, joiden kennomäärä luetaan autosta, tarjotaan vaihtoehtoina; vuosimalli rajaa. **OK** (simulointi), **Auto**
+- Muiden mallien kuin Atto 3:n kyselyt oletetaan samoiksi (sama alusta). **Auto**
+- Han ja Tang (vanhempi alusta) eivät ole mukana. **Avoin**
+
 ---
 
 ## C. Koko järjestelmän yhteiset asiat
@@ -106,6 +117,9 @@ Päivitetty versiossa 1.0.17. Kehityshaara uudet-mallit (30.12.): uudet Hyundai-
 | Automaattinen alustan, merkin ja akun koon tunnistus | OK (1.0.17) |
 | Itsepurkaustestin 1 mV:n portaat: seisonta vähintään 12 h, yhden portaan muutos ei ole vuoto | OK (1.0.18) |
 | Lämpötila-anturien määrä ja kennolämpötilat raportissa (MEB 1EAE–) | Avoin (kartoitus kerää aineiston) |
+| Raportti mukautuu auton ominaisuuksiin: kennosivut vain kennojännitteitä ilmoittaville, lohkoittaiset arvot lohkoina (MG, BYD), estetyt testit selityksineen testilistassa | OK (kehityshaara) |
+| Yhteyskokemus myös silloin, kun mittausta ei aloiteta tai auto ei vastaa | OK (kehityshaara) |
+| Bluetooth LE -lukulaitteet Androidissa (Android 12+) | Kehityshaara, Kotlin-käännös ja oikea lukija varmistamatta |
 
 ---
 
@@ -220,14 +234,21 @@ Jokainen kehityksen aikana tehty huomio kirjataan tähän heti: käyttäjän ilm
 | 25 | 30.12. | Jännitteestä laskettu kennomäärä tai kemian ristiriita voisi estää mittauksen merkillä, jolta todellinen mittaus puuttuu (Leaf, Ariya) | Oma (riski) | havainto huomioidaan vain, jos jokin saman merkin malli sopii siihen; muuten mittausta ei estetä | test_kaikki_mallit | kaikki kyselymerkit | 1.0.18 |
 | 26 | 30.12. | Model 3 NMC -akusta (LG, Shanghai) ei ollut esittelyautoa eikä täyttä testisarjaa | Käyttäjä | esittelyauto m3-nmc, täysi testisarja ja häiriömatriisi CI:ssä; pikatarkastus jokaisella Tesla-mallipohjalla | test_autot_ja_kemiat, test_kaikki_mallit | Tesla NCA/NMC/LFP | 1.0.18 |
 | 27 | 30.12. | Krediittitestin tulos riippui testien ajojärjestyksestä (palvelimen osoite) | Oma | testin valepalvelin lukee polun osoitteesta riippumatta | yksikkötestit CI:n järjestyksessä | – | 1.0.18 |
-| 28 | 30.12. | Merkeillä estetyt testit piilotetaan testilistasta ilman selitystä | Käyttäjä | seuraavaan versioon: testilistaan lyhyt selitys (auton lähettämä akunhallinnan tieto ei ole riittävän luotettava tähän testiin, kunto mitataan toisella testillä); syyt löytyvät jo EI_TESTIT-teksteistä | – | Hyundai/Kia, MG, Tesla LFP ym. | **Avoin, 1.0.19** |
+| 28 | 30.12. | Merkeillä estetyt testit piilotetaan testilistasta ilman selitystä | Käyttäjä | testilistaan selitys piilotetuista testeistä (EI_TESTIT-tekstit) | Playwright-tarkistus (BYD) | kaikki alustat, joilla on estettyjä testejä | Kehityshaara (1.0.19) |
 | 29 | 30.12. | Generoitu Tuetut mallit -raportti paljasti väärän akun lyhyen nimen viidessä mallipohjassa (Niro EV 64,8, Ioniq 5/6 ja EV6 63,0, Ioniq 6 84,0) | Oma (raportti) | korjattu | test_tuetut_mallit | kaikki 107 mallipohjaa | Kehityshaara |
 | 30 | 30.12. | Ioniq 9:n kennosivulla haamutavu 0x81 (2,58 V) kennon 168 jälkeen | Lähde (OBDb) | kennomäärä mallipohjassa; tuntemattomalla kennomäärällä poikkeava arvo hylätään | test_hkmc_uudet | kaikki egmp-ryhmän mallit | Kehityshaara |
 | 31 | 30.12. | Kona SX2 vastaa kaikkiin kuuteen sivuun, sivut 4–6 nollia | Lähde (OBDb) | nollat hylätään (sallittu alue 100–225) | test_hkmc_uudet | EV3 (29 kennoa sivulla 3), EV9, Ioniq 9 | Kehityshaara |
 | 32 | 30.12. | Uudet Hyundai-, Kia- ja Genesis-mallit sekä e-CMP lisätty kokeellisina (26 mallipohjaa) | Käyttäjä | mallipohjat, valmistenumerot, e-CMP-moduuli, simulaattori, esittelyautot EV9, EV3 ja e-208 | test_kaikki_mallit, test_ecmp, test_kennokeruu, test_lepo_puuttuvat | kaikki merkit | Kehityshaara |
 | 33 | 30.12. | Tuetut mallit ja rajoitukset -raportti hallinnan latauksiin palvelinpaketin kautta (ei verkkosivuille) | Käyttäjä | raportit-kansio, kirjautuminen vaaditaan | palvelin.test.js | tarkastusraportti samaan | Kehityshaara |
 | 34 | 30.12. | Uudet E-GMP-mallit ilmoittavat kuntoarvion 100 % (tallennetut vastaukset) | Lähde (OBDb) | pikatarkastus estetty kuten muilla Hyundai- ja Kia-malleilla | test_kaikki_mallit | Genesis | Kehityshaara |
-| 35 | 30.12. | Hallinnasta pitää voida lähettää oma viesti kenelle tahansa beta-testaajalle, vaikka keskustelu jatkuisi Gmailissa | Käyttäjä | – | – | kaikki testaajan tilat (myös odottamassa ja lopettanut) | **Avoin, 1.0.19** |
+| 35 | 30.12. | Hallinnasta pitää voida lähettää oma viesti kenelle tahansa beta-testaajalle, vaikka keskustelu jatkuisi Gmailissa | Käyttäjä | oma viesti kortilta kenelle tahansa, yhteinen viesti valituille, pohjat fi/en/sv, testiviesti itselle | palvelin.test.js, Playwright | kaikki testaajan tilat (yhteisestä viestistä lopettaneet pois) | Kehityshaara (1.0.19) |
 | 36 | 30.12. | Veepeak-lukija ei yhdisty (Ariya-testaaja; Car Scanner yhdistää). Sovellus tukee vain parittuja perinteisiä Bluetooth-lukijoita (SPP); Veepeak OBDCheck BLE/BLE+ on pelkkä Bluetooth Low Energy, jota ei voi parittaa puhelimen asetuksista. Myös ID.7-testaajalla BLE+ | Käyttäjä (ongelmailmoitus) | Android: BLE-haku (Android 12+, lupa ilman sijaintia), yhteys tunnettujen sarjapalvelujen (FFF0, FFE0, 18F0, E7810A71) tai ominaisuuksien perusteella, MTU 247, kirjoitus paloissa; ohje ja sivusto fi/en/sv | test_sovittimet (lista ja suodatus); Kotlin-käännös ja oikea lukija varmistamatta | kaikki BLE-lukijat (Veepeak BLE/BLE+, OBDLink CX, Lelink², Vgate iCar Pro BLE, vLinker BLE-tilassa); Windows ei tue | Kehityshaara (kokeellinen) |
 | 37 | 30.12. | e-CMP: täyden akun energia (jäljellä / varaustila) jäi tallennetussa aineistossa selvästi kuntoarviota pienemmäksi → akun koon tunnistus olisi voinut erehtyä; 54 kWh valittuna kennomäärää ei käytetty tunnistukseen | test_kaikki_mallit | arvo vain kehitysaineistoon; koko kennomäärästä ja vuosimallista; kennomäärä asetetaan autosta | test_ecmp, test_kaikki_mallit | kaikki alustat, joissa energia lasketaan varaustilasta (Ariya: suhde bruttoon tunnettu) | Kehityshaara |
 | 38 | 30.12. | 88-kennoinen uusi Kona 48,4 kWh väärin valittuna vaihtui Ioniq Electric 38,3:ksi (sama kennomäärä, eri vuosimallit) | test_kaikki_mallit | valmistenumeron vuosimalli rajaa ehdokkaat; jos mikään ei sovi, vuosimalliin sopivat autosta luettavat akut | test_kaikki_mallit | kaikki kyselymerkit, joissa sama kennomäärä eri sukupolvissa | Kehityshaara |
+| 39 | 30.12. | BYD lisätty kokeellisena (13 mallipohjaa, kaikki Euroopassa myytävät e-Platform 3.0 -mallit ja akut) | Käyttäjä | byd.py, simulaattori, esittelyauto, tunnistus viimeisenä (7E7 on muidenkin merkkien osoite) | test_byd, test_autot_ja_kemiat atto3-60, test_kaikki_mallit | MG-kohtaiset lohkotarkistukset yleistetty kaikille lohkoittaisille alustoille (raportti, analyysi, kennomäärä jännitteestä) | Kehityshaara |
+| 40 | 30.12. | Uusien merkkien genetiivit puuttuivat raporttiteksteistä (Genesis, Peugeot, Opel, Citroën, DS, BYD) | Oma | lisätty analyysiin ja käännöksiin | käännöstarkistus | kaikki merkit | Kehityshaara |
+| 41 | 30.12. | Muut Suomessa yleiset merkit (Volvo XC40/C40, Polestar 2, Mach-E, bZ4X, Zoe, Megane, e-Up, EX30, EQA, i4): aineisto löytyy (OBDb) | Käyttäjä | muistiin, tehdään myöhemmin | – | – | Avoin |
+| 42 | 30.12. | BYD:n väärin valittu akun koko ei korjautunut (kennot vain lohkoittain) | test_kaikki_mallit | kennomäärä jännitteestä ja lohkojen keskiarvosta levossa | test_kaikki_mallit (byd) | – | Kehityshaara |
+| 43 | 30.12. | Kennomäärän perusteella malli olisi voinut vaihtua saman merkin toiseen malliin (Atto 2 → Dolphin), vaikka autosta luettavan kennomäärän malleja oli tarjolla | test_kaikki_mallit | kennomäärältään tuntemattomat saman merkin akut tarjotaan vaihtoehtoina | test_kaikki_mallit (kaikki vaarin_valittu) | kaikki kyselymerkit | Kehityshaara |
+| 44 | 30.12. | Tuntemattoman auton aktiivinen kartoitus kehitystä varten (vain lukukyselyt: 22, 01, 09 02; sallittujen lista, aikaraja 6 min, kaksi ohjainlaitetta, tunnistetiedot eivät tallennu) ja käyttäjän antamat auton tiedot | Käyttäjä | kartoitus.py, sovellus, palvelin, tietosuojaseloste, ohje | test_kartoitus, palvelin.test.js | – | Kehityshaara (oikealla autolla testaamatta) |
+| 45 | 30.12. | Kehitysaineistoon auto ja yhteystapa (USB, Bluetooth, Bluetooth LE) samaan riviin; lukijan laiteosoite poistetaan kehitystiedostosta | Käyttäjä | kokemukset, hallinnan lukijataulukko | test_sovittimet | kaikki kokemukset | Kehityshaara |

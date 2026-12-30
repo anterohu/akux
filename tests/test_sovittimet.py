@@ -376,3 +376,15 @@ def test_raportissa_lukulaite_kaikilla_kielilla(tmp_path):
     for kieli, (otsikko, huomio) in odotus.items():
         x = " ".join(teksti(f"r_{kieli}.pdf", kieli).split())
         assert otsikko in x and huomio in x and "vLinker FS" in x, (kieli, x[:300])
+
+
+def test_yhteystapa_kehitysaineistoon_ja_laiteosoite_poistetaan():
+    """Kokemukseen ja mittaustiedostoon tallentuu yhteystapa (USB, Bluetooth, Bluetooth LE); kehitystiedostosta
+    poistetaan lukulaitteen laiteosoite."""
+    from akveri import mittaustiedosto, sources
+    for portti, tapa in (("BLE: VEEPEAK AA:BB:CC:00:11:22", "ble"), ("Bluetooth: OBDLink MX+ 00:04:3E:11:22:33", "bluetooth"),
+                         ("COM3", "usb"), ("OBDLink EX 0403:6015", "usb")):
+        s = object.__new__(sources.ObdLinkSource)
+        s.tunnistus, s.port, s.baud = {}, portti, 115200
+        assert s._info()["yhteystapa"] == tapa, portti
+    assert mittaustiedosto._puhdista({"portti": "BLE: VEEPEAK AA:BB:CC:00:11:22"}, 0, []) == {"portti": "BLE: VEEPEAK [laite]"}

@@ -77,6 +77,11 @@ OHJE = [
                 "auto automaattisesti. AKVERI kokeilee tuettujen merkkien lukukyselyitä ja päättelee alustan, merkin ja "
                 "akun koon autosta. Jos akun koko ei selviä yksiselitteisesti, AKVERI näyttää vaihtoehdot, ja mittauksen "
                 "voi aloittaa, kun olet valinnut autosi akun. Teslaa ei tunnisteta näin, koska sen akunhallinta ei vastaa kyselyihin.",
+                "<b>Kartoita auto:</b> jos autoasi ei vielä tueta, valitse yhdistämisen kohdasta Kartoita auto. AKVERI lähettää "
+                "autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia, ja selvittää, mitä tietoja auto ilmoittaa. "
+                "Kartoitus kestää enintään kuusi minuuttia, ja auton on oltava käynnistettynä ja paikallaan. Lopuksi voit "
+                "kertoa auton merkin, mallin ja akun koon. Tulokset lähetetään kehitykseen ilman tunnisteita, ja niiden avulla "
+                "autosi tuki voidaan rakentaa.",
             ]),
             ("ol", [
                 ("Kytke sovitin auton liitäntään ja tietokoneeseen.", PC),

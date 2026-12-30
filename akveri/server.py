@@ -368,6 +368,32 @@ class Api:
                 "tarvitaan": sum(1 for r in rep if r["pakollinen"])}
 
     # -- väylän kartoitus ------------------------------------------------
+    # -- auton kartoitus (kartoitus.py) --------------------------------------
+    def aloita_autokartoitus(self, q, body):
+        if body.get("suostumus") is not True:
+            raise ApiError("Hyväksy kartoitus ennen aloittamista.")
+        port = body.get("portti") or self.app.settings.get("portti")
+        if not port:
+            raise ApiError("Valitse lukulaite.")
+        try:
+            return self.app.aloita_kartoitus(port)
+        except ValueError as e:
+            raise ApiError(str(e)) from None
+
+    def autokartoitus(self, q, body):
+        k = getattr(self.app, "kartoitus", None)
+        if not k:
+            return {"vaihe": None}
+        return {**k.tila(), "tallennettu": bool(getattr(self.app, "kartoitus_tallennettu", False))}
+
+    def autokartoitus_tiedot(self, q, body):
+        k = getattr(self.app, "kartoitus", None)
+        if not k or not k.valmis:
+            raise ApiError("Kartoitusta ei ole tehty.")
+        if not self.app.kartoituksen_tiedot(body or {}):
+            raise ApiError("Kartoituksen tiedot on jo tallennettu.")
+        return {"ok": True}
+
     def aloita_kartoitus(self, q, body):
         src = self.app.source
         if not src or not src.running:
@@ -1169,6 +1195,8 @@ ROUTES = [
     ("POST", r"/api/keskeytyneet/kuittaa", "kuittaa_keskeytyneet"),
     ("POST", r"/api/malli/vahvista", "vahvista_malli"), ("POST", r"/api/malli/valitse", "valitse_malli"),
     ("POST", r"/api/vaylakartoitus", "aloita_kartoitus"), ("GET", r"/api/vaylakartoitus", "kartoitus"),
+    ("POST", r"/api/autokartoitus", "aloita_autokartoitus"), ("GET", r"/api/autokartoitus", "autokartoitus"),
+    ("POST", r"/api/autokartoitus/tiedot", "autokartoitus_tiedot"),
     ("POST", r"/api/esimerkit", "esimerkit"),
     ("POST", r"/api/logo", "logo"), ("POST", r"/api/sulje", "sulje"), ("POST", r"/api/uudelleen", "uudelleen"),
     ("GET", r"/api/yllapito/tarkistus", "tarkistus"), ("GET", r"/api/yllapito/loki", "loki"),
