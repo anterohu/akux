@@ -79,6 +79,10 @@ Testi ajetaan julkaisussa kolmena rinnakkaisena osana.
 - Valmistenumeron tunnukset WA1 (Audin maastoautot, Q4 e-tron) ja KM8 (Yhdysvalloissa myydyt Hyundain maastoautot) lisättiin.
 - Itsepurkaustestin vähimmäiskesto on yhteinen sääntö kaikille merkeille: jos kennojännite ilmoitetaan 1 mV:n tai karkeammin portain, seisonta kestää vähintään 12 tuntia. Teslan tarkkuus on 0,1–0,3 mV, joten Teslalla vähimmäiskestoa ei ole.
 
+**Akun koon valinta vaihtoehdoista.** Kun akun koko ei selviä autosta yksiselitteisesti, vaihtoehdot näytetään painikkeina, ja käyttäjä valitsee autonsa akun ilman yhteyden katkaisua. Vain tarjotut vaihtoehdot kelpaavat (palvelin tarkistaa), valinta päivittää tallennetun auton, eikä kysymystä toisteta, ellei kennomäärä myöhemmin ole ristiriidassa valinnan kanssa. Mallin vaihtuessa varaustilan vertailu alkaa alusta uuden akkukemian mukaan.
+
+**Varovaisuus.** Jännitteestä laskettu kennomäärä ja akkukemian tarkistus ovat uusia. Niitä käytetään vain, jos jokin saman merkin malli sopii havaintoon. Muuten mittausta ei estetä niiden perusteella. Näin merkki, jolta ei vielä ole todellisia mittauksia (Leaf, Ariya), ei voi jäädä mittaamatta uuden tarkistuksen takia.
+
 **Bluetooth.** Tunnistuksen jälkeen odotetaan sekunti ennen kuin mittauksen lukija avaa yhteyden uudelleen.
 
 **Testit.** `tests/test_tunnistus.py`: tukematon alusta, tukematon malli tutulla alustalla, vahvistus ja hylkäys sekä epäselvä akun koko ilman mallien nimiä käännettävässä lauseessa.

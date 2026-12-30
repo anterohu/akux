@@ -67,6 +67,7 @@ class App:
         self.malli_epaselva = None          # akun koko ei selvinnyt autosta yksiselitteisesti (mallitarkistus)
         self.malli_vaihdettu = None         # akun koko korjattiin autosta (mallitarkistus)
         self.malli_vahvistettu = False      # käyttäjä on vahvistanut automaattisesti tunnistetun mallin
+        self.malli_kayttajan = None         # käyttäjä valitsi akun koon vaihtoehdoista (mallitarkistus ei kysy uudelleen)
         self.lock = threading.RLock()
         self.notifier = Notifier(lambda: self.storage.settings())
         from . import kielet
@@ -244,6 +245,7 @@ class App:
             self.malli_epaselva = None
             self.malli_vaihdettu = None
             self.malli_vahvistettu = False
+            self.malli_kayttajan = None
             self._configure_platform(getattr(src, "malli_id", None))
             self.source = src
             src.start(self._on_frame)
@@ -357,9 +359,18 @@ class App:
         # Akun jännitteestä laskettu kennomäärä paljastaa kennot, joita valitun mallin kyselyt eivät lue
         # (esimerkiksi 98-kennoinen Kona, kun valittuna on 96-kennoinen Ioniq).
         jannitteesta = self._kennot_jannitteesta(pm, kennot)
-        lisaa = bool(jannitteesta and kennot and jannitteesta >= kennot + 2)
+        # Käytetään vain, jos jännitteestä laskettu määrä vastaa jonkin saman merkin mallin kennomäärää: muuten
+        # (esimerkiksi auto ilmoittaa akun jännitteen eri kohdasta) mittausta ei estetä tämän perusteella.
+        lisaa = bool(jannitteesta and kennot and jannitteesta >= kennot + 2 and any(
+            m.get("alusta") == nykyinen.get("alusta") and m.get("merkki") == nykyinen.get("merkki")
+            and profiles._cells_match(m, jannitteesta) for m in profiles.models()))
         if lisaa:
             kennot = jannitteesta
+        if self.malli_kayttajan == nykyinen["id"] and not lisaa and not (
+                hk.get("kennomaara_valittu") and kennot and kennot != nykyinen.get("sarjakennot")):
+            # Käyttäjä valitsi koon vaihtoehdoista; uusi kysymys vain, jos kennomäärä on ristiriidassa valinnan kanssa
+            self.malli_epaselva = None
+            return None
         auto = getattr(src, "auto_ehdokkaat", None)
         if auto and len(auto) > 1:
             return self._auto_ratkaisu(src, auto, nykyinen, kennot, sopii)
@@ -388,13 +399,14 @@ class App:
         if energia:
             ehdokkaat = [m for m in ehdokkaat if sopii(m)]
         ehdokkaat = self._rajaa_ehdokkaat(ehdokkaat, energia, soh)
-        if not ehdokkaat and not ristiriita and not kemia_vaara:
-            # Energiasisältö ei sovi mihinkään saman kennomäärän kokoon: tilanne kirjataan kehitykseen, mutta
-            # mittausta ei estetä (akunhallinnan kuntoprosentti pitää).
+        if not ehdokkaat and not ristiriita:
+            # Energiasisältö tai akkukemia ei sovi mihinkään saman merkin akkuun: tilanne kirjataan kehitykseen,
+            # mutta mittausta ei estetä (akunhallinnan kuntoprosentti pitää).
             self.malli_epaselva = None
             return None
         if len(ehdokkaat) != 1:
-            self.malli_epaselva = {"kennot": n, "vaihtoehdot": [m["nimi"] for m in ehdokkaat]}
+            self.malli_epaselva = {"kennot": n, "vaihtoehdot": [m["nimi"] for m in ehdokkaat],
+                                   "idt": [m["id"] for m in ehdokkaat]}
             return None
         uusi = ehdokkaat[0]
         self._vaihda_malli(uusi, nykyinen, kennot)
@@ -468,7 +480,8 @@ class App:
         ehd = [m for m in ehd if m and (m.get("sarjakennot") is None or profiles._cells_match(m, kennot)) and sopii(m)]
         ehd = self._rajaa_ehdokkaat(ehd, (self.decoder.hk or {}).get("energia_kwh"), self.decoder.state.bms_soh_pct)
         if len(ehd) != 1:
-            self.malli_epaselva = {"kennot": kennot, "vaihtoehdot": [m["nimi"] for m in ehd], "auto": True}
+            self.malli_epaselva = {"kennot": kennot, "vaihtoehdot": [m["nimi"] for m in ehd],
+                                   "idt": [m["id"] for m in ehd], "auto": True}
             return None
         src.auto_ehdokkaat = [ehd[0]["id"]]
         self.malli_epaselva = None
@@ -491,6 +504,7 @@ class App:
         if energia:
             self.decoder.hk["energia_kwh"] = energia
         self.decoder.state.nfp_kwh = None          # kunto lasketaan uudelleen oikean mallin mukaan
+        self.varaustila.reset()                    # varaustilan vertailu alkaa alusta oikean akkukemian mukaan
         self.malli_vaihdettu = {"vanha": vanha["nimi"], "uusi": uusi["nimi"], "kennot": kennot}
         # Tallennettu auto päivitetään samalla, ettei seuraava yhteys käytä väärää kokoa
         vin = self.decoder.state.vin
@@ -500,6 +514,25 @@ class App:
                 self.storage.update_vehicle(v["id"], {"malli_id": uusi["id"]})
         except Exception:  # noqa: BLE001
             pass
+
+    def valitse_malli(self, malli_id: str) -> str:
+        """Käyttäjä valitsee akun koon mallitarkistuksen vaihtoehdoista. Vain tarjotut vaihtoehdot kelpaavat."""
+        e = getattr(self, "malli_epaselva", None) or {}
+        if not self.source or malli_id not in (e.get("idt") or []):
+            raise ValueError("Valittua akkua ei ole vaihtoehdoissa.")
+        if self.recorder.active:
+            raise ValueError("Akun kokoa ei voi vaihtaa mittauksen aikana.")
+        uusi = profiles.get(malli_id)
+        nykyinen = profiles.get(getattr(self.source, "malli_id", None)) or uusi
+        if uusi["id"] != nykyinen["id"]:
+            self._vaihda_malli(uusi, nykyinen, (self.decoder.hk or {}).get("cells"))
+        if getattr(self.source, "auto_ehdokkaat", None):
+            self.source.auto_ehdokkaat = [uusi["id"]]
+            self.malli_vahvistettu = True
+        self.malli_kayttajan = uusi["id"]
+        self.malli_epaselva = None
+        self.malli_vaihdettu = None
+        return uusi["nimi"]
 
     def malli_vahvistettava(self) -> dict | None:
         """Automaattisesti tunnistettu malli on vahvistettava ennen mittausta: tuntematon malli (esimerkiksi saman
@@ -545,7 +578,7 @@ class App:
                     "aloittaa.")
         if e.get("vaihtoehdot"):
             # Vaihtoehdot näytetään erikseen (mallitunnistus-tila), ei käännettävän lauseen sisällä
-            return "Akun koko ei selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja valitse auto luettelosta."
+            return "Akun koko ei selvinnyt autosta yksiselitteisesti. Valitse autosi akku vaihtoehdoista."
         return ("Autossa on {} kennoryhmää, eikä akun koko selvinnyt autosta yksiselitteisesti. Katkaise yhteys ja "
                 "yhdistä uudelleen valitsemalla oikea akun koko.").format(e["kennot"])
 

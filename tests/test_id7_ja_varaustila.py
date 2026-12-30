@@ -229,3 +229,23 @@ def test_egmp_192_valittuna_144_havaitaan():
 def test_egmp_144_valittuna_192_havaitaan():
     d = _egmp("kia-ev6-84", 144)
     assert d.hk["cells"] == 144 and d.hk["kennomaara_valittu"] == 192
+
+
+def test_kayttaja_valitsee_koon_vaihtoehdoista(tmp_path):
+    """Epäselvä akun koko (77 tai 79 kWh): käyttäjä valitsee vaihtoehdoista, ja valinta pysyy. Muuta kuin tarjottua
+    vaihtoehtoa ei voi valita."""
+    import pytest
+    app, src = _yhdista(str(tmp_path), "vw-meb-86", cells=96, nfp_kwh=74.0, bol_kwh=82.0)
+    vid = app.storage.add_vehicle({"vin": app.decoder.state.vin, "nimi": "ID", "malli_id": "vw-meb-86"})
+    app.mallitarkistus()
+    assert app.mallitarkistus_esto() and "vw-meb-79" in app.malli_epaselva["idt"]
+    with pytest.raises(ValueError):
+        app.valitse_malli("vw-meb-52")
+    with pytest.raises(ValueError):
+        app.valitse_malli("m3-lr-2019-2020-nca")
+    assert app.valitse_malli("vw-meb-79")
+    assert src.malli_id == "vw-meb-79" and app.mallitarkistus_esto() is None
+    for _ in range(3):
+        assert app.mallitarkistus() is None and src.malli_id == "vw-meb-79" and app.mallitarkistus_esto() is None
+    assert app.storage.vehicle(vid)["malli_id"] == "vw-meb-79"
+    app.disconnect()

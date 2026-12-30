@@ -224,3 +224,17 @@ def test_tesla_jokainen_malli_luetaan(m, tmp_path):
         assert all(1.5 < v < 4.6 for v in vals), m["id"]
     finally:
         app.disconnect()
+
+
+def test_epavarma_havainto_ei_esta_mittausta(tmp_path):
+    """Jännitteestä laskettu kennomäärä, jota yhdelläkään saman merkin mallilla ei ole, tai akkukemian ristiriita
+    ilman toisen kemian vaihtoehtoa ei estä mittausta eikä vaihda mallia."""
+    m = profiles.get("hy-kona-64")
+    app, src = _yhdista(str(tmp_path), m, m["id"])
+    try:
+        app._kennot_jannitteesta = lambda pm, kennot: 120
+        assert app.mallitarkistus() is None and src.malli_id == m["id"] and app.mallitarkistus_esto() is None
+        app._kemia_ristiriita = lambda malli: True
+        assert app.mallitarkistus() is None and src.malli_id == m["id"] and app.mallitarkistus_esto() is None
+    finally:
+        app.disconnect()

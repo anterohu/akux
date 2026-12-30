@@ -69,8 +69,8 @@ OHJE = [
                 "Wi-Fi-lukulaitteet.",
                 "<b>Tunnista auto automaattisesti:</b> jos et tiedä auton akun kokoa, valitse Auto-luettelosta Tunnista "
                 "auto automaattisesti. AKVERI kokeilee tuettujen merkkien lukukyselyitä ja päättelee alustan, merkin ja "
-                "akun koon autosta. Jos akun koko ei selviä yksiselitteisesti, AKVERI kertoo vaihtoehdot, eikä mittausta "
-                "aloiteta ennen kuin oikea on valittu. Teslaa ei tunnisteta näin, koska sen akunhallinta ei vastaa kyselyihin.",
+                "akun koon autosta. Jos akun koko ei selviä yksiselitteisesti, AKVERI näyttää vaihtoehdot, ja mittauksen "
+                "voi aloittaa, kun olet valinnut autosi akun. Teslaa ei tunnisteta näin, koska sen akunhallinta ei vastaa kyselyihin.",
             ]),
             ("ol", [
                 ("Kytke sovitin auton liitäntään ja tietokoneeseen.", PC),
@@ -110,9 +110,10 @@ OHJE = [
                   "väylälle itse. Muiden merkkien akunhallinta vastaa kyselyihin, joten AKVERI kysyy tiedot vuorotellen. "
                   "Kyselyt ovat pelkkiä lukupyyntöjä; ne eivät muuta auton asetuksia. Muissa kuin Teslassa auton malli "
                   "valitaan Yleiskuvan Yhdistä-kohdan Auto-luettelosta ennen yhdistämistä, koska valmistenumerosta ei "
-                  "voi päätellä akun kokoa. AKVERI tarkistaa valitun akun koon autosta (kennomäärä ja energiasisältö) "
-                  "ja korjaa sen tarvittaessa ennen mittausta. Jos akun koko ei selviä autosta yksiselitteisesti, "
-                  "mittausta ei aloiteta ennen kuin oikea koko on valittu."),
+                  "voi päätellä akun kokoa. AKVERI tarkistaa valitun akun koon autosta (kennomäärä, akun jännite, "
+                  "energiasisältö ja akkukemia) ja korjaa sen tarvittaessa ennen mittausta. Jos akun koko ei selviä "
+                  "autosta yksiselitteisesti, AKVERI näyttää vaihtoehdot Yhdistä-kohdassa. Valitse autosi akku, minkä "
+                  "jälkeen mittauksen voi aloittaa."),
             ("p", "Muilla merkeillä kuin Teslalla AKVERI vertaa levossa akunhallinnan ilmoittamaa varaustilaa "
                   "kennojännitteisiin. Jos ne eivät sovi yhteen, auton ohjelmistoversio ilmoittaa varaustilan eri "
                   "tavalla kuin AKVERI tukee. Silloin mittausta ei aloiteta tai se päätetään ilman tulosta, eikä "

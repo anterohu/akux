@@ -308,7 +308,7 @@ class Api:
         if esto:
             v = a.malli_vahvistettava()
             e = getattr(a, "malli_epaselva", None) or {}
-            return {"esto": esto, "vaihtoehdot": e.get("vaihtoehdot") or [],
+            return {"esto": esto, "vaihtoehdot": e.get("vaihtoehdot") or [], "idt": e.get("idt") or [],
                     "vahvistettava": v["nimi"] if v else None}
         v = getattr(a, "malli_vaihdettu", None)
         if v:
@@ -1024,6 +1024,13 @@ class Api:
         nimi = self.app.vahvista_malli(body.get("kylla") is True)
         return {"ok": True, "malli": nimi}
 
+    def valitse_malli(self, q, body):
+        """Käyttäjä valitsee akun koon mallitarkistuksen tarjoamista vaihtoehdoista."""
+        mid = body.get("malli_id")
+        if not isinstance(mid, str) or len(mid) > 64:
+            raise ValueError("Virheellinen malli.")
+        return {"ok": True, "malli": self.app.valitse_malli(mid)}
+
     def kuittaa_keskeytyneet(self, q, body):
         """Käyttäjä on nähnyt ilmoituksen mittauksesta, joka pysähtyi sovelluksen sulkeutuessa."""
         self.app.keskeytyneet = []
@@ -1159,7 +1166,7 @@ ROUTES = [
     ("GET", r"/api/asetukset", "asetukset"), ("POST", r"/api/asetukset", "tallenna_asetukset"),
     ("GET", r"/api/suostumus", "suostumus"), ("POST", r"/api/suostumus", "tallenna_suostumus"),
     ("POST", r"/api/keskeytyneet/kuittaa", "kuittaa_keskeytyneet"),
-    ("POST", r"/api/malli/vahvista", "vahvista_malli"),
+    ("POST", r"/api/malli/vahvista", "vahvista_malli"), ("POST", r"/api/malli/valitse", "valitse_malli"),
     ("POST", r"/api/vaylakartoitus", "aloita_kartoitus"), ("GET", r"/api/vaylakartoitus", "kartoitus"),
     ("POST", r"/api/esimerkit", "esimerkit"),
     ("POST", r"/api/logo", "logo"), ("POST", r"/api/sulje", "sulje"), ("POST", r"/api/uudelleen", "uudelleen"),

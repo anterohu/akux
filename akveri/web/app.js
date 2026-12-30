@@ -509,7 +509,7 @@ views.yleiskuva = {
         return `<p class="small muted">Kokeile kaikkia toimintoja ilman autoa. Valittu auto simuloidaan, ja aika kulkee nopeutettuna. Esittelyn raporteissa on ESIMERKKI-leima, eikä niitä voi tarkistaa akveri.fi:ssä.</p>
             <label class="f"><span>Simuloitava auto</span>
             <select id="demoCar">
-              <optgroup label="Tesla"><option value="m3-lr">Model 3 Long Range 2020 (NCA)</option><option value="m3-lfp">Model 3 SR+ 2020, LFP-akku</option>
+              <optgroup label="Tesla"><option value="m3-lr">Model 3 Long Range 2020 (NCA)</option><option value="m3-nmc">Model 3 Long Range 2022 (NMC)</option><option value="m3-lfp">Model 3 SR+ 2020, LFP-akku</option>
                 <option value="my-lr">Model Y Long Range 2022 (NMC)</option><option value="ms-85">Model S 85 2015</option></optgroup>
               <optgroup label="Hyundai ja Kia"><option value="kona-64">Hyundai Kona Electric 64 kWh</option><option value="ioniq-28">Hyundai Ioniq Electric 28 kWh</option>
                 <option value="ev6-77">Kia EV6 77,4 kWh</option></optgroup>
@@ -614,8 +614,10 @@ views.yleiskuva = {
       // Akun koko tunnistetaan autosta: korjattu koko kerrotaan, ja epäselvä tilanne estää mittauksen
       const r = !y.simuloitu && S.mallitunnistus;
       // Mallien nimet omina riveinään: nimessä voi olla piste (ID. Buzz), joten niitä ei liitetä käännettävään lauseeseen
+      // Vaihtoehdot ovat painikkeita: käyttäjä valitsee autonsa akun koon suoraan tästä
       const lista = r && r.vaihtoehdot && r.vaihtoehdot.length
-        ? `<br><span>Vaihtoehdot:</span><ul style="margin:4px 0 0 18px">${r.vaihtoehdot.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
+        ? `<br><span>Valitse autosi akku:</span><div class="row" style="margin-top:6px;gap:8px;flex-wrap:wrap">${r.vaihtoehdot.map((n, i) =>
+            (r.idt && r.idt[i]) ? `<button class="btn sm" data-malli="${esc(r.idt[i])}">${esc(n)}</button>` : `<span>${esc(n)}</span>`).join("")}</div>` : "";
       const vahv = r && r.vahvistettava
         ? `<br><b>${esc(r.vahvistettava)}</b><br><span>Onko tämä autosi?</span><div class="row" style="margin-top:6px;gap:8px">
            <button class="btn primary sm" id="bMalliKylla">Kyllä, oikea malli</button><button class="btn sm" id="bMalliEi">Ei, valitsen itse</button></div>` : "";
@@ -627,6 +629,9 @@ views.yleiskuva = {
         const ky = $("#bMalliKylla"), ei = $("#bMalliEi");
         if (ky) ky.onclick = () => act(() => api("/api/malli/vahvista", { method: "POST", body: { kylla: true } }), "Malli vahvistettu").then(poll);
         if (ei) ei.onclick = () => act(() => api("/api/malli/vahvista", { method: "POST", body: { kylla: false } })).then(poll);
+        km.querySelectorAll("button[data-malli]").forEach(b => {
+          b.onclick = () => act(() => api("/api/malli/valitse", { method: "POST", body: { malli_id: b.dataset.malli } }), "Akun koko valittu").then(poll);
+        });
       }
     }
     const er = $("#connErr");
