@@ -973,7 +973,8 @@ def _build(storage, tid: int, out_path: Path | None = None) -> Path:
     cs = r.get("kennot")
     # MG: akunhallinta ilmoittaa kennojännitteet lohkoittain (lohkon matalin ja korkein kenno). Jännitelista on
     # järjestyksessä lohko 1 matalin, lohko 1 korkein, lohko 2 matalin, …
-    _lohko = veh.get("alusta") == "mg"
+    from . import polled as _pl  # noqa: PLC0415
+    _lohko = _pl.lohkoittain(veh.get("alusta"))
 
     def _lkm_txt(c):
         # Kun osa ryhmistä jäi levossa lukematta, kerrotaan luettujen ja kaikkien määrä (ei luettuja akun kokona).

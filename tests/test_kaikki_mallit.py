@@ -26,7 +26,7 @@ VUOSIMERKIT = {2011: "B", 2012: "C", 2013: "D", 2014: "E", 2015: "F", 2016: "G",
                2019: "K", 2020: "L", 2021: "M", 2022: "N", 2023: "P", 2024: "R", 2025: "S", 2026: "T",
                2027: "V"}
 WMI = {"Hyundai": "KMH", "Kia": "KNA", "Nissan": "JN1", "Volkswagen": "WVW", "Škoda": "TMB", "Audi": "WAU",
-       "Cupra": "VSS", "MG": "LSJ", "Genesis": "KMT", "Peugeot": "VR3", "Opel": "VXK", "Citroën": "VR7", "DS": "VR1"}
+       "Cupra": "VSS", "MG": "LSJ", "Genesis": "KMT", "Peugeot": "VR3", "Opel": "VXK", "Citroën": "VR7", "DS": "VR1", "BYD": "LGX"}
 # Kennoryhmien määrä simuloidussa autossa, kun mallipohja ei kerro sitä (luetaan autosta). Kona ja e-Niro 39 kWh:
 # nimellisjännite 327 V eli 90 sarjakennoa (90s2p).
 OLETUSKENNOT = {"hy-kona-39": 90, "kia-eniro-39": 90, "skoda-meb-58-lfp": 102,
@@ -34,7 +34,10 @@ OLETUSKENNOT = {"hy-kona-39": 90, "kia-eniro-39": 90, "skoda-meb-58-lfp": 102,
                 # (Kian ja Hyundain ilmoittamat nimellisjännitteet / 3,65 V)
                 "kia-ev3-58": 101, "kia-ev4-81": 93, "kia-ev4-58": 101, "kia-ev5-81": 110, "kia-ev9-76": 174,
                 "kia-pv5-71": 110, "kia-pv5-51": 80, "hy-kona2-48": 88, "hy-inster-49": 85, "hy-inster-42": 73,
-                "gen-g80e-87": 192, "peu-ecmp-54": 102, "opel-ecmp-54": 102, "cit-ecmp-54": 102, "ds-ecmp-54": 102}
+                "gen-g80e-87": 192, "peu-ecmp-54": 102, "opel-ecmp-54": 102, "cit-ecmp-54": 102, "ds-ecmp-54": 102,
+                # BYD Blade (3,2 V / kenno): kapasiteetti / (3,2 V × kennon ampeerituntimäärä)
+                "byd-atto3-50": 104, "byd-dolphin-60": 126, "byd-dolphinsurf-30": 96, "byd-dolphinsurf-43": 100,
+                "byd-atto2-45": 104, "byd-sealu-87": 160}
 
 KYSELYMALLIT = [m for m in profiles.models() if polled.for_model(m)]
 
@@ -67,8 +70,8 @@ def _yhdista(tmp, m, valittu):
     src = _sim(m)
     src.malli_id = valittu
     app.connect("demo", sim=src)
-    mg = src.platform == "mg"
-    n = 2 * src.g["lohkot"] if mg else src.n
+    mg = src.platform in ("mg", "byd")
+    n = 2 * (src.g["lohkot"] if src.platform == "mg" else src.LOHKOT) if mg else src.n
     ok = wait_until(lambda: app.decoder.state.brick_count == n and len(app.decoder.state.bricks) == n
                     and app.decoder.state.soc_avg is not None and app.decoder.state.vin
                     and (mg or app.decoder.hk.get("cells") in (src.n, None))

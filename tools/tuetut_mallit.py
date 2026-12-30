@@ -133,6 +133,12 @@ def kokoa() -> str:
             r.append("- **Erityistä:** virran suunta päätellään varaustilan muutoksesta; kuntoarvio voi olla yli "
                      "100 % (raportissa enintään 100 %); kaikki kennot tulevat yhdellä pitkällä vastauksella, joten "
                      "lukulaitteen on tuettava pitkiä vastauksia.")
+        if p == "byd":
+            r.append("- **Erityistä:** arvot pienessä tavujärjestyksessä; jännite 1 V:n ja varaustila 0,01 %:n "
+                     "tarkkuudella; kennot lohkoittain (lohkojen määrä luetaan autosta); akunhallinnan "
+                     "kapasiteettiarvio (Ah) tallennetaan kehitysaineistoon, mutta sitä ei käytetä kuntona; "
+                     "virran suunta varmistetaan varaustilan muutoksesta. Muiden mallien kuin Atto 3:n kyselyt "
+                     "varmistetaan ensimmäisistä mittauksista. Akun koko valitaan käsin (ei tunnistusta autosta).")
         if p == "hkmc":
             r.append("- **Erityistä:** Kona-, e-Niro- ja e-Soul 64 kWh: kennot 97–98 tilakyselyssä. E-GMP:ssä ja "
                      "uudemmissa malleissa kaikki kuusi kennosivua kysytään, ja kennomäärä luetaan autosta; "

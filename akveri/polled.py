@@ -12,7 +12,7 @@ moduulinsa, jolla on sama rajapinta:
 """
 from __future__ import annotations
 
-_MODULES = ("hkmc", "leaf", "meb", "mg", "ariya", "ecmp")
+_MODULES = ("hkmc", "leaf", "meb", "mg", "ariya", "ecmp", "byd")
 
 
 def module(platform: str | None):
@@ -35,6 +35,9 @@ def module(platform: str | None):
     if platform == "ecmp":
         from . import ecmp
         return ecmp
+    if platform == "byd":
+        from . import byd
+        return byd
     return None
 
 
@@ -56,6 +59,12 @@ def itsepurkaus_min_h(pm) -> float:
     if oma is not None:
         return float(oma)
     return 12.0 if getattr(pm, "ITSEPURKAUS_OK", False) and (getattr(pm, "RESOLUUTIO_MV", 0) or 0) >= 1.0 else 0.0
+
+
+def lohkoittain(platform: str | None) -> bool:
+    """Akunhallinta ilmoittaa kennojännitteet lohkoittain (lohkon matalin ja korkein kenno): MG ja BYD."""
+    pm = module(platform) if platform else None
+    return bool(pm and getattr(pm, "LOHKOITTAIN", False))
 
 
 def for_model(model: dict | None):

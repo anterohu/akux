@@ -58,6 +58,7 @@ ALUSTAT = {
     "mg": "MG",
     "ariya": "Nissan Ariya",
     "ecmp": "Stellantis e-CMP",
+    "byd": "BYD",
 }
 
 TUNNISTE_KUVAUS = {
@@ -917,6 +918,7 @@ class TeslaDecoder:
                 d["kyselyalusta"] = True
                 d["itsepurkaus_ok"] = bool(_pm.ITSEPURKAUS_OK)
                 d["ei_testit"] = sorted((getattr(_pm, "EI_TESTIT", {}) or {}).keys())
+                d["ei_testit_syyt"] = dict(getattr(_pm, "EI_TESTIT", {}) or {})
                 raja = getattr(_pm, "SOH_JUMISSA_YLI", None)
                 d["soh_jumissa"] = bool(raja is not None and st.bms_soh_pct is not None and st.bms_soh_pct >= raja)
                 d["kennolukutapa"] = getattr(_pm, "KENNOLUKUTAPA", None)

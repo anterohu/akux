@@ -123,8 +123,10 @@ ALUSTAT = {
     "leaf": (polled.module("leaf").PAKOLLISET, (0x7B2101,), 1.0, 0.5),
     "meb": (polled.module("meb").PAKOLLISET, (0x7B1E3B, 0x7B1E3D), 0.8, 0.4),
     "mg": (polled.module("mg").PAKOLLISET, (0x4DB042, 0x4DB043), 0.8, 0.4),
+    "ecmp": (polled.module("ecmp").PAKOLLISET, (0xECD815, 0xECD816), 0.8, 0.4),
+    "byd": (polled.module("byd").PAKOLLISET, (0xBD0008, 0xBD0009), 0.8, 0.4),
 }
-KYSELYT = {"hkmc", "leaf", "meb", "mg"}
+KYSELYT = {"hkmc", "leaf", "meb", "mg", "ecmp", "byd"}
 
 # profiili: virtaviestien taajuuden kerroin, aukko (s) joka 15. s, ylivuotoja / 10 s, rikkinäisiä rivejä %,
 # kyselyiden onnistumisosuus

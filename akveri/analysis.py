@@ -14,6 +14,11 @@ TARKKUUSRAJA_PCT = 3.0   # päätuloksen suurin sallittu epävarmuus (kunto, %-y
 SOH_LUOKAT = [(90, "Erinomainen"), (80, "Hyvä"), (70, "Heikentynyt"), (0, "Takuurajan alittava")]
 
 
+
+def _polled_lohko(alusta) -> bool:
+    from . import polled  # noqa: PLC0415
+    return polled.lohkoittain(alusta)
+
 def soh_class(pct):
     for lim, name in SOH_LUOKAT:
         if pct >= lim:
@@ -314,7 +319,8 @@ def reference_capacity(vehicle: dict, bms_bol: float | None, model: dict | None,
 
 MERKKI_GEN = {"Tesla": "Teslan", "Hyundai": "Hyundain", "Kia": "Kian", "Nissan": "Nissanin",
               "Volkswagen": "Volkswagenin", "Škoda": "Škodan", "Audi": "Audin", "Cupra": "Cupran",
-              "MG": "MG:n"}
+              "MG": "MG:n", "Genesis": "Genesiksen", "Peugeot": "Peugeot'n", "Opel": "Opelin",
+              "Citroën": "Citroënin", "DS": "DS:n", "BYD": "BYD:n"}
 
 
 def _resolution(platform):
@@ -1203,7 +1209,7 @@ def _summarize(res):
                    "kuvaus": "Akunhallinta ei ilmoittanut kaikkien kennoryhmien jännitteitä, joten jännite-eroa ei "
                              "arvioitu. Tarkista, että yhdistettäessä on valittu auton oikea malli."})
     if cs:
-        if (res.get("ajoneuvo") or {}).get("alusta") == "mg":
+        if _polled_lohko((res.get("ajoneuvo") or {}).get("alusta")):
             kuv = (f"Suurin {fmt(cs['max_v'], 3)} V (lohko {(cs['max_nro'] + 1) // 2}), "
                    f"pienin {fmt(cs['min_v'], 3)} V (lohko {(cs['min_nro'] + 1) // 2}).")
         else:
@@ -1289,7 +1295,7 @@ def _summarize(res):
         elif cs.get("alue") == "lfp_tasainen" and (cs.get("soc") is None or cs["soc"] < LFP_LAHES_TAYSI):
             parts.append("LFP-akun kennojen tasapaino arvioidaan luotettavimmin täyden latauksen jälkeen.")
         if cs["poikkeavat"]:
-            if (res.get("ajoneuvo") or {}).get("alusta") == "mg":
+            if _polled_lohko((res.get("ajoneuvo") or {}).get("alusta")):
                 lohkot = sorted({(p["nro"] + 1) // 2 for p in cs["poikkeavat"]})[:6]
                 parts.append("Poikkeavia kennoja havaittiin: " + ", ".join(f"lohko {k}" for k in lohkot) + ".")
             else:
@@ -1301,7 +1307,7 @@ def _summarize(res):
     hr = cap.get("heikoin_ryhma")
     low = res.get("kennot_matala") or {}
     if hr and hr["poikkeama_mv"] < -(low.get("poikkeama_raja_mv") or 15):
-        if (res.get("ajoneuvo") or {}).get("alusta") == "mg":
+        if _polled_lohko((res.get("ajoneuvo") or {}).get("alusta")):
             parts.append(f"Lohkon {(hr['nro'] + 1) // 2} {'matalin' if hr['nro'] % 2 else 'korkein'} kenno on "
                          f"matalassa varauksessa {fmt(abs(hr['poikkeama_mv']), 0)} mV muita alempana, mikä viittaa "
                          "muita pienempään kapasiteettiin.")

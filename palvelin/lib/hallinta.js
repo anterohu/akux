@@ -66,6 +66,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
   const sallitut = ipraja.jasenna(env.HALLINTA_SALLITUT_IP || '');
   const asetukset = () => varasto.get('asetukset');
   const testaajat = luoTestaajat({ varasto, nyt, postitus });
+  try { testaajat.paivitaOletusviestit(); } catch (e) { console.error('[hallinta] ohjeviestin päivitys:', e.message); }
   // Omat lataukset (esim. Windows-versio). Tuotannossa tietokansion ulkopuolella (AKVERI_LATAUKSET), koska tiedostot ovat suuria.
   const latauskansio = path.resolve(env.AKVERI_LATAUKSET || path.join(varasto.kansio, 'lataukset'));
   let alustus = null; // { salaisuus, salasanaTiiviste, nimi, sahkoposti, vanhenee } — kesken oleva käyttöönotto (alkutunnus tai kutsu)
@@ -161,10 +162,12 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
 
   // ------------------------------------------------------------ näkymät
   // Hallinnassa muokattu asiakirja korvaa oletustekstin, joten ohjelman päivityksessä tulleet uudet kohdat eivät näy sivulla.
-  // Kertoo, mistä muokatuista teksteistä puuttuu lukulaitteen hankinta tai beta-testaajan osoitteen välittäminen Googlelle.
+  // Kertoo, mistä muokatuista teksteistä puuttuu lukulaitteen hankinta, beta-testaajan osoitteen välittäminen Googlelle tai
+  // yhteyskokemus ilman mittausta.
   const ASIAKIRJAN_KOHDAT = [
     ['ehdot', { fi: /ei myy lukulaitteita/, en: /does not sell readers/, sv: /säljer inte läsare/ }, 'Lukulaitteen hankinta'],
-    ['tietosuoja', { fi: /Google Play Console/, en: /Google Play Console/, sv: /Google Play Console/ }, 'Beta-testaajat ja osoitteen välittäminen Googlelle']
+    ['tietosuoja', { fi: /Google Play Console/, en: /Google Play Console/, sv: /Google Play Console/ }, 'Beta-testaajat ja osoitteen välittäminen Googlelle'],
+    ['tietosuoja', { fi: /mittausta ei aloitettu/, en: /no measurement was started/, sv: /ingen mätning startades/ }, 'Yhteyskokemus, kun mittausta ei aloiteta (versio 1.0.19)']
   ];
   function puuttuvatKohdat() {
     const omat = julkisetAsetukset().asiakirjat;
@@ -687,7 +690,9 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       if (p === '/asiakkaat' && req.method === 'GET') return json(res, 200, asiakkaat());
       // Beta-testaajat
       if (p === '/testaajat' && req.method === 'GET') return json(res, 200, testaajat.lista());
-      if (p === '/testaajat/google' && req.method === 'GET') return json(res, 200, { tilit: testaajat.googleTilit(kysely.get('vain') || '') });
+      if (p === '/testaajat/google' && req.method === 'GET') return json(res, 200, { tilit: testaajat.googleTilit(kysely.get('vain') || '', kysely.get('idt') || '') });
+      if (p === '/testaajat/viesti' && req.method === 'POST') return json(res, 200, await testaajat.lahetaViesti(body || {}));
+      if (p === '/testaajat/esikatselu' && req.method === 'POST') return json(res, 200, testaajat.viestinEsikatselu((body || {}).idt));
       if (p === '/testaajat/kopioitu' && req.method === 'POST') return json(res, 200, testaajat.merkitseKopioiduiksi(body.idt));
       if (p === '/testaajat/siirra' && req.method === 'POST') return json(res, 200, testaajat.siirraViesteista());
       if (p === '/testaajat/paata' && req.method === 'POST') return json(res, 200, testaajat.paataTestaus());

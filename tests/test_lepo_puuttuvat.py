@@ -19,7 +19,7 @@ from test_autot_ja_kemiat import _n_arvot, _sim, _start  # noqa: E402
 from test_testityypit import _app, _phase, wait_until  # noqa: E402
 
 # Yksi auto kustakin alustasta: kaikki merkit, ilman että testi kestää kohtuuttomasti
-EDUSTAJAT = ["m3-lfp", "ms-85", "kona-64", "ioniq-28", "ev6-77", "ev9-100", "leaf-40", "ariya-87", "id3-58", "id7-86", "mg4-64", "e208-50"]
+EDUSTAJAT = ["m3-lfp", "ms-85", "kona-64", "ioniq-28", "ev6-77", "ev9-100", "leaf-40", "ariya-87", "id3-58", "id7-86", "mg4-64", "e208-50", "atto3-60"]
 
 
 def _aja(car, tmp, saapuu_s):

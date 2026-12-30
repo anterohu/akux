@@ -99,6 +99,7 @@ MUUT_VALMISTAJAT = {
     # Stellantis e-CMP: Peugeot, Opel (Corsa F: VXK), Citroën ja DS
     "VR3": ("Peugeot", "Ranska"), "VF3": ("Peugeot", "Ranska"), "VXK": ("Opel", "Espanja"),
     "W0V": ("Opel", "Saksa"), "VR7": ("Citroën", "Ranska"), "VF7": ("Citroën", "Ranska"), "VR1": ("DS", "Ranska"),
+    "LGX": ("BYD", "Kiina"), "LC0": ("BYD", "Kiina"),
 }
 # Eurooppalaisissa Nissanin valmistenumeroissa 10. merkki ei ole vuosimalli
 VUOSI_EI_VIN = {"SJN"}

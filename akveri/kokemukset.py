@@ -1,7 +1,7 @@
 """Autokohtaiset kokemukset akveri.fi-palveluun: mihin tietoihin auto vastasi ja mihin ei.
 
 Kokemus tallennetaan jokaisesta oikean auton mittauksesta lopputuloksesta riippumatta (valmis, hylätty, keskeytetty)
-ja myös silloin, kun mittausta ei voitu aloittaa (estetty). Tiedot lähetetään, kun verkkoyhteys on käytettävissä.
+ja myös silloin, kun mittausta ei voitu aloittaa (estetty) tai yhteys suljettiin aloittamatta mittausta (yhteys). Tiedot lähetetään, kun verkkoyhteys on käytettävissä.
 Tunnisteita ei lähetetä: valmistenumerosta vain 8 ensimmäistä merkkiä (valmistaja ja mallikoodi), ei rekisterinumeroa,
 mittaajaa, raporttia eikä tarkkaa aikaa.
 """
@@ -111,6 +111,7 @@ def _keskeytetty_sovitin(app) -> bool:
 
 def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> None:
     """Tallentaa kokemuksen lähetettäväksi. Virhe ei koskaan estä mittausta."""
+    app._yhteys_kirjattu = True       # yhteydestä on kokemus: erillistä yhteyskokemusta ei tallenneta katkaistaessa
     try:
         k = kokoa(app, tila, tyyppi, vehicle_id, syy)
         if k:

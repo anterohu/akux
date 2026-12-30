@@ -20,6 +20,7 @@ OHJE = [
                 "<b>Volkswagen-konsernin MEB-alusta</b>: Volkswagen ID.3, ID.4, ID.5, ID.7 ja ID. Buzz, Škoda Enyaq ja Elroq, Audi Q4 e-tron sekä Cupra Born ja Tavascan.",
                 "<b>MG</b>: MG4 Electric, MG5 Electric ja MG ZS EV.",
                 "<b>Stellantiksen e-CMP-alusta</b>: Peugeot e-208 ja e-2008, Opel Corsa-e ja Mokka-e, Citroën ë-C4 ja ë-C4 X sekä DS 3 E-Tense.",
+                "<b>BYD</b>: Atto 2, Atto 3, Dolphin, Dolphin Surf, Seal, Seal U ja Sealion 7.",
             ]),
             ("p", "Merkkien erot on koottu kohtaan <b>Automerkit</b>."),
             ("p", "<b>Mallien tuki:</b> Teslan Model 3 (2017–2023) ja Model Y (2020–2024) sekä Hyundai Ioniq Electric "
@@ -217,6 +218,21 @@ OHJE = [
                 "eikä mittausta voi tallentaa tauolle latauksen aikana.",
                 "Virran suunta varmistetaan varaustilan muutoksesta (noin 0,5 %-yksikköä ajoa tai latausta).",
                 "Akun koko (50 tai 54 kWh) tarkistetaan autosta kennomäärän ja valmistenumeron vuosimallin perusteella.",
+            ]),
+            ("p", "<b>BYD (Atto 2, Atto 3, Dolphin, Dolphin Surf, Seal, Seal U ja Sealion 7)</b>"),
+            ("ul", [
+                "Kokeellisesti tuetut mallit: Atto 3 49,92 ja 60,48 kWh sekä Atto 3 EVO 74,8 kWh, Dolphin 44,9 ja 60,48 kWh, "
+                "Dolphin Surf 30 ja 43,2 kWh, Atto 2 45,12 ja 64,8 kWh, Seal 82,56 kWh, Seal U 71,8 ja 87 kWh sekä "
+                "Sealion 7 82,5 kWh. Kaikissa on BYD:n Blade-akku (LFP).",
+                "Akunhallinta ilmoittaa kennojännitteet lohkoittain: kunkin lohkon matalimman ja korkeimman kennon "
+                "jännitteen. Itsepurkaustestiä ei siksi voi tehdä.",
+                "Akunhallinnan kapasiteettiarvion merkitystä ei ole vielä varmistettu, joten pikatarkastusta ja "
+                "pika-ajotestiä ei tehdä. Akun kunto mitataan kapasiteettimittauksella tai ajotestillä.",
+                "Kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana. Anna latauksen jatkua mittauksen "
+                "loppuun asti.",
+                "LFP-akussa varaustilaa ei voi päätellä lepojännitteestä. Lataa akku täyteen ennen mittausta, jos "
+                "mittausohje sitä pyytää.",
+                "Valitse yhdistettäessä auton malli ja akun koko rekisteriotteen tai myyntitietojen mukaan.",
             ]),
             ("note", "Ajomäärään perustuva vertailu tehdään vain malleille, joista on riittävä vertailuaineisto. "
                      "Muilla malleilla raportissa ei ole tätä kohtaa."),

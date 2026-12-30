@@ -3,7 +3,8 @@
 // Kulku hallinnassa (Beta-testaajat): 1) uudet Google-tilit kopioidaan Play Consolen testaajaluetteloon, 2) ohjeet lähetetään
 // sähköpostilla. Jokainen testaaja saa oman viestin, joten kukaan ei näe toisten osoitteita.
 //
-// Tila: uusi → kutsuttu (ohjeet lähetetty) → lopettanut. Osoitteen saa viedä Google Play Consoleen vain, kun testaaja on saanut
+// Tila: uusi → kutsuttu (ohjeet lähetetty) → lopettanut. Odottaa: testaaja pidetään listalla (esimerkiksi autoa ei vielä
+// tueta tai paikat ovat täynnä), mutta hänen osoitettaan ei viedä Play Consoleen ennen kuin hänet palautetaan. Osoitteen saa viedä Google Play Consoleen vain, kun testaaja on saanut
 // siitä tiedon (googleTieto): uusi lomake kertoo sen ennen lähettämistä, ja ennen sitä ilmoittautuneilta lupa pyydetään viestillä.
 'use strict';
 const crypto = require('crypto');
@@ -15,8 +16,9 @@ const ENINTAAN_SAILYTYS = 2 * 365 * VRK;   // kaikki ilmoittautumiset
 const ENINTAAN = 2000;                     // Google Play Consolen testaajaluettelon enimmäiskoko
 const SAHKOPOSTI = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
 const OSOITE_TEKSTISTA = /[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[A-Za-z]{2,}/g;
-const TILAT = ['uusi', 'kutsuttu', 'lopettanut'];
+const TILAT = ['uusi', 'odottaa', 'kutsuttu', 'lopettanut'];
 const KIELET = ['fi', 'en', 'sv'];
+const KIELINIMET = { fi: 'suomenkielinen', en: 'englanninkielinen', sv: 'ruotsinkielinen' };
 const BETA_AIHE = 'Beta-testaus';
 const LIITTYMISLINKKI = /^https:\/\/play\.google\.com\/(apps\/testing\/[A-Za-z][A-Za-z0-9._]*|store\/apps\/details\?id=[A-Za-z][A-Za-z0-9._]*)$/;
 
@@ -45,15 +47,22 @@ Näin pääset alkuun:
 1. Avaa tämä linkki puhelimella samalla Google-tilillä, jonka ilmoitit:
 {linkki}
 2. Hyväksy testaajaksi liittyminen ja asenna AKVERI Google Playsta.
-3. Kytke lukulaite autoon, yhdistä se sovellukseen ja tee ensin yhteystesti. Tee sen jälkeen jokin mittauksista, jotka sovellus tarjoaa autollesi.
+3. Kytke lukulaite autoon, herätä auto ja yhdistä lukulaite sovellukseen. AKVERI lukee auton tiedot ja ehdottaa auton tallentamista.
+4. Aloita kevyestä testistä, esimerkiksi pikatarkastuksesta, jos sovellus tarjoaa sitä autollesi. Näin näemme ensin, että lukulaite, auton tunnistus ja tiedonsiirto toimivat. Tee sen jälkeen muita testejä.
 
-Pysythän mukana testissä vähintään 14 päivää, vaikka et mittaisi joka päivä. Jos jokin ei toimi, valitse sovelluksessa Ilmoita ongelmasta.
+Jokainen testi on meille arvokas, myös epäonnistunut: siitä näemme, mitä pitää parantaa. Käymme tiedot läpi muutaman päivän sisällä, ja tuki paranee versio versiolta. Jos autollesi ei vielä voi tehdä kaikkia testejä, tuki laajenee vaiheittain.
+
+Jos jokin näyttää oudolta, valitse sovelluksessa Ilmoita ongelmasta ja liitä mukaan kuvakaappaus. AKVERI siirtää autosta paljon tietoa, enemmän kuin moni muu sovellus, joten kaikki lukulaitteet eivät sovi siihen. Sovellus tarkistaa lukulaitteen tiedonsiirron ennen jokaista mittausta.
+
+Pysythän mukana testissä vähintään 14 päivää, vaikka et mittaisi joka päivä. Päivitä AKVERI aina, kun Google Play tarjoaa uutta versiota: jokainen versio korjaa ja laajentaa tukea.
 
 Testaaminen on maksutonta. Tarvitset oman OBD-lukulaitteen. Emme korvaa sen hankintaa, vaikka se ei toimisi autosi tai AKVERIn kanssa. Jos sinulla ei vielä ole lukulaitetta, kysy meiltä ennen ostamista.
 
 Beta-vaiheen tulokset on tarkoitettu omaan käyttöösi, ei auton kauppaan. Jokaisesta mittauksesta lähetetään sovelluksen kehittämistä varten mittaustiedosto, josta on poistettu tunnistetiedot. Lisätietoa: https://akveri.fi/tietosuoja
 
-Voit lopettaa testaamisen milloin tahansa ja pyytää tietojesi poistamista vastaamalla tähän viestiin.
+Toivomme, että pysyt mukana mahdollisimman pitkään, sillä jokainen mittaus vie kehitystä eteenpäin. Voit silti lopettaa milloin tahansa ja pyytää tietojesi poistamista vastaamalla tähän viestiin.
+
+Kiitos, että olet mukana!
 
 Terveisin
 AKVERI`
@@ -69,15 +78,22 @@ How to get started:
 1. Open this link on your phone with the same Google account you gave us:
 {linkki}
 2. Accept the invitation to become a tester and install AKVERI from Google Play.
-3. Plug the reader into your car, connect it to the app and run the connection test first. Then run one of the tests the app offers for your car.
+3. Plug the reader into your car, wake the car and connect the reader to the app. AKVERI reads the car's details and offers to save the car.
+4. Start with a light test, such as the quick check, if the app offers it for your car. This lets us first confirm that the reader, the car identification and the data transfer work. Then run other tests.
 
-Please stay in the test for at least 14 days, even if you do not run a test every day. If something does not work, choose Report a problem in the app.
+Every test is valuable to us, including one that fails: it shows us what needs to be improved. We review the data within a few days, and support improves with every version. If not all tests are available for your car yet, support will expand step by step.
+
+If something looks odd, choose Report a problem in the app and attach a screenshot. AKVERI transfers a lot of data from the car, more than many other apps, so not every reader is suitable. The app checks the reader's data transfer before every test.
+
+Please stay in the test for at least 14 days, even if you do not run a test every day. Update AKVERI whenever Google Play offers a new version: every version fixes and extends support.
 
 Testing is free of charge. You need your own OBD reader. We do not refund its cost, even if it does not work with your car or with AKVERI. If you do not have a reader yet, please ask us before you buy one.
 
 Results from the beta stage are for your own use, not for selling a car. A measurement file with identifying details removed is sent from every test to help us develop the app. More information: https://akveri.fi/en/privacy
 
-You can stop testing at any time and ask us to delete your details by replying to this message.
+We hope you will stay with us for as long as possible, as every test moves development forward. You can still stop at any time and ask us to delete your details by replying to this message.
+
+Thank you for taking part!
 
 Best regards,
 AKVERI`
@@ -93,15 +109,22 @@ Så här kommer du i gång:
 1. Öppna länken på telefonen med samma Google-konto som du uppgav:
 {linkki}
 2. Godkänn att du blir testare och installera AKVERI från Google Play.
-3. Anslut läsaren till bilen, koppla den till appen och gör först anslutningstestet. Gör sedan något av de test som appen erbjuder för din bil.
+3. Anslut läsaren till bilen, väck bilen och koppla läsaren till appen. AKVERI läser bilens uppgifter och föreslår att bilen sparas.
+4. Börja med ett lätt test, till exempel snabbkontrollen, om appen erbjuder det för din bil. Då ser vi först att läsaren, identifieringen av bilen och dataöverföringen fungerar. Gör sedan andra test.
 
-Var kvar i testet i minst 14 dagar, även om du inte testar varje dag. Om något inte fungerar väljer du Rapportera ett problem i appen.
+Varje test är värdefullt för oss, även ett som misslyckas: det visar vad som behöver förbättras. Vi går igenom uppgifterna inom några dagar, och stödet blir bättre för varje version. Om alla test ännu inte är tillgängliga för din bil utökas stödet steg för steg.
+
+Om något ser konstigt ut väljer du Rapportera ett problem i appen och bifogar en skärmbild. AKVERI överför mycket data från bilen, mer än många andra appar, så alla läsare passar inte. Appen kontrollerar läsarens dataöverföring före varje mätning.
+
+Var kvar i testet i minst 14 dagar, även om du inte testar varje dag. Uppdatera AKVERI när Google Play erbjuder en ny version: varje version rättar fel och utökar stödet.
 
 Testningen är gratis. Du behöver en egen OBD-läsare. Vi ersätter inte kostnaden för den, även om den inte fungerar med din bil eller med AKVERI. Fråga oss innan du köper en läsare om du inte redan har en.
 
 Resultaten under betafasen är för ditt eget bruk, inte för försäljning av bilen. Från varje test skickas en mätfil utan identifierande uppgifter för utveckling av appen. Mer information: https://akveri.fi/sv/dataskydd
 
-Du kan sluta testa när som helst och be oss radera dina uppgifter genom att svara på det här meddelandet.
+Vi hoppas att du stannar kvar så länge som möjligt, eftersom varje mätning för utvecklingen framåt. Du kan ändå sluta när som helst och be oss radera dina uppgifter genom att svara på det här meddelandet.
+
+Tack för att du är med!
 
 Vänliga hälsningar
 AKVERI`
@@ -147,6 +170,131 @@ Svara på det här meddelandet om detta är i sin ordning. Ange också Google-ko
 Vänliga hälsningar
 AKVERI`
     }
+  }
+};
+
+// Valmiit pohjat hallinnan omiin ja yhteisiin viesteihin. Pohja täyttää viestikentät, ja tekstiä voi muokata ennen
+// lähettämistä. {nimi} täytetään jokaiseen viestiin, {linkki} vain, jos teksti sisältää sen.
+const POHJAT = {
+  malli_ei_viela: {
+    nimi: 'Merkki tuettu, malli ei vielä',
+    fi: { otsikko: 'AKVERI: autosi mallin tuki', teksti: `Hei {nimi},
+
+kiitos ilmoittautumisestasi AKVERIn beta-testaajaksi.
+
+AKVERI tukee jo autosi merkkiä, mutta mallisi tai sen akku ei ole vielä mukana. Lisäämme malleja sitä mukaa, kun saamme niistä tietoa oikeista autoista.
+
+Voit auttaa jo nyt: kun yhdistät lukulaitteen autoosi, AKVERI tallentaa yhteydestä tiedot, joista näemme, mitä autosi ilmoittaa. Mittausta ei tarvitse aloittaa. Tiedoista on poistettu tunnistetiedot.
+
+Ilmoitamme sinulle, kun mallisi tuki on valmis.
+
+Terveisin
+AKVERI` },
+    en: { otsikko: 'AKVERI: support for your car model', teksti: `Hi {nimi},
+
+Thank you for signing up for the AKVERI beta test.
+
+AKVERI already supports your car's make, but your model or its battery is not included yet. We add models as we receive data on them from real cars.
+
+You can already help: when you connect the reader to your car, AKVERI saves details of the connection that show us what your car reports. You do not need to start a test. Identifying details are removed from the data.
+
+We will let you know when support for your model is ready.
+
+Best regards,
+AKVERI` },
+    sv: { otsikko: 'AKVERI: stöd för din bilmodell', teksti: `Hej {nimi},
+
+Tack för din anmälan som betatestare av AKVERI.
+
+AKVERI stöder redan din bils märke, men din modell eller dess batteri är ännu inte med. Vi lägger till modeller i takt med att vi får uppgifter om dem från riktiga bilar.
+
+Du kan redan hjälpa till: när du ansluter läsaren till bilen sparar AKVERI uppgifter om anslutningen som visar vad din bil rapporterar. Du behöver inte starta någon mätning. Identifierande uppgifter tas bort ur datan.
+
+Vi meddelar dig när stödet för din modell är klart.
+
+Vänliga hälsningar
+AKVERI` }
+  },
+  merkki_ei_viela: {
+    nimi: 'Merkki ei vielä tuettu',
+    fi: { otsikko: 'AKVERI: autosi merkin tuki', teksti: `Hei {nimi},
+
+kiitos ilmoittautumisestasi AKVERIn beta-testaajaksi.
+
+AKVERI ei vielä tue autosi merkkiä. Valmistelemme uusia merkkejä, ja ilmoittautumisesi säilyy listallamme. Otamme sinuun yhteyttä, kun autosi tuki on testattavissa.
+
+Terveisin
+AKVERI` },
+    en: { otsikko: 'AKVERI: support for your car make', teksti: `Hi {nimi},
+
+Thank you for signing up for the AKVERI beta test.
+
+AKVERI does not support your car's make yet. We are preparing new makes, and your sign-up stays on our list. We will contact you when support for your car is ready for testing.
+
+Best regards,
+AKVERI` },
+    sv: { otsikko: 'AKVERI: stöd för ditt bilmärke', teksti: `Hej {nimi},
+
+Tack för din anmälan som betatestare av AKVERI.
+
+AKVERI stöder ännu inte din bils märke. Vi förbereder nya märken, och din anmälan finns kvar på vår lista. Vi kontaktar dig när stödet för din bil kan testas.
+
+Vänliga hälsningar
+AKVERI` }
+  },
+  odottaa_paikat: {
+    nimi: 'Testaajapaikat täynnä',
+    fi: { otsikko: 'AKVERI: ilmoittautumisesi on tallessa', teksti: `Hei {nimi},
+
+kiitos ilmoittautumisestasi AKVERIn beta-testaajaksi.
+
+Testaajapaikat ovat tällä hetkellä täynnä. Ilmoittautumisesi on tallessa, ja otamme sinuun yhteyttä, kun voimme ottaa mukaan lisää testaajia.
+
+Terveisin
+AKVERI` },
+    en: { otsikko: 'AKVERI: your sign-up has been saved', teksti: `Hi {nimi},
+
+Thank you for signing up for the AKVERI beta test.
+
+All tester places are taken at the moment. Your sign-up has been saved, and we will contact you when we can take on more testers.
+
+Best regards,
+AKVERI` },
+    sv: { otsikko: 'AKVERI: din anmälan är sparad', teksti: `Hej {nimi},
+
+Tack för din anmälan som betatestare av AKVERI.
+
+Alla testarplatser är fyllda just nu. Din anmälan är sparad, och vi kontaktar dig när vi kan ta med fler testare.
+
+Vänliga hälsningar
+AKVERI` }
+  },
+  odottaa_kasittely: {
+    nimi: 'Käsittely kestää',
+    fi: { otsikko: 'AKVERI: käsittelemme ilmoittautumistasi', teksti: `Hei {nimi},
+
+kiitos ilmoittautumisestasi AKVERIn beta-testaajaksi.
+
+Käsittelemme ilmoittautumisia järjestyksessä, ja se vie hetken. Ilmoittautumisesi on tallessa, ja saat liittymisohjeet heti, kun on sinun vuorosi.
+
+Terveisin
+AKVERI` },
+    en: { otsikko: 'AKVERI: we are processing your sign-up', teksti: `Hi {nimi},
+
+Thank you for signing up for the AKVERI beta test.
+
+We process sign-ups in order, and it takes a little while. Your sign-up has been saved, and you will receive the joining instructions as soon as it is your turn.
+
+Best regards,
+AKVERI` },
+    sv: { otsikko: 'AKVERI: vi behandlar din anmälan', teksti: `Hej {nimi},
+
+Tack för din anmälan som betatestare av AKVERI.
+
+Vi behandlar anmälningarna i tur och ordning, och det tar en stund. Din anmälan är sparad, och du får anvisningarna för att gå med så snart det är din tur.
+
+Vänliga hälsningar
+AKVERI` }
   }
 };
 
@@ -221,25 +369,27 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     return { siirretty: n };
   }
 
-  const kopioitavissa = (x) => x.tila !== 'lopettanut' && !!x.googleTili && !!x.googleTieto;
+  const kopioitavissa = (x) => x.tila !== 'lopettanut' && x.tila !== 'odottaa' && !!x.googleTili && !!x.googleTieto;
   function maarat() {
     const r = Object.values(kaikki());
     return {
-      kaikki: r.length, uusia: r.filter(x => x.tila === 'uusi').length, kutsuttuja: r.filter(x => x.tila === 'kutsuttu').length, lopettaneita: r.filter(x => x.tila === 'lopettanut').length,
+      kaikki: r.length, uusia: r.filter(x => x.tila === 'uusi').length, odottamassa: r.filter(x => x.tila === 'odottaa').length, kutsuttuja: r.filter(x => x.tila === 'kutsuttu').length, lopettaneita: r.filter(x => x.tila === 'lopettanut').length,
       kopioimatta: r.filter(x => kopioitavissa(x) && !x.kopioitu).length, ohjeOdottaa: r.filter(x => x.tila === 'uusi' && x.kopioitu).length,
       lupaPuuttuu: r.filter(x => x.tila !== 'lopettanut' && !x.googleTieto).length, viesteissa: vanhatViestit().length
     };
   }
   function lista() {
-    const jarjestys = { uusi: 0, kutsuttu: 1, lopettanut: 2 };
+    const jarjestys = { uusi: 0, odottaa: 1, kutsuttu: 2, lopettanut: 3 };
     return { testaajat: Object.entries(kaikki()).map(([id, x]) => ({ id, ...x })).sort((a, b) => jarjestys[a.tila] - jarjestys[b.tila] || b.aika.localeCompare(a.aika)),
-      maarat: maarat(), linkki: asetukset().betaLinkki || '', postiKaytossa: !!(postitus && postitus.kaytossa()), viestipohjat: viestipohjat() };
+      maarat: maarat(), linkki: asetukset().betaLinkki || '', postiKaytossa: !!(postitus && postitus.kaytossa()), viestipohjat: viestipohjat(),
+      pohjat: POHJAT, aiemmatViestit: !!(asetukset().betaViestitAiemmat && Object.keys(asetukset().betaViestitAiemmat).length) };
   }
 
   // Google-tilit Play Consoleen. uudet: vain ne, joita ei ole vielä kopioitu (lisätään luetteloon käsin). kaikki: koko luettelo,
   // koska CSV-tiedosto korvaa Play Consolessa aiemmin lisätyt osoitteet.
-  function googleTilit(vain) {
-    return Object.entries(kaikki()).filter(([, x]) => kopioitavissa(x) && (vain !== 'uudet' || !x.kopioitu))
+  function googleTilit(vain, idt) {
+    const valitut = idt ? new Set(String(idt).split(',').filter(Boolean)) : null;
+    return Object.entries(kaikki()).filter(([id, x]) => kopioitavissa(x) && (vain !== 'uudet' || !x.kopioitu) && (!valitut || valitut.has(id)))
       .sort((a, b) => a[1].aika.localeCompare(b[1].aika)).map(([id, x]) => ({ id, googleTili: x.googleTili }));
   }
   function merkitseKopioiduiksi(idt) {
@@ -262,6 +412,12 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
       x.tila = body.tila;
     }
     if (body.googleTieto !== undefined) x.googleTieto = body.googleTieto === true;
+    if (body.kieli !== undefined) {
+      if (!KIELET.includes(body.kieli)) throw new Virhe('Tuntematon kieli.');
+      x.kieli = body.kieli;
+    }
+    // Play Consoleen lisäämisen merkinnän voi poistaa käsin (osoite poistettu luettelosta tai lisäys ei onnistunut)
+    if (body.kopioitu === false) x.kopioitu = null;
     if (body.googleTili !== undefined) {
       const g = yksiRivi(puhdista(body.googleTili, 160)).trim().toLowerCase();
       if (!SAHKOPOSTI.test(g)) throw new Virhe('Tarkista Google-tilin sähköpostiosoite.');
@@ -304,6 +460,17 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     varasto.tallenna('asetukset');
     return viestipohjat();
   }
+  // Versio 1.0.19: väliaikainen yhdistetty ohjeviesti (versiolle 1.0.18 hallinnassa muokattu) korvataan kerran uudella
+  // oletusohjeella, jossa auton lisäys tapahtuu yhdistettäessä. Myöhemmin muokatut tekstit säilyvät.
+  function paivitaOletusviestit() {
+    const a = asetukset();
+    if (a.betaViestitVersio >= 19) return false;
+    a.betaViestitVersio = 19;
+    const oli = !!(a.betaViestit && Object.keys(a.betaViestit).length);
+    if (oli) { a.betaViestitAiemmat = a.betaViestit; a.betaViestit = {}; }
+    varasto.tallenna('asetukset');
+    return oli;
+  }
   // Korvaus funktiolla: nimessä oleva $-merkki ei saa muuttaa viestiä.
   const tayta = (s, x, linkki) => s.replace(/\{nimi\}/g, () => x.nimi).replace(/\{linkki\}/g, () => linkki);
 
@@ -333,6 +500,61 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     } finally { lahetyksessa.delete(id); }
   }
 
+  // Oma tai yhteinen viesti valituille testaajille. Jokainen saa oman viestinsä omalla kielellään (kukaan ei näe toisten
+  // osoitteita). Lähetys estetään, jos jonkun vastaanottajan kielellä ei ole tekstiä. Yhteiseen viestiin ei oteta
+  // lopettaneita; yksittäinen viesti voidaan lähettää kenelle tahansa (esimerkiksi vahvistus tietojen poistosta).
+  function tarkistaViestit(viestit, kielet) {
+    const v = {};
+    for (const k of kielet) {
+      const x = (viestit || {})[k] || {};
+      const otsikko = yksiRivi(puhdista(x.otsikko, 150)).trim(), teksti = puhdista(x.teksti, 5000).replace(/\r\n?/g, '\n').trim();
+      if (!otsikko || !teksti) throw new Virhe(`Viestistä puuttuu ${KIELINIMET[k]} otsikko tai teksti, ja vastaanottajissa on ${KIELINIMET[k]} kielen valinneita.`);
+      v[k] = { otsikko, teksti };
+    }
+    return v;
+  }
+  function vastaanottajat(idt) {
+    const lista = (Array.isArray(idt) ? idt : []).slice(0, ENINTAAN).map(String);
+    if (!lista.length) throw new Virhe('Valitse vähintään yksi testaaja.');
+    const yksi = lista.length === 1;
+    return lista.map(id => ({ id, x: hae(id) })).filter(({ x }) => yksi || x.tila !== 'lopettanut');
+  }
+  function viestinEsikatselu(idt) {
+    const r = vastaanottajat(idt);
+    const kielittain = {};
+    for (const { x } of r) kielittain[x.kieli || 'fi'] = (kielittain[x.kieli || 'fi'] || 0) + 1;
+    return { vastaanottajia: r.length, kielittain };
+  }
+  async function lahetaViesti(body) {
+    if (!postitus || !postitus.kaytossa()) throw new Virhe('Sähköpostia ei ole asetettu. Aseta se kohdassa Sivusto ja ehdot → Sähköposti.', 409);
+    const linkki = asetukset().betaLinkki || '';
+    if (body.testi === true) {
+      // Testiviesti omaan osoitteeseen jokaisella kielellä, jolla tekstiä on
+      const kielet = KIELET.filter(k => body.viestit && body.viestit[k] && String(body.viestit[k].teksti || '').trim());
+      if (!kielet.length) throw new Virhe('Kirjoita viesti ennen testilähetystä.');
+      const v = tarkistaViestit(body.viestit, kielet);
+      const esim = { nimi: 'Testi' };
+      for (const k of kielet) await postitus.omaanOsoitteeseen('[Testi] ' + tayta(v[k].otsikko, esim, linkki), tayta(v[k].teksti, esim, linkki));
+      return { testi: kielet.length };
+    }
+    const r = vastaanottajat(body.idt);
+    if (!r.length) throw new Virhe('Valituista testaajista kaikki ovat lopettaneet, joten viestiä ei lähetetä.', 409);
+    const v = tarkistaViestit(body.viestit, [...new Set(r.map(({ x }) => x.kieli || 'fi'))]);
+    if (Object.values(v).some(m => /\{linkki\}/.test(m.teksti)) && !linkki) throw new Virhe('Tekstissä on {linkki}, mutta liittymislinkkiä ei ole tallennettu.', 409);
+    let lahetetty = 0;
+    const virheet = [];
+    for (const { id, x } of r) {
+      const m = v[x.kieli || 'fi'];
+      try {
+        await postitus.omaViesti(x.sahkoposti, tayta(m.otsikko, x, linkki), tayta(m.teksti, x, linkki));
+        if (kaikki()[id] === x) { x.viimeisinViesti = aikaleima(); x.viimeisinOtsikko = m.otsikko; }
+        lahetetty++;
+      } catch (e) { virheet.push(`${x.sahkoposti}: ${e.message}`); }
+    }
+    tallenna();
+    return { lahetetty, virheet };
+  }
+
   function tarkistaLinkki(s) {
     const l = puhdista(s, 300);
     if (l && !LIITTYMISLINKKI.test(l)) throw new Virhe('Liittymislinkki on muotoa https://play.google.com/apps/testing/fi.akveri.app. Kopioi se Play Consolesta.');
@@ -360,7 +582,7 @@ function luoTestaajat({ varasto, nyt = () => Date.now(), postitus }) {
     return n;
   }
 
-  return { ilmoittaudu, siirraViesteista, lista, maarat, googleTilit, merkitseKopioiduiksi, muokkaa, poista, paataTestaus, viestipohjat, tallennaViestipohja, laheta, tarkistaLinkki, osoitteella, poistaOsoitteella, siivoa };
+  return { ilmoittaudu, siirraViesteista, lista, maarat, googleTilit, merkitseKopioiduiksi, muokkaa, poista, paataTestaus, viestipohjat, tallennaViestipohja, laheta, lahetaViesti, viestinEsikatselu, paivitaOletusviestit, tarkistaLinkki, osoitteella, poistaOsoitteella, siivoa };
 }
 
-module.exports = { luoTestaajat, googleTiliTekstista, VIESTIT, VIRHEET, BETA_AIHE };
+module.exports = { luoTestaajat, googleTiliTekstista, VIESTIT, POHJAT, VIRHEET, BETA_AIHE };

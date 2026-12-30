@@ -119,7 +119,33 @@
           <p class="paivays" id="bt-eteneminen" role="status"></p></li>
       </ol>
     </div>
-    <div id="testaajalista" class="kortit"></div>
+    <div class="kortti">
+      <h2>Testaajat</h2>
+      <div class="bt-suodatus">
+        <label for="bt-suodatin">Näytä</label>
+        <select id="bt-suodatin"><option value="aktiiviset">Mukana olevat</option><option value="uusi">Uudet</option><option value="odottaa">Odottavat</option><option value="kutsuttu">Kutsutut</option><option value="lopettanut">Lopettaneet</option><option value="kaikki">Kaikki</option></select>
+        <label for="bt-haku">Hae</label><input id="bt-haku" placeholder="Nimi, auto, lukulaite tai osoite">
+      </div>
+      <div class="bt-valinnat"><label class="valinta-rivi"><input type="checkbox" id="bt-kaikki"> Valitse kaikki näkyvät</label> <span id="bt-valittu" class="paivays"></span></div>
+      <div class="toimintorivi" id="bt-toiminnot">
+        <button class="nappi pieni" type="button" id="bt-viesti-valituille">Viesti valituille</button>
+        <button class="nappi pieni toissijainen" type="button" id="bt-play-valitut">Kopioi valittujen Google-tilit</button>
+        <button class="nappi pieni toissijainen" type="button" id="bt-odottamaan">Siirrä odottamaan</button>
+        <button class="nappi pieni toissijainen" type="button" id="bt-palauta">Palauta uusiksi</button>
+      </div>
+      <p class="paivays">Odottavia testaajia ei viedä Play Consoleen, mutta he pysyvät listalla, ja heille voi lähettää viestejä. Avaa testaajan tiedot nimestä.</p>
+      <div id="testaajalista" class="bt-rivit"></div>
+    </div>
+    <div class="kortti piilossa" id="bt-viestikortti">
+      <h2>Viesti testaajille</h2>
+      <p id="bt-viesti-vastaanottajat"></p>
+      <label for="bt-pohja">Pohja</label>
+      <select id="bt-pohja"><option value="">Tyhjä viesti</option><option value="ohje">Ohjeviesti (liittymislinkki)</option></select>
+      <div class="bt-kielet" id="bt-viesti-kielet"></div>
+      <p class="paivays">{nimi} täytetään jokaiseen viestiin automaattisesti, {linkki} vain jos se on tekstissä. Jokainen saa oman viestinsä omalla kielellään, joten kukaan ei näe toisten osoitteita.</p>
+      <p><button class="nappi" type="button" id="bt-viesti-laheta">Lähetä</button> <button class="nappi toissijainen" type="button" id="bt-viesti-testi">Lähetä testi itselleni</button> <button class="nappi toissijainen" type="button" id="bt-viesti-sulje">Sulje</button></p>
+      <p class="paivays" id="bt-viesti-eteneminen" role="status"></p>
+    </div>
     <details class="kortti"><summary>Liittymislinkki ja viestin teksti</summary>
       <form id="bt-linkkilomake"><label for="bt-linkki">Google Playn liittymislinkki</label><input id="bt-linkki" placeholder="https://play.google.com/apps/testing/fi.akveri.app">
         <p class="paivays">Kopioi linkki Play Consolesta: Testaus → Suljettu testaus → Testaajat → Miten testaajat liittyvät testiin. Linkki on käytettävissä vasta, kun Google on hyväksynyt testijulkaisun.</p>

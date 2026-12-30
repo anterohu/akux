@@ -49,8 +49,8 @@ def check_hk_decoding(car):
         src.set_mode("park")
         app.connect("demo", sim=src)
         # MG ilmoittaa kennojännitteet lohkoittain: lohkon matalin ja korkein kenno (kaksi arvoa lohkoa kohden)
-        mg = src.platform == "mg"
-        n_arvot = 2 * src.g["lohkot"] if mg else src.n
+        mg = src.platform in ("mg", "byd")
+        n_arvot = _n_arvot(src)
         assert wait_until(lambda: app.decoder.state.brick_count == n_arvot and
                           len(app.decoder.state.bricks) == n_arvot and app.decoder.state.odometer_km, 20)
         st = app.decoder.state
@@ -58,7 +58,7 @@ def check_hk_decoding(car):
             soc_true = sum(src._cell_socs()) / src.n * 100
             vs = src._volts(src.current)
             if mg:
-                L = src.g["lohkot"]
+                L = _lohkot(src)
                 osat = [vs[round(k * src.n / L):round((k + 1) * src.n / L)] for k in range(L)]
                 odotetut = [x for o in osat for x in (min(o), max(o))]
             else:
@@ -150,9 +150,16 @@ def _vid(app):
     return v["id"] if v else app.storage.add_vehicle({"vin": st.vin, "nimi": "Testiauto", "rekisteri": "ABC-123"})
 
 
+def _lohkot(src):
+    """Lohkojen määrä simuloidussa autossa (MG ja BYD ilmoittavat kennojännitteet lohkoittain)."""
+    p = getattr(src, "platform", "")
+    return src.g["lohkot"] if p == "mg" else (src.LOHKOT if p == "byd" else 0)
+
+
 def _n_arvot(src):
-    """Kennojännitearvojen määrä: MG ilmoittaa lohkon matalimman ja korkeimman kennon (kaksi arvoa lohkoa kohden)."""
-    return 2 * src.g["lohkot"] if getattr(src, "platform", "") == "mg" else src.n
+    """Kennojännitearvojen määrä: MG ja BYD ilmoittavat lohkon matalimman ja korkeimman kennon (kaksi arvoa lohkoa
+    kohden)."""
+    return 2 * _lohkot(src) if _lohkot(src) else src.n
 
 
 def _connect(app, src):
@@ -336,9 +343,9 @@ def run_types(car, tmp):
     print(f"   kuormitus: resistanssi {k['r_akku_mohm']:.1f} mΩ, todellinen {true_r:.1f} mΩ, "
           f"poikkeava ryhmä {k['r_max_nro']} (asetettu {bad})")
     odotettu = bad
-    if getattr(src, "platform", "") == "mg":
-        # MG: suurimman resistanssin kenno näkyy lohkonsa matalimpana kennona (arvo 2 × lohko − 1)
-        L, i = src.g["lohkot"], bad - 1
+    if _lohkot(src):
+        # MG ja BYD: suurimman resistanssin kenno näkyy lohkonsa matalimpana kennona (arvo 2 × lohko − 1)
+        L, i = _lohkot(src), bad - 1
         lohko = next(j for j in range(L) if round(j * src.n / L) <= i < round((j + 1) * src.n / L)) + 1
         odotettu = 2 * lohko - 1
     assert k["r_max_nro"] == odotettu, (k["r_max_nro"], odotettu)

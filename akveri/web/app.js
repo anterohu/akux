@@ -27,7 +27,7 @@ const MALLIRYHMAT = [
   ["Volkswagen-konserni (MEB)", m => m.alusta === "meb"],
   ["MG", m => m.merkki === "MG"],
 ];
-const MERKIT = ["Tesla", "Hyundai", "Kia", "Genesis", "Nissan", "Volkswagen", "Škoda", "Audi", "Cupra", "MG", "Peugeot", "Opel", "Citroën", "DS"];
+const MERKIT = ["Tesla", "Hyundai", "Kia", "Genesis", "Nissan", "Volkswagen", "Škoda", "Audi", "Cupra", "MG", "Peugeot", "Opel", "Citroën", "DS", "BYD"];
 const merkki = m => (m && m.merkki) || "Tesla";
 // Mallivalikon sisältö merkin mukaan; Teslan mallit ryhmitellään mallisarjoittain
 function malliOptions(mallit, brand, selected) {
@@ -518,6 +518,7 @@ views.yleiskuva = {
                 <option value="q4-77">Audi Q4 e-tron 77 kWh</option><option value="born-58">Cupra Born 58 kWh</option></optgroup>
               <optgroup label="MG"><option value="mg4-64">MG4 Electric 64 kWh</option><option value="mgzs-44">MG ZS EV 44,5 kWh</option></optgroup>
               <optgroup label="Peugeot, Opel, Citroën ja DS"><option value="e208-50">Peugeot e-208 50 kWh</option></optgroup>
+              <optgroup label="BYD"><option value="atto3-60">BYD Atto 3 60,48 kWh</option></optgroup>
             </select></label>
             <div class="row"><button class="btn primary" id="bDemo">Käynnistä esittelytila</button>
               <button class="btn" id="bEx">Esimerkkiraportit</button></div>`;
@@ -926,6 +927,7 @@ views.mittaus = {
       </div>
       <div class="card">
         <h2>2. Valitse mittaus</h2>
+        <div id="mEi" class="notice" style="display:none"></div>
         ${TESTIRYHMAT(s).map(([g, items]) => [g, items.filter(([k]) => !(S.live && (S.live.ei_testit || []).includes(k)))]).filter(([, items]) => items.length).map(([g, items]) => `<h3 class="grp">${g}</h3><div class="choice">${items.map(([k, txt, d]) =>
           `<button data-t="${k}"><div class="ttl">${tyyppi(k)}</div><div class="small muted">${esc(txt)}</div><div class="dur">${esc(d)}<span data-hinta="${k}"></span></div></button>`).join("")}</div>`).join("")}
       </div>
@@ -952,6 +954,14 @@ views.mittaus = {
     const rajaa = () => {
       const v = vs[$("#mVeh").value] || {};
       const ei = new Set([...(v.ei_testit || []), ...((S && S.live && S.live.ei_testit) || [])]);
+      // Piilotetuista testeistä kerrotaan syy: auton akunhallinnan tieto ei riitä niihin, joten kunto mitataan toisella testillä
+      const syyt = { ...(v.ei_testit_syyt || {}), ...((S && S.live && S.live.ei_testit_syyt) || {}) };
+      const mEi = $("#mEi", b);
+      if (mEi) {
+        const rivit = [...ei].filter(k => syyt[k]).map(k => `<li><b>${esc(tyyppi(k))}:</b> ${esc(tr(syyt[k]))}</li>`);
+        mEi.innerHTML = rivit.length ? `<b>Kaikkia testejä ei tehdä tälle autolle.</b><ul class="small" style="margin:6px 0 0 18px;padding:0">${rivit.join("")}</ul>` : "";
+        mEi.style.display = rivit.length ? "" : "none";
+      }
       $$(".choice button[data-t]", b).forEach(x => {
         const pois = ei.has(x.dataset.t);
         x.style.display = pois ? "none" : "";
@@ -1018,6 +1028,7 @@ views.mittaus = {
       </div>`;
     $("#qSave").onclick = () => {
       const body = form($("#qForm"));
+      if (!String(body.nimi || "").trim() && m) body.nimi = m.nimi;   // nimeksi malli, jos nimeä ei annettu
       act(() => api("/api/ajoneuvot", { method: "POST", body }), "Tallennettu").then(() => {
         if (g !== reittiNro) return;
         this.mode = "new";

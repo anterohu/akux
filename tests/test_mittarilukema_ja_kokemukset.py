@@ -54,6 +54,35 @@ def test_kokemus_ei_sisalla_tunnisteita():
     assert k["kunto_saatu"] is False and k["sovitin"] == "OBDLink EX" and k["alusta"] == "meb"
 
 
+def test_yhteyskokemus_kun_yhteys_suljetaan_ilman_mittausta():
+    """Versio 1.0.19: yhteydestä, jossa mittausta ei aloitettu, tallennetaan kokemus (kerran). Mittaus tai estetty
+    aloitus kirjaa oman kokemuksensa, jolloin yhteyskokemusta ei tallenneta erikseen."""
+    from akveri import kokemukset
+    from akveri.app import App
+    with _tf.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        app = App(tmp)
+        src = _sim("kona-64", soc=0.6, accel=20)
+        _connect(app, src)
+        src.simulated = False                      # kuin oikea auto
+        kansio = Path(tmp) / "kokemukset"
+        app.disconnect()
+        tiedostot = sorted(kansio.glob("*.json"))
+        assert len(tiedostot) == 1
+        k = json.loads(tiedostot[0].read_text(encoding="utf-8"))
+        assert k["tila"] == "yhteys" and k["alusta"] == "hkmc" and k["kyselyt"] and k["kennoryhmat_autosta"] == 98
+        assert k["vin_alku"] and len(k["vin_alku"]) == 8
+        app.disconnect()                           # toinen katkaisu ei kirjaa uutta
+        assert len(list(kansio.glob("*.json"))) == 1
+        # Estetty aloitus kirjaa oman kokemuksensa: katkaistaessa ei erillistä yhteyskokemusta
+        src2 = _sim("kona-64", soc=0.6, accel=20)
+        _connect(app, src2)
+        src2.simulated = False
+        kokemukset.tallenna(app, "estetty", "pikatarkastus")
+        app.disconnect()
+        tilat = sorted(json.loads(p.read_text(encoding="utf-8"))["tila"] for p in kansio.glob("*.json"))
+        assert tilat == ["estetty", "yhteys"], tilat
+
+
 def test_ongelmailmoitus_lahtee_palveluun_mittaustiedoston_kanssa():
     """Ilmoita ongelmasta: kuvaus, sähköposti ja valinnainen mittaustiedosto lähtevät akveri.fi-palveluun."""
     import base64

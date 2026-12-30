@@ -297,4 +297,24 @@ tr.himmea td { opacity: .55; }
 ol.vaiheet { margin: 12px 0 0; padding-left: 22px; }
 ol.vaiheet > li { margin-bottom: 14px; }
 @media (max-width: 520px) { .asiakas dl.tiedot { grid-template-columns: 1fr; gap: 0; } .asiakas dl.tiedot dd { margin-bottom: 8px; } }
+/* Beta-testaajat: tiivis rivilista, valinnat ja viestit */
+.bt-suodatus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.bt-suodatus input { flex: 1 1 200px; min-width: 0; }
+.bt-valinnat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; }
+#bt-toiminnot { margin: 8px 0 4px; }
+.bt-rivit { margin-top: 10px; border-top: 1px solid var(--line); }
+.bt-rivi { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.bt-rivi.himmea { opacity: .65; }
+.bt-rivi-paa { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 4px 12px; align-items: center; }
+.bt-rivi-paa > * { min-width: 0; overflow-wrap: anywhere; }
+.bt-rivi-paa button.linkki { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.bt-rivi .kortti { margin: 8px 0 4px; }
+.bt-kielet { display: grid; gap: 12px; margin-top: 10px; }
+.bt-kielet fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
+.bt-kielet legend { font-weight: 600; padding: 0 4px; }
+@media (max-width: 640px) {
+  .bt-rivi-paa { grid-template-columns: auto 1fr auto; }
+  .bt-rivi-paa > span:last-child { grid-column: 3; grid-row: 1; white-space: nowrap; }
+  .bt-rivi-paa .bt-auto, .bt-rivi-paa .bt-lukulaite { grid-column: 2 / 4; font-size: 14px; color: var(--muted); }
+}
 #ilmoitus.nakyy { position: sticky; top: 8px; z-index: 4; }

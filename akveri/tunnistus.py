@@ -27,6 +27,7 @@ K_ARIYA = _T + 8         # Nissan Ariya
 K_VIN11 = _T + 9         # valmistenumero, 11-bittinen yleiskysely
 K_VIN29 = _T + 10        # valmistenumero, 29-bittinen yleiskysely
 K_ECMP = _T + 11         # Stellantis e-CMP (Peugeot, Opel, Citroën, DS)
+K_BYD = _T + 12          # BYD e-Platform 3.0
 
 KOKEILUT = [
     ("7E4", "220101", K_HK22), ("7E4", "2101", K_HK21), ("7E4", "22010A", K_EGMP),
@@ -35,10 +36,11 @@ KOKEILUT = [
     ("781", "22B042", K_MG_ZS1), ("7E5", "22B042", K_MG_7E5),
     ("18DADBF1", "229006", K_ARIYA),
     ("6B4", "22D815", K_ECMP),
+    ("7E7", "220008", K_BYD),
     ("7DF", "0902", K_VIN11), ("18DB33F1", "0902", K_VIN29),
 ]
 RX = {"7E4": "7EC", "79B": "7BB", "17FC007B": "17FE007B", "781": "789", "7E5": "7ED", "18DADBF1": "18DAF1DB",
-      "6B4": "694", "7DF": None, "18DB33F1": None}
+      "6B4": "694", "7E7": "7EF", "7DF": None, "18DB33F1": None}
 # Kartoituskyselyt, joihin vastaaminen kertoo tukemattoman alustan: vastaus tallennetaan kehitysaineistoon.
 # Uusi kartoituskysely lisätään tähän, kun alustan tukea valmistellaan (e-CMP oli tällainen versioon 1.0.19 asti).
 TUKEMATTOMAT: dict = {}
@@ -79,6 +81,10 @@ def paattele(vastanneet: set, vin_txt: str | None) -> dict:
     elif merkki == "MG":
         # MG4:n akunhallinta vastaa vain yleiskyselyyn: muiden MG-osoitteiden vaiettua alusta on MG4
         alusta, ryhmat = "mg", {"mg4"}
+    elif K_BYD in vastanneet and merkki in (None, "BYD"):
+        # 7E7 on monen merkin ohjainlaitteen osoite: BYD:ksi tulkitaan vain viimeisenä, kun mikään muu alusta ei
+        # vastannut eikä valmistenumero kerro muuta merkkiä
+        alusta, ryhmat = "byd", {"byd"}
     tukematon = None
     if not alusta:
         tukematon = next((nimi for k, nimi in TUKEMATTOMAT.items() if k in vastanneet), None)

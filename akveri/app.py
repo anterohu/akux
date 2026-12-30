@@ -249,6 +249,7 @@ class App:
             self._configure_platform(getattr(src, "malli_id", None))
             self.source = src
             src.start(self._on_frame)
+            self._yhteys_kirjattu = False
             return src
 
     @staticmethod
@@ -469,7 +470,7 @@ class App:
         Oikeissa autoissa (Ioniq 38, ID.3, Model 3) laskettu määrä on 0,4 kennon tarkkuudella oikea. MG ilmoittaa vain
         lohkojen ääriarvot, joten sille määrää ei lasketa."""
         st = self.decoder.state
-        if not pm or getattr(pm, "PLATFORM", None) == "mg" or not kennot or not st.pack_v:
+        if not pm or getattr(pm, "LOHKOITTAIN", False) or not kennot or not st.pack_v:
             return None
         if st.pack_i is None or abs(st.pack_i) > 3.0:
             return None
@@ -628,8 +629,26 @@ class App:
         if pm:
             self.decoder.configure(pm.PLATFORM, **pm.decoder_opts(model))
 
+    def _kirjaa_yhteys(self):
+        """Yhteyskokemus kehitysaineistoon, kun yhteys suljetaan ilman mittausta (myös silloin, kun auto ei vastannut
+        lainkaan): mihin kyselyihin auto vastasi, kennot sekä lukulaite ja tiedonsiirron laatu. Samat tunnisteiden
+        poistot kuin muissa kokemuksissa (kokemukset.kokoa)."""
+        src = self.source
+        if not src or src.simulated or getattr(self, "_yhteys_kirjattu", True) or self.recorder.active:
+            return
+        self._yhteys_kirjattu = True
+        try:
+            from . import kokemukset  # noqa: PLC0415
+            vin = self.decoder.state.vin
+            v = self.storage.find_vehicle_by_vin(vin) if vin else None
+            syy = "" if (self.decoder.state.pack_v or self.decoder.state.vin) else (src.error or "Auto ei vastannut.")
+            kokemukset.tallenna(self, "yhteys", "", (v or {}).get("id"), syy=syy)
+        except Exception:  # noqa: BLE001
+            pass
+
     def disconnect(self):
         with self.lock:
+            self._kirjaa_yhteys()
             if self.recorder.active:
                 if self.recorder.can_pause():
                     self.recorder.pause("Yhteys autoon katkaistiin")

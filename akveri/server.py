@@ -491,6 +491,7 @@ class Api:
             # Testit, jotka eivät anna todellista tulosta tämän mallin alustalla (piilotetaan mittausvalinnasta)
             pm = polled.module(m.get("alusta")) if m else None
             v["ei_testit"] = sorted((getattr(pm, "EI_TESTIT", {}) or {}).keys()) if pm else []
+            v["ei_testit_syyt"] = dict(getattr(pm, "EI_TESTIT", {}) or {}) if pm else {}
             out.append(v)
         return {"ajoneuvot": out}
 

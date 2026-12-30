@@ -4,7 +4,7 @@ Versio 1.0.18. Raportti on koottu suoraan ohjelman mallipohjista ja alustojen ti
 
 **Tuki:** *varmistettu* = toiminta todennettu oikeilla autoilla. *Kokeellinen* = tuki perustuu lähteisiin ja simulointiin; mittaukset merkitään raporttiin ja tarkistussivulle kokeelliseksi, kunnes oikeita mittauksia on riittävästi. **Kennot:** *autosta* = kennomäärä luetaan autosta, koska luotettavaa lähdettä ei ole; määrä tarkistetaan myös akun jännitteestä.
 
-Mallipohjia yhteensä 107: varmistettuja 13, kokeellisia 94.
+Mallipohjia yhteensä 120: varmistettuja 13, kokeellisia 107.
 
 ## 1. Mallit merkeittäin
 
@@ -185,6 +185,24 @@ Mallipohjia yhteensä 107: varmistettuja 13, kokeellisia 94.
 | DS DS 3 E-Tense 50 kWh | 2019–2023 | 50 kWh (käytettävissä 46 kWh) | NMC | 108 | kokeellinen |
 | DS DS 3 E-Tense 54 kWh | 2023–2027 | 54 kWh (käytettävissä 51 kWh) | NMC | autosta | kokeellinen |
 
+### BYD
+
+| Malli | Vuosimallit | Akku | Kemia | Sarjakennot | Tuki |
+|---|---|---|---|---|---|
+| BYD Atto 2 45,12 kWh | 2024–2027 | 45,12 kWh | LFP | autosta | kokeellinen |
+| BYD Atto 2 64,8 kWh | 2025–2027 | 67 kWh (käytettävissä 64,8 kWh) | LFP | 112 | kokeellinen |
+| BYD Atto 3 49,92 kWh | 2022–2025 | 49,92 kWh | LFP | autosta | kokeellinen |
+| BYD Atto 3 60,48 kWh | 2022–2025 | 60,48 kWh | LFP | 126 | kokeellinen |
+| BYD Atto 3 EVO 74,8 kWh | 2026–2027 | 74,8 kWh | LFP | 156 | kokeellinen |
+| BYD Dolphin 44,9 kWh | 2023–2027 | 46 kWh (käytettävissä 44,9 kWh) | LFP | 104 | kokeellinen |
+| BYD Dolphin 60,48 kWh | 2023–2027 | 60,48 kWh | LFP | autosta | kokeellinen |
+| BYD Dolphin Surf 30 kWh | 2025–2027 | 30 kWh | LFP | autosta | kokeellinen |
+| BYD Dolphin Surf 43,2 kWh | 2025–2027 | 43,2 kWh | LFP | autosta | kokeellinen |
+| BYD Seal 82,56 kWh | 2023–2027 | 84 kWh (käytettävissä 82,56 kWh) | LFP | 172 | kokeellinen |
+| BYD Seal U 71,8 kWh | 2024–2027 | 73 kWh (käytettävissä 71,8 kWh) | LFP | 132 | kokeellinen |
+| BYD Seal U 87 kWh | 2024–2027 | 87 kWh | LFP | autosta | kokeellinen |
+| BYD Sealion 7 82,5 kWh | 2025–2027 | 84 kWh (käytettävissä 82,5 kWh) | LFP | 172 | kokeellinen |
+
 ## 2. Alustat: lukutapa, testit ja rajoitukset
 
 ### Tesla (kaikki mallit)
@@ -255,6 +273,18 @@ Mallipohjia yhteensä 107: varmistettuja 13, kokeellisia 94.
 - **Itsepurkaustesti:** seisonta vähintään 12 tuntia (1 mV:n portaat).
 - **Ei elinkaaren energialaskureita:** kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana; tauko hylkää tuloksen.
 - **Erityistä:** virran suunta päätellään varaustilan muutoksesta; kuntoarvio voi olla yli 100 % (raportissa enintään 100 %); kaikki kennot tulevat yhdellä pitkällä vastauksella, joten lukulaitteen on tuettava pitkiä vastauksia.
+
+### BYD e-Platform 3.0
+
+- **Merkit:** BYD; mallipohjia 13.
+- **Lukutapa:** kyselyt akunhallinnalle (auto vastaa vain käynnistettynä tai latauksessa). Akunhallinta ilmoittaa kennojännitteet lohkoittain: kunkin lohkon matalimman ja korkeimman kennon jännitteen 1 mV:n tarkkuudella.
+- **Kennojännitteiden tarkkuus:** 1 mV.
+- **Mahdolliset testit:** Ajotesti, Kuormitustesti, Kapasiteettimittaus, Täysi akkutesti, Pikalataustesti.
+- **Ei tehdä – Itsepurkaustesti:** Itsepurkaustestiä ei tehdä BYD:lle: akunhallinta ilmoittaa kennojännitteet vain lohkoittain, joten yksittäisen kennon itsepurkausta ei voi erottaa.
+- **Ei tehdä – Pikatarkastus:** Pikatarkastusta ei tehdä BYD:lle: akunhallinnan kapasiteettiarvion merkitystä ei ole vielä varmistettu. Akun kunto mitataan kapasiteettimittauksella tai ajotestillä.
+- **Ei tehdä – Pika-ajotesti:** Pika-ajotestiä ei tehdä BYD:lle: 20 %:n varauksen laskusta mitattu kapasiteetti ei ole raportin tarkkuusvaatimuksen mukainen, eikä akunhallinnan kapasiteettiarviota voi käyttää vertailuun. Valitse ajotesti tai kapasiteettimittaus.
+- **Ei elinkaaren energialaskureita:** kapasiteettimittausta ei voi tallentaa tauolle latauksen aikana; tauko hylkää tuloksen.
+- **Erityistä:** arvot pienessä tavujärjestyksessä; jännite 1 V:n ja varaustila 0,01 %:n tarkkuudella; kennot lohkoittain (lohkojen määrä luetaan autosta); akunhallinnan kapasiteettiarvio (Ah) tallennetaan kehitysaineistoon, mutta sitä ei käytetä kuntona; virran suunta varmistetaan varaustilan muutoksesta. Muiden mallien kuin Atto 3:n kyselyt varmistetaan ensimmäisistä mittauksista. Akun koko valitaan käsin (ei tunnistusta autosta).
 
 ## 3. Kaikkia merkkejä koskevat rajoitukset ja suojaukset
 

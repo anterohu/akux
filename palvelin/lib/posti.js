@@ -135,8 +135,14 @@ function luoPostitus(varasto, { lahetin = laheta } = {}) {
     const from = a.lahettajaOmat || a.lahettaja;
     await lahetin(a, { from, to: vastaanottaja, ...(vastaus && vastaus !== osoiteOsasta(from) ? { replyTo: vastaus } : {}), subject: otsikko, text: teksti });
   }
+  // Testiviesti ylläpitäjälle (ilmoitusten vastaanottaja) samalla lähettäjällä kuin omat viestit
+  async function omaanOsoitteeseen(otsikko, teksti) {
+    const a = asetus();
+    if (!kaytossa() || !a.vastaanottaja) throw new Error('Ilmoitusten vastaanottajaa ei ole asetettu (Sivusto ja ehdot → Sähköposti).');
+    return omaViesti(a.vastaanottaja, otsikko, teksti);
+  }
   const ilmoitaTaustalla = (otsikko, teksti) => { ilmoita(otsikko, teksti).catch(e => console.error('[posti] ilmoitus epäonnistui:', e.message)); };
-  return { kaytossa, ilmoita, ilmoitaTaustalla, omaViesti, infoOsoite: () => osoiteOsasta((asetus() || {}).vastausosoite) || osoiteOsasta((asetus() || {}).lahettajaOmat) };
+  return { kaytossa, ilmoita, ilmoitaTaustalla, omaViesti, omaanOsoitteeseen, infoOsoite: () => osoiteOsasta((asetus() || {}).vastausosoite) || osoiteOsasta((asetus() || {}).lahettajaOmat) };
 }
 
 module.exports = { laheta, rakennaViesti, osoiteOsasta, luoPostitus, selitaVirhe };

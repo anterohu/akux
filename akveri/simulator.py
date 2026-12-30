@@ -59,6 +59,9 @@ ESITTELYAUTOT = {
     "e208-50": {"nimi": "Peugeot e-208 50 kWh 2021 (NMC)", "malli_id": "peu-ecmp-50",
                 "opts": {"chem": "NMC", "cells": 108, "nfp_kwh": 46.4, "bol_kwh": 50.0, "weak_cell": 64,
                          "vin": "VR3UKZKXZMT012345"}},
+    "atto3-60": {"nimi": "BYD Atto 3 60,48 kWh 2023 (LFP)", "malli_id": "byd-atto3-60",
+                 "opts": {"chem": "LFP", "cells": 126, "nfp_kwh": 56.5, "bol_kwh": 60.48, "weak_cell": 44,
+                          "vin": "LGXCE4CB0P0012345"}},
     "leaf-40": {"nimi": "Nissan Leaf 40 kWh 2019 (NMC)", "malli_id": "nis-leaf-40",
                 "opts": {"chem": "NMC", "cells": 96, "nfp_kwh": 36.4, "bol_kwh": 40.0, "weak_cell": 57,
                          "vin": "SJNFAAZE1U6012345"}},
@@ -415,7 +418,8 @@ class BatterySimulator(Source):
         self.info = {"sovitin": "Simuloitu " + getattr(self, "car_name", {"hkmc": "Hyundai Kona Electric", "leaf": "Nissan Leaf",
                                                                      "meb": "Volkswagen ID.3", "mg": "MG4",
                                                                      "ariya": "Nissan Ariya",
-                                                                     "ecmp": "Peugeot e-208"}.get(
+                                                                     "ecmp": "Peugeot e-208",
+                                                                     "byd": "BYD Atto 3"}.get(
                                                                self.platform, "Model 3 Long Range 2020")),
                      "portti": "-", "suodatus": True}
         tick = 0.1
@@ -627,6 +631,48 @@ class EcmpSimulator(HkmcSimulator):
                     (ecmp.E_ODO, ecmp.encode(ecmp.E_ODO, km=self.odo)),
                     (ecmp.E_SOH, ecmp.encode(ecmp.E_SOH, soh=soh)),
                     (ecmp.E_ENERGY, ecmp.encode(ecmp.E_ENERGY, kwh=self.nfp * min(100.0, soc) / 100))]
+        return out
+
+
+class BydSimulator(HkmcSimulator):
+    """BYD e-Platform 3.0: kennojännitteet lohkoittain (lohkon matalin ja korkein kenno), arvot pienessä
+    tavujärjestyksessä, jännite 1 V:n ja varaustila 0,01 %:n tarkkuudella (byd.encode)."""
+    LOHKOT = 10
+
+    def __init__(self, *, model: dict | None = None, raw_sign: int = 1, **kw):
+        kw.setdefault("platform", "byd")
+        super().__init__(ryhma="kona", **kw)
+        self.model = model or {}
+        self.raw_sign = raw_sign
+
+    def _hv_frame(self, pack_v, cur):
+        from . import byd
+        cb = self._cb
+        if cb:
+            cb(self.sim_t, byd.B_V, byd.encode(byd.B_V, v=pack_v))
+        return byd.B_I, byd.encode(byd.B_I, i=cur, sign=self.raw_sign)
+
+    def _frames(self, t):
+        from . import byd
+        vs = self._volts(self.current)
+        out = []
+        for k in range(self.LOHKOT):
+            osa = vs[round(k * self.n / self.LOHKOT):round((k + 1) * self.n / self.LOHKOT)] or vs[-1:]
+            out += [(byd.B_OSA0 + 2 * k, byd.encode(byd.B_OSA0, v=min(osa))),
+                    (byd.B_OSA0 + 2 * k + 1, byd.encode(byd.B_OSA0, v=max(osa)))]
+        soc = max(0.0, min(100.0, sum(self._cell_socs()) / self.n * 100))
+        ah0 = self.bol * 1000 / (self.n * 3.2)
+        soh = self.bms_soh if self.bms_soh is not None else self.nfp / self.bol * 100
+        out += [(byd.B_CAP, byd.encode(byd.B_CAP, soc=soc, ah=ah0 * min(soh, 100.0) / 100)),
+                (byd.B_SOC, byd.encode(byd.B_SOC, soc=soc)), (byd.B_TEMP, byd.encode(byd.B_TEMP, c=self.temp)),
+                (byd.B_CMIN, byd.encode(byd.B_CMIN, v=min(vs))), (byd.B_CMAX, byd.encode(byd.B_CMAX, v=max(vs)))]
+        self._page += 1
+        if self._page % 20 == 1:
+            out += [(byd.B_VIN, byd.encode(byd.B_VIN, vin=self.vin)), (byd.B_ODO, byd.encode(byd.B_ODO, km=self.odo)),
+                    (byd.B_CAP0, byd.encode(byd.B_CAP0, soc=soc, ah=ah0)),
+                    (byd.B_AH_CHG, byd.encode(byd.B_AH_CHG, n=24915)), (byd.B_AH_DCH, byd.encode(byd.B_AH_DCH, n=25163)),
+                    (byd.B_KWH_CHG, byd.encode(byd.B_KWH_CHG, n=10045)),
+                    (byd.B_KWH_DCH, byd.encode(byd.B_KWH_DCH, n=10266))]
         return out
 
 

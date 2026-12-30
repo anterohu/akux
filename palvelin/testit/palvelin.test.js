@@ -969,11 +969,13 @@ test('autojen kokemukset: tunnisteet karsitaan ja aineisto näkyy hallinnassa', 
   };
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: kokemus })).status, 200);
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'muu' } })).status, 400);
+  assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...kokemus, tila: 'yhteys', mittaustyyppi: '' } })).status, 200, 'yhteys ilman mittausta (1.0.19)');
   assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', body: kokemus })).status, 401);
   const s = await kirjauduHallintaan(pyynto, aika);
   const r = (await pyynto('/api/hallinta/kokemukset', { evaste: s.evaste, otsakkeet: s.otsakkeet })).d.rivit;
-  assert.equal(r.length, 1);
-  const k = r[0];
+  assert.equal(r.length, 2);
+  assert.deepEqual(r.map(x => x.tila).sort(), ['estetty', 'yhteys']);
+  const k = r.find(x => x.tila !== 'yhteys');
   assert.equal(k.vin_alku, 'WVGZZZE2');
   for (const pois of ['vin', 'rekisteri', 'mittaaja', 'tili']) assert.equal(k[pois], undefined, pois);
   assert.deepEqual(Object.keys(k.kyselyt), ['BMS 2250CE']);
@@ -1472,6 +1474,61 @@ test('beta-testaajahaku: lomakkeen omat kentät ja tieto Googlesta kolmella kiel
   assert.equal((await pyynto('/api/hallinta/testaajat')).status, 401, 'vain kirjautuneelle');
 });
 
+test('beta-testaajat 1.0.19: odottavat, valittujen vienti, oma ja yhteinen viesti omalla kielellä, testiviesti ja ohjeviestin päivitys', async (t) => {
+  const smtp = await smtpPalvelin(); t.after(smtp.sulje);
+  // Versiolle 1.0.18 muokattu ohjeviesti korvataan kerran uudella oletuksella (aiempi tallessa)
+  const { pyynto, aika, palvelin } = await kaynnista(t, { asetuksia: { betaHaku: true, betaViestit: { fi: { otsikko: 'Vanha', teksti: 'Lisää ensin auto {linkki}' } } } });
+  const a = palvelin.varasto.get('asetukset');
+  assert.equal(a.betaViestitVersio, 19); assert.deepEqual(a.betaViestit, {}); assert.equal(a.betaViestitAiemmat.fi.otsikko, 'Vanha');
+  const s = await kirjauduHallintaan(pyynto, aika);
+  const h = { evaste: s.evaste, otsakkeet: s.otsakkeet };
+  const post = (p, body) => pyynto('/api/hallinta' + p, { method: 'POST', ...h, body: body || {} });
+  const put = (p, body) => pyynto('/api/hallinta' + p, { method: 'PUT', ...h, body });
+  for (const [kieli, nimi] of [['fi', 'Aino'], ['en', 'Bob'], ['sv', 'Cia']]) assert.equal((await pyynto('/api/sivusto/viesti', { method: 'POST', body: { ...BETA, kieli, nimi, sahkoposti: kieli + '@example.com', googleTili: kieli + '@gmail.com' } })).status, 200);
+  let d = (await pyynto('/api/hallinta/testaajat', h)).d;
+  assert.ok(d.pohjat.malli_ei_viela.fi.teksti.includes('{nimi}') && d.pohjat.odottaa_paikat.sv.otsikko && d.aiemmatViestit);
+  assert.doesNotMatch(d.viestipohjat.fi.teksti, /Lisää ensin auto/); assert.match(d.viestipohjat.fi.teksti, /pikatarkastuksesta/);
+  const id = (k) => d.testaajat.find(x => x.kieli === k).id;
+  // Odottava testaaja ei ole vietävissä Play Consoleen, mutta pysyy listalla
+  assert.equal((await post('/testaajat/' + id('sv'), { tila: 'odottaa' })).d.tila, 'odottaa');
+  assert.deepEqual((await pyynto('/api/hallinta/testaajat/google?vain=uudet', h)).d.tilit.map(x => x.googleTili).sort(), ['en@gmail.com', 'fi@gmail.com']);
+  // Vain valittujen vienti ja merkintä
+  const val = (await pyynto('/api/hallinta/testaajat/google?vain=uudet&idt=' + id('fi') + ',' + id('sv'), h)).d.tilit;
+  assert.deepEqual(val.map(x => x.googleTili), ['fi@gmail.com']);
+  assert.equal((await post('/testaajat/kopioitu', { idt: val.map(x => x.id) })).d.merkitty, 1);
+  assert.equal((await post('/testaajat/' + id('fi'), { kopioitu: false })).d.kopioitu, null, 'merkinnän voi poistaa');
+  // Kielen vaihto kortilta
+  assert.equal((await post('/testaajat/' + id('en'), { kieli: 'fi' })).d.kieli, 'fi');
+  assert.equal((await post('/testaajat/' + id('en'), { kieli: 'de' })).status, 400);
+  assert.equal((await post('/testaajat/' + id('en'), { kieli: 'en' })).d.kieli, 'en');
+  // Yhteinen viesti: estetään, jos jonkun kielellä ei ole tekstiä
+  const VIESTIT = { fi: { otsikko: 'Tiedote', teksti: 'Hei {nimi}, kiitos.' }, en: { otsikko: 'News', teksti: 'Hi {nimi}, thanks.' } };
+  assert.match((await post('/testaajat/viesti', { idt: [id('fi'), id('en'), id('sv')], viestit: VIESTIT })).d.virhe, /Sähköpostia ei ole asetettu/);
+  assert.equal((await put('/asetukset', { posti: SMTP(smtp) })).status, 200);
+  assert.match((await post('/testaajat/viesti', { idt: [id('fi'), id('en'), id('sv')], viestit: VIESTIT })).d.virhe, /ruotsinkielinen/);
+  assert.deepEqual((await post('/testaajat/esikatselu', { idt: [id('fi'), id('en'), id('sv')] })).d.kielittain, { fi: 1, en: 1, sv: 1 });
+  // Testiviesti omaan osoitteeseen jokaisella kielellä, jolla tekstiä on
+  let alku = smtp.viestit.length;
+  assert.equal((await post('/testaajat/viesti', { testi: true, viestit: VIESTIT })).d.testi, 2);
+  assert.equal(smtp.viestit.length - alku, 2); assert.match(smtp.viestit[alku].to, /omistaja@akveri\.fi/);
+  // Lähetys kaikille: jokainen saa oman viestinsä omalla kielellään, odottava myös
+  alku = smtp.viestit.length;
+  const r = (await post('/testaajat/viesti', { idt: [id('fi'), id('en'), id('sv')], viestit: { ...VIESTIT, sv: { otsikko: 'Nytt', teksti: 'Hej {nimi}.' } } })).d;
+  assert.equal(r.lahetetty, 3); assert.deepEqual(r.virheet, []);
+  const v = smtp.viestit.slice(alku);
+  assert.equal(runko(v[0]).trim(), 'Hei Aino, kiitos.'); assert.match(v[0].to, /<fi@example\.com>/);
+  assert.equal(runko(v[2]).trim(), 'Hej Cia.'); assert.ok(!v[2].data.includes('fi@example.com'));
+  // {linkki} ilman tallennettua linkkiä estetään
+  assert.match((await post('/testaajat/viesti', { idt: [id('fi')], viestit: { fi: { otsikko: 'X', teksti: '{linkki}' } } })).d.virhe, /liittymislinkkiä/);
+  // Lopettanut jätetään yhteisestä viestistä pois, mutta oman viestin voi lähettää
+  await post('/testaajat/' + id('en'), { tila: 'lopettanut' });
+  assert.equal((await post('/testaajat/esikatselu', { idt: [id('fi'), id('en')] })).d.vastaanottajia, 1);
+  assert.equal((await post('/testaajat/viesti', { idt: [id('en')], viestit: VIESTIT })).d.lahetetty, 1);
+  d = (await pyynto('/api/hallinta/testaajat', h)).d;
+  assert.ok(d.testaajat.find(x => x.nimi === 'Aino').viimeisinViesti);
+  assert.ok([401, 403].includes((await pyynto('/api/hallinta/testaajat/viesti', { method: 'POST', body: {} })).status), 'vain kirjautuneelle');
+});
+
 test('beta-testaajat: Google-tilit Play Consoleen, ohjeet jokaiselle omana viestinä omalla kielellä, lopettaminen ja poisto', async (t) => {
   const smtp = await smtpPalvelin(); t.after(smtp.sulje);
   const { pyynto, aika, palvelin } = await kaynnista(t, { asetuksia: { betaHaku: true } });
@@ -1625,7 +1682,7 @@ test('muokatut ehdot ja tietosuojaseloste: hallinta kertoo, jos uudet kohdat puu
   const puuttuu = async () => (await pyynto('/api/hallinta/yhteenveto', h)).d.puuttuvatKohdat.map(x => x.tyyppi + ':' + x.kieli);
   assert.deepEqual(await puuttuu(), [], 'oletustekstit ovat ajan tasalla');
   await put('ehdot', 'fi', '## Omat ehdot\n\nVanha teksti.'); await put('tietosuoja', 'en', '## Own policy\n\nOld text.');
-  assert.deepEqual(await puuttuu(), ['ehdot:fi', 'tietosuoja:en']);
+  assert.deepEqual(await puuttuu(), ['ehdot:fi', 'tietosuoja:en', 'tietosuoja:en'], 'beta-testaajat ja yhteyskokemus (1.0.19)');
   const { muokattavaTeksti } = require('../sivut');
   await put('ehdot', 'fi', muokattavaTeksti('ehdot', false, 'fi') + '\n\nLisäys.'); await put('tietosuoja', 'en', '');
   assert.deepEqual(await puuttuu(), []);
