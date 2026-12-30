@@ -238,3 +238,57 @@ def test_epavarma_havainto_ei_esta_mittausta(tmp_path):
         assert app.mallitarkistus() is None and src.malli_id == m["id"] and app.mallitarkistus_esto() is None
     finally:
         app.disconnect()
+
+
+def _pikatarkastus(app, src, m, tmp):
+    """Pikatarkastus valitulla mallilla: kunto, kennoryhmät, raportti (PDF) ja merkin oma nimi raportissa."""
+    from test_autot_ja_kemiat import _n_arvot, _pdf_check
+    from test_testityypit import _done
+    st = app.decoder.state
+    vid = app.storage.add_vehicle({"vin": st.vin, "nimi": "Testiauto", "rekisteri": "ABC-123", "malli_id": m["id"]})
+    pm = polled.for_model(m)
+    if pm and "pikatarkastus" in (getattr(pm, "EI_TESTIT", {}) or {}):
+        with pytest.raises(RuntimeError):
+            app.start_test(vehicle_id=vid, tyyppi="pikatarkastus", mittarilukema=None, mittaaja="Testi")
+        return
+    tid = app.start_test(vehicle_id=vid, tyyppi="pikatarkastus", mittarilukema=None, mittaaja="Testi")
+    t = _done(app, tid, 180)
+    r = t["tulos"]
+    tosi = (getattr(src, "bms_soh", None) or src.nfp / src.bol * 100)
+    assert abs(r["yhteenveto"]["kunto_pct"] - tosi) < 0.6, (m["id"], r["yhteenveto"]["kunto_pct"], tosi)
+    assert r["kennot"]["lkm"] == _n_arvot(src), (m["id"], r["kennot"]["lkm"], _n_arvot(src))
+    assert r["ajoneuvo"]["malli_id"] == m["id"], (m["id"], r["ajoneuvo"]["malli_id"])
+    _pdf_check(app, tid, ["Pikatarkastus", "ABC-123"])
+
+
+@pytest.mark.parametrize("m", KYSELYMALLIT, ids=lambda m: m["id"])
+def test_pikatarkastus_jokainen_malli(m, tmp_path):
+    app, src = _yhdista(str(tmp_path), m, m["id"])
+    try:
+        assert wait_until(lambda: app.decoder.state.nfp_kwh, 40), f"{m['id']}: kuntoa ei saatu"
+        _pikatarkastus(app, src, m, tmp_path)
+    finally:
+        app.disconnect()
+
+
+@pytest.mark.parametrize("m", TESLAMALLIT, ids=lambda m: m["id"])
+def test_pikatarkastus_jokainen_tesla(m, tmp_path):
+    from akveri.app import App
+    from akveri.simulator import BatterySimulator
+    n = m.get("sarjakennot")
+    n = (n[-1] if isinstance(n, list) else n) or TESLA_OLETUS[m["id"]]
+    bol = float(m["viite_kwh"])
+    kw = {"platform": m["alusta"], "cells": n, "chem": m["kemia"], "bol_kwh": bol, "nfp_kwh": round(bol * 0.92, 2),
+          "soc": 0.6, "accel": 20}
+    if m["alusta"] == "sx":
+        kw.update(energy_format="sx10", vin="5YJSA1E20FF123456")
+    src = BatterySimulator(**kw)
+    src.set_mode("park")
+    app = App(str(tmp_path))
+    app.connect("demo", sim=src)
+    try:
+        st = app.decoder.state
+        assert wait_until(lambda: st.vin and st.brick_count == n and st.soc_avg is not None and st.nfp_kwh, 40), m["id"]
+        _pikatarkastus(app, src, m, tmp_path)
+    finally:
+        app.disconnect()

@@ -66,7 +66,10 @@ Mallin voi merkitä varmistetuksi akveri.fi:n hallinnassa (Sovelluksen versiot �
 - valmistenumero jokaisella vuosimallilla: merkki, vuosimalli ja malli ehdokkaiden joukossa
 - arvojen luku oikein valitulla mallilla: kennoryhmät, varaustila ja valmistenumero, eikä malli vaihdu eikä mittausta estetä
 - jokainen väärä saman merkin malli, johon auto vastaa samoilla kyselyillä: malli korjautuu oikeaksi, mittaus estetään oikean koon valintaan asti, tai tiedoilla erottamaton pari kirjataan
-- Teslan jokainen mallipohja omalla alustallaan.
+- Teslan jokainen mallipohja omalla alustallaan
+- pikatarkastus jokaisella mallipohjalla (myös jokaisella Teslalla): kunto, kennoryhmien määrä, malli ja raportti (PDF) ilman virheellisiä arvoja.
+
+Täysi testisarja (kaikki testityypit) ajettiin lisäksi jokaisella akkukemialla ja alustalla: Model 3 NCA, Model 3 NMC (uusi esittelyauto), Model 3 LFP, Model Y NMC, Model S (vanha arkkitehtuuri), Kona, Ioniq 38, EV6, MG4, MG ZS, Leaf, ID.3, ID.7 ja Ariya.
 
 Testi ajetaan julkaisussa kolmena rinnakkaisena osana.
 

@@ -51,7 +51,9 @@ class Palvelin:
         self.kulunut, self.verkko, self.kutsut = perumisaika_kulunut, verkko, []
 
     def __call__(self, method, url, headers, body, aikaraja):
-        polku = url.split("akveri.fi", 1)[-1]
+        # Polku osoitteesta riippumatta: toinen testi voi vaihtaa palvelimen osoitteen (esim. 127.0.0.1)
+        import urllib.parse
+        polku = urllib.parse.urlsplit(url).path
         self.kutsut.append(polku)
         if not self.verkko:
             raise urllib.error.URLError("ei verkkoa")
