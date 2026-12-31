@@ -90,7 +90,7 @@ Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi 
 
 ---
 
-## 2 004. Versio 1.0.20 (kehityshaara)
+## 2 004. Versio 1.0.20 (31.12.2026)
 
 **Ensimmäinen beta-testaajan kartoitus.** MG Marvel R 2022 (70 kWh, Performance AWD) kartoitettiin 1.0.19:llä Vgate vLinker FS -lukijalla Bluetoothin kautta. Kaikki 145 lähetettyä kyselyä olivat lukukyselyjä, ja akunhallinta (7E5) vastasi samoihin kyselyihin samoilla skaalauksilla kuin MG ZS EV. Lohkojen ääriarvot täsmäävät akunhallinnan omiin korkeimpaan ja matalimpaan kennojännitteeseen 1 mV:n tarkkuudella, ja akun jännitteen suhde kennojännitteeseen vastaa 96 sarjakennoa. Marvel R lisättiin kokeellisena omalla kyselyryhmällä (12 lohkoa). Testi käyttää kartoituksen vastauksia sellaisinaan. Mittaus, mittarilukema ja näytön varaustilan alue varmistuvat oikealla autolla.
 
@@ -98,6 +98,9 @@ Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi 
 - 1.0.18-testaajien viisi epäonnistunutta automaattista tunnistusta eivät sisältäneet yhtään kyselyä eikä lukulaitteen tietoja: lukulaite ei avannut yhteyttä, mutta syyksi kirjattiin "Autoa ei tunnistettu" ja käyttäjälle näytettiin sama viesti. Nyt tunnistus kirjaa lukulaitteen virheen, yhteystavan ja nimen (Bluetooth-laiteosoite poistettuna), ja käyttäjälle kerrotaan, ettei lukulaitteeseen saatu yhteyttä.
 - Kartoituksen pitkät vastaukset (400 tavua) katkesivat 64 tavuun. Näytteet tallentuvat nyt 512 tavuun asti sekä sovelluksessa että palvelimella.
 - Väylän kartoituksen tulos näkyi vain näytöllä. Se tallentuu nyt kehitysaineistoon.
+- Palvelimelle jäi avoimia testilupia, joista ei tullut tietoja. Syy: kun sovellus suljettiin kesken mittauksen, käynnistys merkitsi mittauksen keskeytyneeksi, mutta ei perunut lupaa eikä lähettänyt mitään. Saman ketjun puutteet korjattiin kerralla: mittauksen alku, tauko ja jatko kirjataan, ja kaikki estot ja keskeytystavat tuottavat kokemusrivin. Keskeytyneen mittauksen tiedosto lähtee samalla ehdolla kuin valmiin. Jatkettavaksi jätettyä mittausta ei peruta.
+- Kun Hyundai, Kia tai muu kyselyihin perustuva auto ei vastannut, kokemusrivillä näkyivät Teslan viestit ja valitun mallin kennomäärä autosta luettuna. Korjattu kaikille 121 mallille; uusi testi löytää vanhasta koodista 282 virhettä ja uudesta ei yhtään.
+- Analyysin tekstit puhuivat Teslan akunhallinnasta myös muiden merkkien raporteissa. Teksti käyttää nyt auton omaa merkkiä, ja käännökset tarkistetaan kaikille 15 merkille.
 
 **Käyttökertojen yhdistäminen.** Jokaisessa kokemuksessa on aika minuutin tarkkuudella ja auton pseudonyymi tunniste (SHA-256-tiiviste valmistenumerosta, 16 merkkiä), ja palvelin liittää riviin sovelluksen tilin. Näin saman auton ja saman laitteen käyttökerrat voidaan yhdistää. Aineisto on pseudonymisoitua: tietosuojaseloste (fi/en/sv) ja sovelluksen tekstit päivitettiin, eikä tekstissä enää sanota aineistoa anonyymiksi. Tiliin ei liity nimeä eikä sähköpostia. Ehtojen voimassaolopäivä päivitetään julkaisupäivään.
 
