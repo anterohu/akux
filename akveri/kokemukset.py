@@ -61,11 +61,19 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
     platform = dec.state.platform
     v = app.storage.vehicle(vehicle_id) if vehicle_id else None
     model = profiles.get((v or {}).get("malli_id")) if v and v.get("malli_id") else None
+    if not model:
+        # Auto ei vastannut (ei valmistenumeroa eikä autokorttia): malli on se, jolla yhteys avattiin
+        model = profiles.get(getattr(src, "malli_id", None))
     vin = (st.vin or (v or {}).get("vin") or "").upper()
     kyselyt = {}
     pm = polled.module(platform)
     tilasto = getattr(src, "kyselytilasto", None)
-    if tilasto:
+    if tilasto is not None:
+        # Kyselyihin perustuva alusta. Myös kyselyt, joihin ei ehditty saada yhtään vastausta, kirjataan: aiemmin tyhjä
+        # tilasto tulkittiin Teslaksi, ja rivillä näkyivät Teslan viestit, vaikka auto oli esimerkiksi Hyundai.
+        tilasto = dict(tilasto)
+        for _header, _cmd, cid in list(getattr(src, "loop", None) or []) + list(getattr(src, "rare", None) or []):
+            tilasto.setdefault(cid, [0, 0, 0, None])
         for cid, ks in tilasto.items():
             nimi = (getattr(pm, "NAYTTO", {}) or {}).get(cid) if pm else None
             kyselyt[(nimi or f"0x{cid:X}")[:40]] = {"vastauksia": ks[0], "ei_vastausta": ks[1],
@@ -83,7 +91,8 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
     return {
         "versio": VERSIO, "tila": tila, "mittaustyyppi": tyyppi or "",
         "alusta": platform or "", "malli_id": (model or {}).get("id") or "",
-        "merkki": (v or {}).get("merkki") or _merkki_vinista(vin), "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
+        "merkki": (v or {}).get("merkki") or _merkki_vinista(vin) or (model or {}).get("merkki") or "",
+        "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
         "vuosimalli": int(vm) if str(vm or "").isdigit() else None,
         "vin_alku": vin[:8] if len(vin) == 17 else None,
         "auto": auto_tunniste(vin),
@@ -100,7 +109,9 @@ def kokoa(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -> d
         "varaustila": _varaustila(app),
         "syy": str(syy or "")[:300],
         "kunto_saatu": st.nfp_kwh is not None, "mittarilukema_autosta": bool(st.odometer_km), "vin_autosta": bool(st.vin),
-        "kennoryhmat_autosta": st.brick_count or len(st.bricks) or 0,
+        # Vain autosta luetut kennoryhmät. Yhdistettäessä brick_count asetetaan valitun mallin mukaan (decoder.configure),
+        # joten sitä ei saa kirjata autosta luetuksi, jos auto ei lähettänyt kennojännitteitä.
+        "kennoryhmat_autosta": _kennot_autosta(st),
         "kennoryhmat_mallissa": (model or {}).get("sarjakennot"),
         "kyselyt": kyselyt,
         # Sovittimen ja väylän laatu: kuinka moni viesti hylättiin rikkinäisenä
@@ -167,6 +178,12 @@ def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -
         pass
 
 
+def _kennot_autosta(st) -> int:
+    if st.bricks:
+        return max(len(st.bricks), st.brick_count or 0)
+    return 0
+
+
 def tallenna_testista(app, t: dict, tila: str, syy: str = "") -> None:
     """Kokemus tallennetusta mittauksesta ilman yhteyttä autoon (esim. sovellus suljettiin kesken mittauksen tai
     keskeneräinen mittaus hylättiin myöhemmin). Auton tiedot tulevat tallennetusta autosta. Virhe ei koskaan estä käyttöä."""
@@ -180,7 +197,8 @@ def tallenna_testista(app, t: dict, tila: str, syy: str = "") -> None:
         sov = ((t.get("tulos") or {}).get("keskeneräinen") or {}).get("sovitin") or {}
         k = {"versio": VERSIO, "tila": tila, "mittaustyyppi": t.get("tyyppi") or "",
              "alusta": (model or {}).get("alusta") or "", "malli_id": (model or {}).get("id") or "",
-             "merkki": (v or {}).get("merkki") or _merkki_vinista(vin), "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
+             "merkki": (v or {}).get("merkki") or _merkki_vinista(vin) or (model or {}).get("merkki") or "",
+             "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
              "vuosimalli": int(vm) if str(vm or "").isdigit() else None,
              "vin_alku": vin[:8] if len(vin) == 17 else None, "auto": auto_tunniste(vin),
              "sovitin": str(sov.get("sovitin") or "")[:60], "sovitin_malli": str(sov.get("malli") or "")[:20],

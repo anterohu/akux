@@ -169,6 +169,34 @@ def test_jonossa_oleva_peruminen_perumisajan_jalkeen_lahettaa_hyvityspyynnon():
     assert "Marvel R" in pyynnot[0][2] and tapahtumat
 
 
+def test_auto_ei_vastannut_kyselyalustalla_ei_kirjaa_teslan_viesteja_eika_mallin_kennoja():
+    """1.0.19-testaajan rivi: Ioniq 5 (192 kennoa) valittuna, auto ei vastannut. Rivillä näkyivät Teslan viestit ja
+    192 kennoryhmää "autosta", koska tyhjä kyselytilasto tulkittiin Teslaksi ja kennomäärä tuli valitusta mallista."""
+    from akveri import polled, profiles
+    from akveri.decoder import TeslaDecoder
+    model = profiles.get("hy-ioniq5-77")
+    pm = polled.for_model(model)
+    loop, rare = pm.requests_for(model)
+    dec = TeslaDecoder()
+    pm.configure(dec, model) if hasattr(pm, "configure") else dec.configure("hkmc", cells=192)
+    if not dec.state.brick_count:
+        dec.configure("hkmc", cells=192)
+    src = SimpleNamespace(simulated=False, kyselytilasto={}, loop=loop, rare=rare, malli_id="hy-ioniq5-77",
+                          info={}, port="BLE: OBDII", laitenimi="BLE: OBDII", error="")
+    app = _app()
+    app.source, app.decoder = src, dec
+    app.storage.vehicle = lambda vid: None
+    r = kokemukset.kokoa(app, "yhteys", syy="Auto ei vastannut.")
+    assert r["alusta"] == "hkmc" and r["malli_id"] == "hy-ioniq5-77" and r["merkki"] == model.get("merkki")
+    assert r["kennoryhmat_autosta"] == 0 and r["kennoryhmat_mallissa"] == 192
+    assert r["kyselyt"] and not any(k.startswith("0x132") or k.startswith("0x292") for k in r["kyselyt"]), r["kyselyt"]
+    assert all(y["vastauksia"] == 0 for y in r["kyselyt"].values())
+    # Kun auto vastaa, kennot tulevat autosta
+    for i in range(1, 193):
+        dec.state.bricks[i] = 3.7
+    assert kokemukset.kokoa(app, "yhteys")["kennoryhmat_autosta"] == 192
+
+
 if __name__ == "__main__":
     for nimi, f in list(globals().items()):
         if nimi.startswith("test_") and callable(f):
