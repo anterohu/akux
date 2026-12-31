@@ -1625,7 +1625,13 @@ class Recorder:
         tid = self.test_id
         self._event(t, f"Mittaus keskeytettiin: autosta luettu valmistenumero {luettu} ei vastaa valitun auton "
                        f"valmistenumeroa {odotettu}. Väärästä autosta ei tehdä raporttia.")
+        tyyppi, vid = self.tyyppi, self.vehicle_id
         self.cancel()
+        try:
+            from . import kokemukset  # noqa: PLC0415
+            kokemukset.tallenna(self.app, "keskeytetty", tyyppi, vid, syy="Väärä auto: valmistenumero ei täsmää valittuun autoon.")
+        except Exception:  # noqa: BLE001
+            pass
         threading.Thread(target=self.app.peru_lupa, args=(tid, "Väärä auto: valmistenumero ei täsmää"),
                          name="akveri-vaara-auto", daemon=True).start()
         return True

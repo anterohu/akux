@@ -373,6 +373,10 @@ class Krediitit:
         t = self.storage.test(tid) or {}
         if luvan_tila(t) != "varattu" or t.get("tila") == "valmis":
             return ""          # valmista mittausta ei peruta: raportti rekisteröidään, kun verkkoyhteys palaa
+        from . import kehitysdata  # noqa: PLC0415
+        # Beta-vaiheessa keskeytyneen mittauksen tiedosto lähtee kehitykseen aina, myös kun lupaa ei voi enää perua
+        # tai peruminen odottaa verkkoyhteyttä.
+        kehitysdata.beta_keskeytynyt(self.storage, tid)
         if not peruttavissa(t):
             return "hyvitettavissa"
         try:
@@ -383,8 +387,6 @@ class Krediitit:
             self.storage.update_test(tid, lupa_tila="peru_odottaa")
             return "peru_odottaa"
         self.storage.update_test(tid, lupa_tila="peruttu")
-        from . import kehitysdata  # noqa: PLC0415
-        kehitysdata.beta_keskeytynyt(self.storage, tid)
         return "peruttu"
 
     def hylkaa_epauskottava(self, tid: int, syyt: list[str]) -> str:

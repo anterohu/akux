@@ -1017,12 +1017,16 @@ test('kehitysdata 1.0.20: aika, auton tunniste, tili, pitkät näytteet, väylä
   // Tilit-näkymä: viimeisin käyttöpäivä, versio ja käyttökerrat
   const tt = (await pyynto('/api/hallinta/tilit', h)).d.tilit.find(x => x.id === ka.tili);
   assert.match(tt.nahty, /^\d{4}-\d\d-\d\d$/); assert.ok(tt.versio); assert.equal(tt.kayttokerrat, 2); assert.equal(tt.autot, 1);
+  // Mittauksen kulku (alku, tauko, jatko) kirjataan, vaikka mittaus ei koskaan valmistuisi
+  for (const tila of ['aloitettu', 'tauko', 'jatkettu']) {
+    assert.equal((await pyynto('/api/v1/kokemus', { method: 'POST', auth: tili, body: { ...pohja, tila, mittaustyyppi: 'pikatarkastus' } })).status, 200, tila);
+  }
   // Tietosuoja: tilin tietojen vienti sisältää käyttökerrat, ja tilin poisto tekee riveistä jälleen nimettömiä
   const vienti = (await pyynto('/api/hallinta/tilit/' + ka.tili + '/tiedot', h)).d;
-  assert.equal(vienti.kayttokerrat.length, 2); assert.equal(vienti.kayttokerrat.find(x => x.tila === 'kartoitus').auton_tunniste, '0123456789abcdef');
-  assert.equal((await pyynto('/api/hallinta/tilit/' + ka.tili, { method: 'DELETE', ...h, body: { vahvista: ka.tili } })).d.kayttokertoja, 2);
+  assert.equal(vienti.kayttokerrat.length, 5); assert.equal(vienti.kayttokerrat.find(x => x.tila === 'kartoitus').auton_tunniste, '0123456789abcdef');
+  assert.equal((await pyynto('/api/hallinta/tilit/' + ka.tili, { method: 'DELETE', ...h, body: { vahvista: ka.tili } })).d.kayttokertoja, 5);
   const jalkeen = (await pyynto('/api/hallinta/kokemukset', h)).d.rivit;
-  assert.equal(jalkeen.length, 2, 'kehitysaineisto säilyy');
+  assert.equal(jalkeen.length, 5, 'kehitysaineisto säilyy');
   assert.ok(jalkeen.every(x => !x.tili && !x.auto && !x.aika && x.kuukausi), 'ei tiliä, autoa eikä tarkkaa aikaa');
   // Kehitysnipun kuvaus mainitsee kartoitukset
   const z = await pyynto('/api/hallinta/kehitysnippu', { ...h, raaka: true });

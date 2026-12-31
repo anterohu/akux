@@ -167,6 +167,31 @@ def tallenna(app, tila: str, tyyppi: str = "", vehicle_id=None, syy: str = "") -
         pass
 
 
+def tallenna_testista(app, t: dict, tila: str, syy: str = "") -> None:
+    """Kokemus tallennetusta mittauksesta ilman yhteyttä autoon (esim. sovellus suljettiin kesken mittauksen tai
+    keskeneräinen mittaus hylättiin myöhemmin). Auton tiedot tulevat tallennetusta autosta. Virhe ei koskaan estä käyttöä."""
+    try:
+        if not t or t.get("demo"):
+            return
+        v = app.storage.vehicle(t.get("vehicle_id")) if t.get("vehicle_id") else None
+        model = profiles.get((v or {}).get("malli_id")) if v and v.get("malli_id") else None
+        vin = ((v or {}).get("vin") or "").upper()
+        vm = (v or {}).get("vuosimalli")
+        sov = ((t.get("tulos") or {}).get("keskeneräinen") or {}).get("sovitin") or {}
+        k = {"versio": VERSIO, "tila": tila, "mittaustyyppi": t.get("tyyppi") or "",
+             "alusta": (model or {}).get("alusta") or "", "malli_id": (model or {}).get("id") or "",
+             "merkki": (v or {}).get("merkki") or _merkki_vinista(vin), "malli": (v or {}).get("malli") or (model or {}).get("nimi") or "",
+             "vuosimalli": int(vm) if str(vm or "").isdigit() else None,
+             "vin_alku": vin[:8] if len(vin) == 17 else None, "auto": auto_tunniste(vin),
+             "sovitin": str(sov.get("sovitin") or "")[:60], "sovitin_malli": str(sov.get("malli") or "")[:20],
+             "yhteystapa": str(sov.get("yhteystapa") or "")[:12],
+             "syy": str(syy or "")[:300], "kunto_saatu": False, "mittarilukema_autosta": False, "vin_autosta": False,
+             "kennoryhmat_autosta": 0, "kennoryhmat_mallissa": (model or {}).get("sarjakennot"), "kyselyt": {}}
+        _kirjoita(app.storage, k)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def tallenna_tunnistus(app, tulos: dict) -> None:
     """Automaattisen tunnistuksen tulos kehitysaineistoon: mihin kokeilukyselyihin auto vastasi. Tunnisteita ei
     lähetetä: valmistenumerosta vain 8 ensimmäistä merkkiä."""

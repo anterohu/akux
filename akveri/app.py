@@ -101,6 +101,20 @@ class App:
                 self.storage.update_test(t["id"], tila="keskeytynyt")
                 self.storage.add_event(t["id"], t["aloitettu"],
                                        "Ohjelma suljettiin kesken mittauksen. Mittaus merkittiin keskeytyneeksi.")
+                self._sulje_keskeytynyt(t, "Ohjelma suljettiin kesken mittauksen.")
+
+    def _sulje_keskeytynyt(self, t: dict, syy: str):
+        """Keskeytynyt mittaus, jota ei voi jatkaa: lupa perutaan, kun yhteys on (maksuton tai testitilin lupa aina,
+        muuten perumisaikana; krediittiajan jälkeen hyvityspyyntö), ja kehitykseen lähtee kokemus ja beta-vaiheessa
+        mittaustiedosto. Näin palvelimelle ei jää avoimia lupia, ja keskeytyksetkin näkyvät kehityksessä."""
+        from . import kehitysdata, kokemukset  # noqa: PLC0415
+        try:
+            if t.get("lupa") and krediittimoduuli.luvan_tila(t) == "varattu" and krediittimoduuli.peruttavissa(t):
+                self.storage.update_test(t["id"], lupa_tila="peru_odottaa")
+            kehitysdata.beta_keskeytynyt(self.storage, t["id"])
+            kokemukset.tallenna_testista(self, self.storage.test(t["id"]) or t, "keskeytetty", syy)
+        except Exception:  # noqa: BLE001
+            pass
 
     # ------------------------------------------------------------------
     def notify(self, laji, title, message):
@@ -739,22 +753,31 @@ class App:
         if kw.get("tyyppi") in ("pikatarkastus", "pika_ajo") and self.kunto_jumissa():
             # Akunhallinnan lukema ei kerro todellista kuntoa (esim. 100 % vuosia): raportilla ei saa voida esittää
             # sitä akun kuntona, joten testiä ei aloiteta eikä krediittejä veloiteta.
+            from . import kokemukset  # noqa: PLC0415
+            kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"),
+                                syy="Akunhallinnan kuntolukema jumissa (ei kerro todellista kuntoa).")
             raise RuntimeError("Tämän auton akunhallinta ilmoittaa akun kunnoksi 100 %, mikä ei kerro todellista "
                                "kuntoa. Tarkin kunto saadaan kapasiteettimittauksella tai täydellä akkutestillä.")
+        from . import kokemukset  # noqa: PLC0415
         try:
             lupa = self.krediitit.varaa(VERSIO, platform_name(), str(kw.get("tyyppi") or ""))
         except krediittimoduuli.PalveluVirhe as e:
+            kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"), syy="Testilupaa ei saatu: " + str(e))
             raise RuntimeError(str(e)) from None
         try:
             tid = self.recorder.start(**kw)
-        except Exception:
+        except Exception as e:
             # Mittaus ei alkanut: lupa perutaan heti, jolloin krediitti palautuu.
+            kokemukset.tallenna(self, "estetty", kw.get("tyyppi"), kw.get("vehicle_id"), syy="Mittaus ei alkanut: " + str(e))
             try:
                 self.krediitit.peru(lupa["tunnus"], "Mittaus ei alkanut")
             except krediittimoduuli.PalveluVirhe:
                 pass
             raise
         self.krediitit.kiinnita(tid, lupa)
+        # Käyttö näkyy kehityksessä heti mittauksen alussa, vaikka mittaus ei koskaan päättyisi (sovellus suljetaan,
+        # puhelin katkaisee sen tai mittaus jää kesken).
+        kokemukset.tallenna(self, "aloitettu", kw.get("tyyppi"), kw.get("vehicle_id"))
         hylly = bool(lupa.get("maksuton")) or self.krediitit.hylly()
         self.storage.add_event(tid, time.time(), f"Testilupa {lupa.get('tunnusNaytto') or lupa['tunnus']}" + (
             ("" if not lupa.get("testi") else " (testitili: raportti merkitään testimittaukseksi)") if hylly else
@@ -883,12 +906,16 @@ class App:
         live = self.decoder.state.vin
         if v.get("vin") and live and v["vin"] != live:
             raise ValueError("Kytketty auto ei ole sama kuin mittauksen auto.")
+        from . import kokemukset  # noqa: PLC0415
         este = self.laatuesto()
         if este:
+            kokemukset.tallenna(self, "estetty", t.get("tyyppi"), t.get("vehicle_id"), syy="Jatko estetty: " + (self.laatuesto(jatko=True) or este))
             raise ValueError(self.laatuesto(jatko=True) or este)
         if self.varaustilaesto():
+            kokemukset.tallenna(self, "estetty", t.get("tyyppi"), t.get("vehicle_id"), syy="Jatko estetty: " + self.varaustilaesto())
             raise ValueError(self.varaustilaesto())
         self.recorder.resume(tid)
+        kokemukset.tallenna(self, "jatkettu", t.get("tyyppi"), t.get("vehicle_id"))
         _keep_awake(True)
         return tid
 

@@ -320,7 +320,7 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
   // (käyttökertojen yhdistäminen kehityksessä), ei raporttia eikä rekisterinumeroa.
   const KOKEMUS_TEKSTIT = { alusta: 10, malli_id: 40, merkki: 40, malli: 80, sovitin: 60, mittaustyyppi: 20, tila: 20, versio: 20, liitanta: 40,
     sovitin_malli: 20, sovitin_tuki: 12, sovitin_perhe: 4, yhteystapa: 12, syy: 300 };
-  const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty', 'yhteys', 'kartoitus', 'vaylakartoitus']);
+  const KOKEMUS_TILAT = new Set(['valmis', 'hylatty', 'keskeytetty', 'estetty', 'yhteys', 'kartoitus', 'vaylakartoitus', 'aloitettu', 'tauko', 'jatkettu']);
   const KOKEMUS_NIMI = /^[A-Za-z0-9 .:_+\-–()]{1,40}$/;
   function lisaaKokemus(tili, body) {
     const b = body && typeof body === 'object' ? body : {};

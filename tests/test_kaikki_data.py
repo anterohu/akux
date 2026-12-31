@@ -3,6 +3,7 @@ lukulaitevirheen oikea syy, yhteystapa ja lukulaitteen nimi myös silloin, kun l
 kartoituksen koko vastaukset ja väylän kartoituksen tallennus."""
 import json
 import os
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -98,6 +99,57 @@ def test_vaylan_kartoitus_tallentuu():
     assert k["tila"] == "vaylakartoitus" and k["vayla_tulos"] == "ok" and k["syy"] == "Liitäntä välittää akun tiedot."
     assert k["vayla"][0] == {"tunniste": "0x352", "kpl": 26, "taajuus_hz": 2.6, "akku": True, "vastaamatta": False}
     assert k["vayla"][1]["vastaamatta"] is True and k["auto"] == kokemukset.auto_tunniste(VIN) and k["aika"]
+
+
+def test_sovellus_suljettiin_kesken_mittauksen_lupa_perutaan_ja_data_lahtee():
+    """Avoimet testiluvat jäivät palvelimelle, kun sovellus suljettiin kesken mittauksen: lupaa ei peruttu, eikä
+    keskeytyksestä lähtenyt kehitysdataa. Nyt jatkamaton mittaus suljetaan käynnistyksessä hallitusti."""
+    from akveri.app import App
+    from akveri import kehitysdata
+    vanha = os.environ.get("AKVERI_DATA")
+    os.environ["AKVERI_DATA"] = tempfile.mkdtemp(prefix="akveri-kesk-")
+    try:
+        _suljettiin(App, kehitysdata)
+    finally:
+        if vanha is None:
+            os.environ.pop("AKVERI_DATA", None)
+        else:
+            os.environ["AKVERI_DATA"] = vanha
+
+
+def _suljettiin(App, kehitysdata):
+    a = App()
+    vid = a.storage.add_vehicle({"nimi": "Marvel", "merkki": "MG", "malli": "Marvel R", "malli_id": "mg-marvel-r-70",
+                                 "vin": VIN, "vuosimalli": 2022})
+    tid = a.storage.add_test(vid, "pikatarkastus")              # tila "käynnissä"
+    a.storage.update_test(tid, lupa="AKTESTI0001", lupa_tila="varattu", lupa_maksuton=1, lupa_beta=1,
+                          lupa_peruttavissa=time.time() - 3600)  # perumisaika kulunut: maksuton perutaan silti
+    maksullinen = a.storage.add_test(vid, "pikatarkastus")
+    a.storage.update_test(maksullinen, lupa="AKTESTI0002", lupa_tila="varattu", lupa_peruttavissa=time.time() - 3600)
+    b = App()                                                   # sovellus käynnistetään uudelleen
+    t = b.storage.test(tid)
+    assert t["tila"] == "keskeytynyt" and t["lupa_tila"] == "peru_odottaa"
+    assert b.storage.test(maksullinen)["lupa_tila"] == "varattu", "maksullinen perumisajan jälkeen: hyvityspyyntö"
+    assert (kehitysdata._kansio(b.storage) / f"{tid}.odottaa").exists(), "beta-mittaustiedosto lähtee"
+    rivit = [r for r in _jono(b) if r["tila"] == "keskeytetty"]
+    assert len(rivit) == 2 and all(r["syy"] == "Ohjelma suljettiin kesken mittauksen." for r in rivit)
+    r = rivit[0]
+    assert r["merkki"] == "MG" and r["malli_id"] == "mg-marvel-r-70" and r["auto"] == kokemukset.auto_tunniste(VIN)
+    assert r["mittaustyyppi"] == "pikatarkastus" and r["aika"] and VIN not in json.dumps(r)
+
+
+def test_beta_mittaustiedosto_lahtee_vaikka_lupaa_ei_voi_perua():
+    from akveri import kehitysdata, krediitit
+    st = SimpleNamespace(dir=tempfile.mkdtemp(prefix="akveri-kr-"))
+    testit = {7: {"id": 7, "tila": "keskeytetty", "lupa": "AKX", "lupa_tila": "varattu", "lupa_beta": 1,
+                  "lupa_peruttavissa": time.time() - 10}}
+    st.test = lambda tid: testit.get(tid)
+    st.settings = lambda: {}
+    st.update_test = lambda tid, **f: testit[tid].update(f)
+    k = krediitit.Krediitit.__new__(krediitit.Krediitit)
+    k.storage = st
+    assert k.peru_mittauksen_lupa(7, "Mittaus keskeytettiin") == "hyvitettavissa"
+    assert (kehitysdata._kansio(st) / "7.odottaa").exists()
 
 
 if __name__ == "__main__":

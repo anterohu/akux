@@ -28,11 +28,11 @@ def sallittu(storage, test: dict) -> bool:
 
 
 def beta_keskeytynyt(storage, tid: int) -> None:
-    """Beta-vaiheen mittaus keskeytyi tai hylättiin: kehitystiedosto lähetetään silti, jotta lukulaitteen tai auton
-    ongelma voidaan selvittää. Muilla mittauksilla keskeytyneestä ei lähetetä tiedostoa."""
+    """Mittaus keskeytyi tai hylättiin: kehitystiedosto lähetetään silti, jotta lukulaitteen tai auton ongelma voidaan
+    selvittää. Ehto on sama kuin valmiilla mittauksella (beta-vaihe, testitili tai suostumus asetuksissa)."""
     try:
         t = storage.test(tid) or {}
-        if t.get("lupa_beta") and not t.get("demo"):
+        if not t.get("demo") and sallittu(storage, t):
             (_kansio(storage) / f"{int(tid)}.odottaa").write_text(str(time.time()), encoding="ascii")
     except Exception:  # noqa: BLE001
         pass

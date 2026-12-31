@@ -207,7 +207,7 @@ const TEKSTIT = {
 <p>Rekisteröidyn raportin tiedot tallennetaan, jotta raportin voi tarkistaa. Kehitykseen tallennetaan anonyymia aineistoa ilman valmistenumeroa, rekisterinumeroa ja nimiä. Tarkemmat tiedot ovat <a href="TIETOSUOJA">tietosuojaselosteessa</a>.</p>
 <h2>Muutokset</h2>
 <ul>
-<li><b>1.0.20:</b> MG Marvel R kokeellisesti. Tunnistus kertoo, jos lukulaitteeseen ei saada yhteyttä. Kehitykseen tallentuu enemmän tietoa jokaisesta käyttökerrasta.</li>
+<li><b>1.0.20:</b> MG Marvel R kokeellisesti. Tunnistus kertoo, jos lukulaitteeseen ei saada yhteyttä. Kehitykseen tallentuu enemmän tietoa jokaisesta käyttökerrasta, myös kesken jääneistä mittauksista. Kesken jääneen mittauksen testilupa perutaan automaattisesti.</li>
 <li><b>1.0.19:</b> Uusia malleja kokeellisesti: Hyundai Kona Electric (2023–), Ioniq 9 ja Inster, Kia EV3, EV4, EV5, EV9 ja PV5, Genesis GV60, Electrified GV70 ja Electrified G80, Peugeot, Opel, Citroën ja DS (e-208, e-2008, Corsa-e, Mokka-e, ë-C4, ë-C4 X ja DS 3 E-Tense) sekä BYD Atto 2, Atto 3, Dolphin, Dolphin Surf, Seal, Seal U ja Sealion 7. Android-sovellus tukee Bluetooth LE -lukulaitteita. Auton lisääminen helpottui, ja testilistassa kerrotaan, miksi jokin testi ei ole käytettävissä. Autolle, jota ei vielä tueta, voi tehdä kartoituksen tuen rakentamista varten.</li>
 <li><b>1.0.18:</b> Auton tunnistus ja akun koon tarkistus paranivat kaikilla merkeillä.</li>
 <li><b>1.0.17:</b> Uusia malleja: Volkswagen ID.7 ja ID. Buzz, Škoda Elroq, Cupra Tavascan, Kia Niro EV (2022–) ja Nissan Ariya sekä uusia akkuja Volkswagen-konsernin ja Hyundain ja Kian malleihin. Auton voi tunnistaa automaattisesti.</li>
@@ -260,7 +260,7 @@ const TEKSTIT = {
 <p>The details of a registered report are stored so that the report can be verified. Anonymous data without the VIN, registration number or names is stored for development. Further information is in the <a href="TIETOSUOJA">privacy policy</a>.</p>
 <h2>Changes</h2>
 <ul>
-<li><b>1.0.20:</b> MG Marvel R as experimental. Identification tells you if the reader cannot be connected. More information on every use is stored for development.</li>
+<li><b>1.0.20:</b> MG Marvel R as experimental. Identification tells you if the reader cannot be connected. More information on every use is stored for development, including interrupted measurements. The test permit of an interrupted measurement is cancelled automatically.</li>
 <li><b>1.0.19:</b> New models as experimental: Hyundai Kona Electric (2023–), Ioniq 9 and Inster, Kia EV3, EV4, EV5, EV9 and PV5, Genesis GV60, Electrified GV70 and Electrified G80, Peugeot, Opel, Citroën and DS (e-208, e-2008, Corsa-e, Mokka-e, ë-C4, ë-C4 X and DS 3 E-Tense), and BYD Atto 2, Atto 3, Dolphin, Dolphin Surf, Seal, Seal U and Sealion 7. The Android app supports Bluetooth LE readers. Adding a car is easier, and the test list explains why a test is not available. A car that is not supported yet can be mapped to help build support for it.</li>
 <li><b>1.0.18:</b> Car identification and the battery size check improved for all makes.</li>
 <li><b>1.0.17:</b> New models: Volkswagen ID.7 and ID. Buzz, Škoda Elroq, Cupra Tavascan, Kia Niro EV (2022–) and Nissan Ariya, and new batteries for Volkswagen Group, Hyundai and Kia models. The car can be identified automatically.</li>
@@ -313,7 +313,7 @@ const TEKSTIT = {
 <p>Uppgifterna i en registrerad rapport sparas så att rapporten kan kontrolleras. Anonyma data utan chassinummer, registreringsnummer och namn sparas för utvecklingen. Mer information finns i <a href="TIETOSUOJA">dataskyddsbeskrivningen</a>.</p>
 <h2>Ändringar</h2>
 <ul>
-<li><b>1.0.20:</b> MG Marvel R som experimentell. Identifieringen meddelar om det inte går att ansluta till läsaren. Mer information om varje användning sparas för utvecklingen.</li>
+<li><b>1.0.20:</b> MG Marvel R som experimentell. Identifieringen meddelar om det inte går att ansluta till läsaren. Mer information om varje användning sparas för utvecklingen, även om avbrutna mätningar. Testtillståndet för en avbruten mätning annulleras automatiskt.</li>
 <li><b>1.0.19:</b> Nya modeller som experimentella: Hyundai Kona Electric (2023–), Ioniq 9 och Inster, Kia EV3, EV4, EV5, EV9 och PV5, Genesis GV60, Electrified GV70 och Electrified G80, Peugeot, Opel, Citroën och DS (e-208, e-2008, Corsa-e, Mokka-e, ë-C4, ë-C4 X och DS 3 E-Tense) samt BYD Atto 2, Atto 3, Dolphin, Dolphin Surf, Seal, Seal U och Sealion 7. Android-appen stöder Bluetooth LE-läsare. Det är enklare att lägga till en bil, och testlistan förklarar varför ett test inte är tillgängligt. En bil som ännu inte stöds kan kartläggas för att hjälpa oss att bygga stöd för den.</li>
 <li><b>1.0.18:</b> Identifieringen av bilen och kontrollen av batteristorleken förbättrades för alla märken.</li>
 <li><b>1.0.17:</b> Nya modeller: Volkswagen ID.7 och ID. Buzz, Škoda Elroq, Cupra Tavascan, Kia Niro EV (2022–) och Nissan Ariya samt nya batterier för Volkswagenkoncernens, Hyundais och Kias modeller. Bilen kan identifieras automatiskt.</li>

@@ -5,7 +5,7 @@
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   function el(nimi, teksti, luokka) { var e = document.createElement(nimi); if (teksti !== undefined && teksti !== null) e.textContent = String(teksti); if (luokka) e.className = luokka; return e; }
   function tyhjenna(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
-  var KOKEMUSTILAT = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty', yhteys: 'yhteys ilman mittausta', kartoitus: 'auton kartoitus', vaylakartoitus: 'väylän kartoitus' };
+  var KOKEMUSTILAT = { valmis: 'valmis', hylatty: 'hylätty', keskeytetty: 'keskeytetty', estetty: 'estetty', yhteys: 'yhteys ilman mittausta', kartoitus: 'auton kartoitus', vaylakartoitus: 'väylän kartoitus', aloitettu: 'mittaus aloitettu', tauko: 'tauko (jatketaan myöhemmin)', jatkettu: 'mittaus jatkui' };
   function paiva(p) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(p || '')); return m ? Number(m[3]) + '.' + Number(m[2]) + '.' + m[1] : String(p || ''); }
   function aika(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('fi-FI') + ' ' + d.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' }); }
   function koko(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mt' : Math.max(1, Math.round(n / 1024)) + ' kt'; }
@@ -638,7 +638,7 @@
           solu(tr, r.syy || (r.tila === 'kartoitus' ? Object.keys(r.kyselyt || {}).length + ' kyselyä' : r.tila === 'vaylakartoitus' ? (r.vayla || []).length + ' viestityyppiä' : '') || '–');
           return tr;
         });
-        taulu($('#kokemustaulu'), ['Merkki', 'Malli', 'Valmistenumeron alku', '#Mittauksia', 'Lopputulokset', '#Kunto saatu', '#Mittarilukema autosta', 'Kennoryhmiä autossa', 'Varaustilan ero levossa', 'Ei vastausta'], kokemusmallit(d.rivit), function (m) {
+        taulu($('#kokemustaulu'), ['Merkki', 'Malli', 'Valmistenumeron alku', '#Käyttökertoja', 'Lopputulokset', '#Kunto saatu', '#Mittarilukema autosta', 'Kennoryhmiä autossa', 'Varaustilan ero levossa', 'Ei vastausta'], kokemusmallit(d.rivit), function (m) {
           var tr = el('tr'); solu(tr, m.merkki); solu(tr, m.malli); solu(tr, Object.keys(m.vin).join(', ') || '–');
           solu(tr, String(m.n), 'luku');
           solu(tr, Object.keys(m.tilat).map(function (t) { return (TILA[t] || t) + ' ' + m.tilat[t]; }).join(', '));
@@ -653,7 +653,7 @@
       }).catch(virhe());
       api('/kokemukset').then(function (d) {
         var TILA2 = KOKEMUSTILAT;
-        taulu($('#sovitintaulu'), ['Lukulaite', 'Yhteys', 'Tuki', 'Alusta', 'Merkki', '#Mittauksia', 'Lopputulokset', '#Laatuseula esti', '#Keskeytetty sovittimen takia', '#Virtatiedot Hz (pienin)', '#Ylivuodot', 'Rikkinäiset rivit'], sovitinkokemukset(d.rivit), function (m) {
+        taulu($('#sovitintaulu'), ['Lukulaite', 'Yhteys', 'Tuki', 'Alusta', 'Merkki', '#Käyttökertoja', 'Lopputulokset', '#Laatuseula esti', '#Keskeytetty sovittimen takia', '#Virtatiedot Hz (pienin)', '#Ylivuodot', 'Rikkinäiset rivit'], sovitinkokemukset(d.rivit), function (m) {
           var tr = el('tr'); solu(tr, m.sovitin); solu(tr, m.yhteystapa); solu(tr, m.tuki || '–'); solu(tr, m.alusta); solu(tr, m.merkki);
           solu(tr, String(m.n), 'luku');
           solu(tr, Object.keys(m.tilat).map(function (t) { return (TILA2[t] || t) + ' ' + m.tilat[t]; }).join(', '));
@@ -693,6 +693,7 @@
         var h = tyhjenna($('#huomiot'));
         h.appendChild(el('h2', 'Tila'));
         var ul = el('ul', null, 'lista');
+        if (d.vanhatAvoimetLuvat) ul.appendChild(el('li', 'Avoimista testiluvista ' + d.vanhatAvoimetLuvat + ' on ollut avoinna yli vuorokauden. Mittaus on jäänyt kesken. Versiosta 1.0.20 alkaen sovellus peruu tällaisen luvan ja lähettää keskeytyksen tiedot kehitykseen, kun se käynnistetään seuraavan kerran.'));
         tehtavat(d).forEach(function (x) { var li = el('li', x[0] + ' ', 'huomio-teksti'); li.appendChild(nappi('Avaa', function () { valitse(x[1]); })); ul.appendChild(li); });
         if (!HYLLY) ul.appendChild(el('li', d.googleKaytossa ? 'Google Play -ostojen tarkistus on käytössä.' : 'Google Play -ostojen tarkistus EI ole käytössä' + (d.googleVirhe ? ': ' + d.googleVirhe : '. Lisää palvelutilin avain ja sovelluksen paketti Hallintatyökalun AKVERI-välilehdellä.')));
         if (!HYLLY) ul.appendChild(el('li', d.kirjanpitoEhja ? 'Krediittien kirjanpito on eheä (' + d.kirjanpitoRiveja + ' riviä).' : 'VAROITUS: krediittien kirjanpidon tarkisteketju ei täsmää. Kirjanpitoa on muutettu palvelimen ulkopuolelta. Selvitä syy ennen kuin jatkat.'));

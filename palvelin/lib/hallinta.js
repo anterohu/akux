@@ -191,6 +191,8 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
       testitilit: Object.values(varasto.get('tilit')).filter(t => t.testitili).map(t => t.id),
       raportit30: testit.filter(t => t.rekisteroity && Date.parse(t.rekisteroity) > kk).length,
       avoimetLuvat: testit.filter(t => t.tila === 'varattu').length,
+      // Yli vuorokauden avoinna ollut lupa: mittaus jäi kesken eikä sovellus ole vielä perunut lupaa (1.0.20 alkaen peruu)
+      vanhatAvoimetLuvat: testit.filter(t => t.tila === 'varattu' && Date.now() - Date.parse(t.varattu) > 864e5).length,
       hyvityspyynnot: testit.filter(t => t.hyvityspyynto && t.hyvityspyynto.tila === 'avoin').length,
       ostot30: ostot.filter(o => Date.parse(o.aika) > kk && !o.testiosto).length,
       testiostot30: ostot.filter(o => Date.parse(o.aika) > kk && o.testiosto).length,

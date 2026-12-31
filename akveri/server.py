@@ -809,7 +809,10 @@ class Api:
         r = self.app.recorder
         if not r.can_pause():
             raise ApiError("Tätä mittausta ei voi jatkaa myöhemmin tässä vaiheessa.")
+        tyyppi, vid = r.tyyppi, r.vehicle_id
         r.pause("Mittaus jätettiin jatkettavaksi myöhemmin")
+        from . import kokemukset  # noqa: PLC0415
+        kokemukset.tallenna(self.app, "tauko", tyyppi, vid)
         return {"ok": True}
 
     def jatka(self, q, body, tid):
@@ -832,6 +835,8 @@ class Api:
         if not t or t["tila"] != "kesken":
             raise ApiError("Mittausta ei löydy.")
         self.app.recorder.discard(tid)
+        from . import kokemukset  # noqa: PLC0415
+        kokemukset.tallenna_testista(self.app, self.app.storage.test(tid) or t, "keskeytetty", "Kesken jäänyt mittaus hylättiin.")
         return {"ok": True, "lupa": self.app.peru_lupa(tid, "Kesken jäänyt mittaus hylättiin")}
 
     # -- krediitit ------------------------------------------------------
