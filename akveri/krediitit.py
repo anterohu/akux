@@ -530,7 +530,19 @@ def kasittele_odottavat(krediitit: "Krediitit", versio: str, valmis=None) -> int
                 except PalveluVirhe as e:
                     if e.status != 409:
                         raise
-                    krediitit.storage.update_test(t["id"], lupa_tila="varattu")
+                    # Perumisaika ehti kulua ennen yhteyttä: hyvityspyyntö lähtee automaattisesti, ettei lupa jää avoimeksi.
+                    try:
+                        y = krediitit.yhteenveto(t)
+                        krediitit.hyvityspyynto(t["lupa"], "Mittaus keskeytyi, eikä lupaa ehditty perua ennen verkkoyhteyttä.",
+                                                f"Automaattinen hyvityspyyntö. Auto: {y.get('merkki')} {y.get('malli')}, "
+                                                f"mittaus {y.get('tyyppi')}.")
+                        krediitit.storage.update_test(t["id"], lupa_tila="tarkistettava")
+                        krediitit.storage.add_event(t["id"], time.time(), "Hyvityspyyntö lähetettiin automaattisesti. "
+                                                    "Krediitit palautetaan, kun ylläpito on käsitellyt sen.")
+                    except PalveluVirhe as e2:
+                        if e2.status != 409:
+                            raise
+                        krediitit.storage.update_test(t["id"], lupa_tila="varattu")
             elif t.get("lupa_tila") == "varattu" and _epauskottava(t):
                 # Tulos ei kelpaa raportiksi (esim. laskenta epäonnistui): ei rekisteröidä, krediitit palautetaan.
                 krediitit.hylkaa_epauskottava(t["id"], _epauskottava(t))

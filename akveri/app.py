@@ -109,7 +109,9 @@ class App:
         mittaustiedosto. Näin palvelimelle ei jää avoimia lupia, ja keskeytyksetkin näkyvät kehityksessä."""
         from . import kehitysdata, kokemukset  # noqa: PLC0415
         try:
-            if t.get("lupa") and krediittimoduuli.luvan_tila(t) == "varattu" and krediittimoduuli.peruttavissa(t):
+            if t.get("lupa") and krediittimoduuli.luvan_tila(t) == "varattu":
+                # Lähetetään, kun yhteys on: perumisaikana lupa perutaan, sen jälkeen palvelu kieltäytyy (409) ja
+                # hyvityspyyntö lähtee automaattisesti ylläpidon käsiteltäväksi (kasittele_odottavat).
                 self.storage.update_test(t["id"], lupa_tila="peru_odottaa")
             kehitysdata.beta_keskeytynyt(self.storage, t["id"])
             kokemukset.tallenna_testista(self, self.storage.test(t["id"]) or t, "keskeytetty", syy)

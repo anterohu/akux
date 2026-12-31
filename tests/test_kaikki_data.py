@@ -129,7 +129,7 @@ def _suljettiin(App, kehitysdata):
     b = App()                                                   # sovellus käynnistetään uudelleen
     t = b.storage.test(tid)
     assert t["tila"] == "keskeytynyt" and t["lupa_tila"] == "peru_odottaa"
-    assert b.storage.test(maksullinen)["lupa_tila"] == "varattu", "maksullinen perumisajan jälkeen: hyvityspyyntö"
+    assert b.storage.test(maksullinen)["lupa_tila"] == "peru_odottaa", "maksullinen: peruminen tai hyvityspyyntö yhteyden palattua"
     assert (kehitysdata._kansio(b.storage) / f"{tid}.odottaa").exists(), "beta-mittaustiedosto lähtee"
     rivit = [r for r in _jono(b) if r["tila"] == "keskeytetty"]
     assert len(rivit) == 2 and all(r["syy"] == "Ohjelma suljettiin kesken mittauksen." for r in rivit)
@@ -150,6 +150,23 @@ def test_beta_mittaustiedosto_lahtee_vaikka_lupaa_ei_voi_perua():
     k.storage = st
     assert k.peru_mittauksen_lupa(7, "Mittaus keskeytettiin") == "hyvitettavissa"
     assert (kehitysdata._kansio(st) / "7.odottaa").exists()
+
+
+def test_jonossa_oleva_peruminen_perumisajan_jalkeen_lahettaa_hyvityspyynnon():
+    from akveri import krediitit
+    testit = {3: {"id": 3, "tila": "keskeytynyt", "tyyppi": "kapasiteetti", "lupa": "AKX", "lupa_tila": "peru_odottaa"}}
+    tapahtumat, pyynnot = [], []
+    st = SimpleNamespace(test=lambda tid: testit.get(tid), update_test=lambda tid, **f: testit[tid].update(f),
+                         add_event=lambda tid, aika, teksti: tapahtumat.append(teksti))
+
+    def peru(tunnus, syy):
+        raise krediitit.PalveluVirhe("Perumisaika kului", 409)
+    k = SimpleNamespace(storage=st, odottavat=lambda: [dict(testit[3])], peru=peru,
+                        hyvityspyynto=lambda tunnus, syy, tiedot: pyynnot.append((tunnus, syy, tiedot)),
+                        yhteenveto=lambda t: {"merkki": "MG", "malli": "Marvel R", "tyyppi": "kapasiteetti"})
+    krediitit.kasittele_odottavat(k, "1.0.20")
+    assert testit[3]["lupa_tila"] == "tarkistettava" and pyynnot and pyynnot[0][0] == "AKX"
+    assert "Marvel R" in pyynnot[0][2] and tapahtumat
 
 
 if __name__ == "__main__":
