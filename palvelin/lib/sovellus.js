@@ -803,11 +803,21 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     }
     varasto.tallenna('testit');
     poistaKehitys(r => r.tili === tiliId);
+    // Käyttökerrat (kehitysaineisto, 1.0.20): tilin tunnus, auton tunniste ja tarkka aika poistetaan, jolloin rivi on
+    // jälleen nimetön (aika kuukauden tarkkuudella) eikä sitä voi yhdistää tiliin, autoon eikä henkilöön.
+    let kayttokertoja = 0;
+    for (const r of kokemukset()) {
+      if (r.tili !== tiliId) continue;
+      delete r.tili; delete r.auto; delete r.aika;
+      if (r.kayttajan_tiedot) delete r.kayttajan_tiedot.lisatiedot;   // vapaa teksti voi sisältää henkilötietoja
+      kayttokertoja++;
+    }
+    if (kayttokertoja) varasto.tallenna('kokemukset');
     const palautteita = poistaTilinPalautteet(tiliId);
     if (valvonta) valvonta.poistaTilinTapahtumat(tiliId);
     delete tilit()[tiliId];
     varasto.tallenna('tilit');
-    return { ok: true, poistettu: tiliId, raportteja, palautteita };
+    return { ok: true, poistettu: tiliId, raportteja, palautteita, kayttokertoja };
   }
   // Kaikki tiliin liittyvät tiedot luettavassa muodossa (sovelluksen "Lataa tietoni" ja hallinnan vienti).
   function tilinTiedot(tiliId) {
@@ -827,6 +837,10 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
           raporttinumero: x.raportti.raporttinumero } : null,
         hyvityspyynto: x.hyvityspyynto ? { aika: x.hyvityspyynto.aika, tila: x.hyvityspyynto.tila, syy: x.hyvityspyynto.syy || '' } : null
       })),
+      kayttokerrat: kokemukset().filter(r => r.tili === t.id).map(r => ({ aika: r.aika || '', kuukausi: r.kuukausi || '', tila: r.tila,
+        mittaustyyppi: r.mittaustyyppi || '', merkki: r.merkki || '', malli: r.malli || '', vuosimalli: r.vuosimalli ?? null,
+        valmistenumeron_alku: r.vin_alku || '', auton_tunniste: r.auto || '', lukulaite: r.sovitin || '', yhteystapa: r.yhteystapa || '',
+        versio: r.versio || '', syy: r.syy || '', kartoituksen_tiedot: r.kayttajan_tiedot || null })),
       kehitystiedostot: kehitysRivit().rivit.filter(r => r.tili === t.id).map(r => ({ aika: new Date(r.aika).toISOString(),
         mittaus: muotoileTunnus(r.tunnus), mittaustyyppi: r.mittaustyyppi || '', koko: r.koko })),
       ongelmailmoitukset: ((varasto.get('palautteet') || {}).rivit || []).filter(r => r.tili === t.id).map(r => ({
