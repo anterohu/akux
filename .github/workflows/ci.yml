@@ -96,7 +96,7 @@ jobs:
         timeout-minutes: 15
       - name: Hallintatyökalun AKVERI-paketti
         run: node palvelin/kokoa-oksa.js .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: akveri-hallintatyokalu
           path: akveri-*.zip
@@ -359,11 +359,11 @@ jobs:
         shell: pwsh
         run: |
           Get-Content (Join-Path $env:APPDATA "AKVERI\loki.txt") -Tail 120 -ErrorAction SilentlyContinue
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: AKVERI-windows
           path: dist/AKVERI-asennus-*.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: windows-raportti
@@ -442,13 +442,13 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "AKVERI-$V.apk"
           # Playhin vietävä AAB vain latausavaimella allekirjoitettuna (testiavain on ollut julkisesti nähtävillä).
           if [ "$PLAY_AVAIN" = "1" ]; then cp android/app/build/outputs/bundle/release/app-release.aab "AKVERI-$V.aab"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: AKVERI-android
           path: |
             AKVERI-*.apk
             AKVERI-*.aab
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: android-testiraportit
