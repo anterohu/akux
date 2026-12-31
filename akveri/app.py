@@ -326,7 +326,16 @@ class App:
     def _tunnista_auto(self, port, baud):
         """Kokeilee tuettujen alustojen lukukyselyt (tunnistus.py). Palauttaa (aloitusmalli, ehdokasmallit)."""
         from . import tunnistus, kokemukset  # noqa: PLC0415
+        # Ensin kuunnellaan (ei lähetetä mitään): Tesla lähettää akun tiedot itse. Sitten muiden merkkien lukukyselyt.
+        try:
+            kuuntelu = tunnistus.kuuntele_tesla(port, baud, laitenimi=self._laitenimi(port))
+        except Exception as e:  # noqa: BLE001
+            kuuntelu = {"tesla": False, "viesteja": 0, "tesla_viesteja": 0, "virhe": str(e)}
+        if kuuntelu.get("tesla"):
+            self.tunnistus_tulos = {"alusta": "tesla", "kuuntelu": kuuntelu}
+            return "tesla", None
         tulos = tunnistus.kokeile(port, baud, laitenimi=self._laitenimi(port))
+        tulos["kuuntelu"] = kuuntelu
         self.tunnistus_tulos = tulos
         try:
             kokemukset.tallenna_tunnistus(self, tulos)

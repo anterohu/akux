@@ -76,7 +76,7 @@ OHJE = [
                 "<b>Tunnista auto automaattisesti:</b> jos et tiedä auton akun kokoa, valitse Auto-luettelosta Tunnista "
                 "auto automaattisesti. AKVERI kokeilee tuettujen merkkien lukukyselyitä ja päättelee alustan, merkin ja "
                 "akun koon autosta. Jos akun koko ei selviä yksiselitteisesti, AKVERI näyttää vaihtoehdot, ja mittauksen "
-                "voi aloittaa, kun olet valinnut autosi akun. Teslaa ei tunnisteta näin, koska sen akunhallinta ei vastaa kyselyihin.",
+                "voi aloittaa, kun olet valinnut autosi akun. Tesla tunnistetaan samalla valinnalla: AKVERI kuuntelee ensin hetken, lähettääkö auto akun tiedot itse, ja kokeilee sitten muiden merkkien lukukyselyitä.",
                 "<b>Kartoita auto:</b> jos autoasi ei vielä tueta, valitse yhdistämisen kohdasta Kartoita auto. AKVERI lähettää "
                 "autolle vain lukukyselyjä, jotka eivät muuta auton asetuksia, ja selvittää, mitä tietoja auto ilmoittaa. "
                 "Kartoitus kestää enintään kuusi minuuttia, ja auton on oltava käynnistettynä ja paikallaan. Lopuksi voit "

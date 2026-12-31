@@ -2539,7 +2539,6 @@
 "Tesla, Model {}, Model Y, Model S, Model X ja Cybertruck ovat Tesla, Inc:n tavaramerkkejä; Hyundai, Ioniq ja Kona Hyundai Motor Companyn; Kia, EV6, e-Niro ja e-Soul Kia Corporationin; Nissan ja Leaf Nissan Motor Co:n; Volkswagen, ID.3, ID.4 ja ID.5 Volkswagen AG:n; Škoda ja Enyaq Škoda Auto a.s:n; Audi ja Q4 e-tron Audi AG:n sekä Cupra ja Born SEAT S.A:n tavaramerkkejä.": "Tesla, Model {}, Model Y, Model S, Model X and Cybertruck are trademarks of Tesla, Inc.; Hyundai, Ioniq and Kona of Hyundai Motor Company; Kia, EV6, e-Niro and e-Soul of Kia Corporation; Nissan and Leaf of Nissan Motor Co.; Volkswagen, ID.3, ID.4 and ID.5 of Volkswagen AG; Škoda and Enyaq of Škoda Auto a.s.; Audi and Q4 e-tron of Audi AG; and Cupra and Born of SEAT S.A.",
 "Tesla, Model {}, Model Y, Model S, Model X ja Cybertruck ovat Tesla, Inc:n tavaramerkkejä; Hyundai, Ioniq ja Kona Hyundai Motor Companyn; Kia, EV6, e-Niro ja e-Soul Kia Corporationin; Nissan ja Leaf Nissan Motor Co:n; Volkswagen, ID.3, ID.4 ja ID.5 Volkswagen AG:n; Škoda ja Enyaq Škoda Auto a.s:n; Audi ja Q4 e-tron Audi AG:n; Cupra ja Born SEAT S.A:n sekä MG ja ZS SAIC Motor Corporationin tavaramerkkejä.": "Tesla, Model {}, Model Y, Model S, Model X and Cybertruck are trademarks of Tesla, Inc.; Hyundai, Ioniq and Kona of Hyundai Motor Company; Kia, EV6, e-Niro and e-Soul of Kia Corporation; Nissan and Leaf of Nissan Motor Co.; Volkswagen, ID.3, ID.4 and ID.5 of Volkswagen AG; Škoda and Enyaq of Škoda Auto a.s.; Audi and Q4 e-tron of Audi AG; Cupra and Born of SEAT S.A.; and MG and ZS of SAIC Motor Corporation.",
 "Tesla, Shanghai (Kiina)": "Tesla, Shanghai (China)",
-"Teslaa ei tunnisteta näin, koska sen akunhallinta ei vastaa kyselyihin.": "Teslas are not identified this way, because their battery management system does not respond to requests.",
 "Teslan Model 3 (2017–2023) ja Model Y (2020–2024) sekä Hyundai Ioniq Electric 38,3 kWh on varmistettu mittauksilla oikeilla autoilla. Muiden mallien tuki on kokeellinen: ne on toteutettu julkaistujen tietojen ja simulointien perusteella, ja ne merkitään varmistetuiksi, kun mittauksia oikeilla autoilla on kertynyt riittävästi. Mallin tuki näkyy auton tiedoissa ja mittausta aloitettaessa, ja kokeellisesta tuesta kerrotaan raportissa ja tarkistussivulla.": "Tesla Model 3 (2017–2023) and Model Y (2020–2024) and the Hyundai Ioniq Electric 38.3 kWh have been verified with tests on real cars. Support for other models is experimental: they have been implemented from published data and simulations, and they are marked as verified once enough tests on real cars have been collected. Model support is shown in the car details and when starting a test, and experimental support is stated in the report and on the verification page.",
 "Teslan Model 3:n ja Model Y:n jalkatilassa on myös tavallisen näköinen OBD-liitäntä.": "Tesla Model 3 and Model Y also have an ordinary-looking OBD port in the footwell.",
 "Teslan akkutakuu kattaa kapasiteetin laskun alle {} %:n takuuaikana.": "Tesla's battery warranty covers a capacity loss to below {} % during the warranty period.",
@@ -2709,7 +2708,6 @@
 "Tulosten tarkkuus riippuu auton antureiden tarkkuudesta.": "The accuracy of the results depends on the accuracy of the car's sensors.",
 "Tumma": "Dark",
 "Tumma tunnuslukukaista": "Dark key figure band",
-"Tunnista auto automaattisesti (muut kuin Tesla)": "Identify the car automatically (other than Tesla)",
 "Tunnista auto automaattisesti:": "Identify the car automatically:",
 "Tunnista automaattisesti": "Identify automatically",
 "Tunniste": "Identifier",
@@ -3404,5 +3402,7 @@
 "Akun kapasiteetti on {} % alkuperäisestä (auton akunhallinnan ilmoittama {} kWh, uutena {} kWh).": "The battery capacity is {} % of the original (reported by the car's battery management system {} kWh, new {} kWh).",
 "Auton akunhallinnan oma arvio {} kWh, mitattu {} kWh, ero {} %.": "The car's battery management system's own estimate {} kWh, measured {} kWh, difference {} %.",
 "Ajossa mitattu {} ± {} kWh, Teslan akunhallinnan ilmoittama {} kWh.": "Measured while driving {} ± {} kWh, reported by Tesla's battery management system {} kWh.",
-"Ajossa mitattu {} ± {} kWh, auton akunhallinnan ilmoittama {} kWh.": "Measured while driving {} ± {} kWh, reported by the car's battery management system {} kWh."
+"Ajossa mitattu {} ± {} kWh, auton akunhallinnan ilmoittama {} kWh.": "Measured while driving {} ± {} kWh, reported by the car's battery management system {} kWh.",
+"Tunnista auto automaattisesti": "Identify the car automatically",
+"Tesla tunnistetaan samalla valinnalla: AKVERI kuuntelee ensin hetken, lähettääkö auto akun tiedot itse, ja kokeilee sitten muiden merkkien lukukyselyitä.": "A Tesla is identified with the same option: AKVERI first listens briefly to see whether the car sends its battery data by itself, and then tries the read queries of the other makes."
 }

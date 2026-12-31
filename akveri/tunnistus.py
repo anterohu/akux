@@ -153,3 +153,43 @@ def kokeile(port: str, baud: int | None = None, kesto_s: float = KESTO_S, laiten
     tulos["portti"] = port
     tulos["laitenimi"] = laitenimi or ""
     return tulos
+
+
+TESLA_KUUNTELU_S = 4.0
+
+
+def kuuntele_tesla(port: str, baud: int | None = None, kesto_s: float = TESLA_KUUNTELU_S, laitenimi=None) -> dict:
+    """Tesla ei vastaa kyselyihin, vaan lähettää akun tiedot väylälle itse. Lyhyt kuuntelu (ei lähetä autolle mitään)
+    kertoo, onko auto Tesla: vähintään kolme Teslan akkuviestiä, jotka toistuvat. Näin automaattinen tunnistus kattaa
+    kaikki merkit samalla tavalla."""
+    from .decoder import M3_TUNNISTEET, SX_TUNNISTEET  # noqa: PLC0415
+    from .sources import ObdLinkSource  # noqa: PLC0415
+    maarat: dict = {}
+
+    def cb(t, cid, data):
+        maarat[cid] = maarat.get(cid, 0) + 1
+
+    src = ObdLinkSource(port, baud, laitenimi=laitenimi)
+    src.start(cb)
+    loppu = time.time() + kesto_s + 6.0          # lukulaitteen avaaminen ja alustus mukaan
+    alkoi = None
+    try:
+        while time.time() < loppu:
+            if alkoi is None and getattr(src, "status", "") == "Kuunnellaan väylää":
+                alkoi = time.time()
+                loppu = alkoi + kesto_s
+            if src.error and not src.running:
+                break
+            m3 = [c for c in M3_TUNNISTEET if maarat.get(c, 0) >= 2]
+            sx = [c for c in SX_TUNNISTEET if maarat.get(c, 0) >= 2]
+            if len(m3) >= 3 or len(sx) >= 3:
+                break
+            time.sleep(0.2)
+    finally:
+        virhe = str(src.error or "")
+        src.stop()
+        time.sleep(1.0)
+    m3 = [c for c in M3_TUNNISTEET if maarat.get(c, 0) >= 2]
+    sx = [c for c in SX_TUNNISTEET if maarat.get(c, 0) >= 2]
+    return {"tesla": len(m3) >= 3 or len(sx) >= 3, "viesteja": sum(maarat.values()),
+            "tesla_viesteja": len(set(m3) | set(sx)), "virhe": virhe}

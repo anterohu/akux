@@ -466,9 +466,10 @@ views.yleiskuva = {
       try {
         const { mallit } = await api("/api/mallit");
         if (g !== reittiNro) return;
+        // Kaikki merkit samanarvoisina aakkosjärjestyksessä. Teslan malli luetaan autosta, joten sillä on yksi valinta.
         const hk = mallit.filter(m => m.merkki && m.merkki !== "Tesla");
-        const brands = [...new Set(hk.map(m => m.merkki))];
-        hkOpts = brands.map(b => `<optgroup label="${esc(b)}">${hk.filter(m => m.merkki === b).map(m =>
+        const brands = [...new Set(hk.map(m => m.merkki).concat(["Tesla"]))].sort((a, b) => a.localeCompare(b, "fi"));
+        hkOpts = brands.map(b => `<optgroup label="${esc(b)}">${b === "Tesla" ? `<option value="tesla">Tesla (malli tunnistetaan automaattisesti)</option>` : hk.filter(m => m.merkki === b).map(m =>
           `<option value="${esc(m.id)}">${esc(m.nimi)}</option>`).join("")}</optgroup>`).join("");
       } catch (e) { /* */ }
       const [E, T] = await Promise.all([esittelySallittu(), testitiliKaytossa()]);
@@ -488,8 +489,7 @@ views.yleiskuva = {
           <div>
             <label class="f"><span>Auto</span>
               <select id="connModel"><option value="" disabled selected>Valitse merkki ja malli</option>
-                <optgroup label="Tesla"><option value="tesla">Tesla (malli tunnistetaan automaattisesti)</option></optgroup>
-                <optgroup label="Muut merkit"><option value="auto">Tunnista auto automaattisesti (muut kuin Tesla)</option></optgroup>${hkOpts}</select></label>
+                <option value="auto">Tunnista auto automaattisesti</option>${hkOpts || `<optgroup label="Tesla"><option value="tesla">Tesla (malli tunnistetaan automaattisesti)</option></optgroup>`}</select></label>
             <label class="f"><span>${ANDROID ? "Lukulaite" : "Lukulaitteen portti"}</span>
               <select id="port">${opts || `<option value="">Ei sovitinta kytkettynä</option>`}</select></label>
             <div class="row"><button class="btn primary" id="bConnect" disabled>Yhdistä autoon</button>
