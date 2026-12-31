@@ -593,7 +593,7 @@ function hyllyksi(nimi, kieli, teksti) {
 
 // Oletustekstien voimaantulopäivä. Päivitä, kun käyttöehtojen tai tietosuojaselosteen sisältö muuttuu.
 // Hallinnassa muokatulle tekstille näytetään sen tallennuspäivä (sivusto.js).
-const VOIMASSA = { fi: 'Voimassa 29.12.2026 alkaen.', en: 'Effective from 29 December 2026.', sv: 'Gäller från och med den 29 december 2026.' };
+const VOIMASSA = { fi: 'Voimassa 31.12.2026 alkaen.', en: 'Effective from 31 December 2026.', sv: 'Gäller från och med den 31 december 2026.' };
 const SIVUT = ['tarkista', 'yhteystiedot', 'menetelma', 'ehdot', 'tietosuoja'];
 const TIEDOSTO = (sivu, kieli) => kieli === 'fi' ? `${sivu}.html` : `${sivu}-${kieli}.html`;
 

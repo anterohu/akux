@@ -90,7 +90,7 @@ Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi 
 
 ---
 
-## 2 004. Versio 1.0.20 (kehityshaara)
+## 2 004. Versio 1.0.20 (31.12.2026)
 
 **Ensimmäinen beta-testaajan kartoitus.** MG Marvel R 2022 (70 kWh, Performance AWD) kartoitettiin 1.0.19:llä Vgate vLinker FS -lukijalla Bluetoothin kautta. Kaikki 145 lähetettyä kyselyä olivat lukukyselyjä, ja akunhallinta (7E5) vastasi samoihin kyselyihin samoilla skaalauksilla kuin MG ZS EV. Lohkojen ääriarvot täsmäävät akunhallinnan omiin korkeimpaan ja matalimpaan kennojännitteeseen 1 mV:n tarkkuudella, ja akun jännitteen suhde kennojännitteeseen vastaa 96 sarjakennoa. Marvel R lisättiin kokeellisena omalla kyselyryhmällä (12 lohkoa). Testi käyttää kartoituksen vastauksia sellaisinaan. Mittaus, mittarilukema ja näytön varaustilan alue varmistuvat oikealla autolla.
 

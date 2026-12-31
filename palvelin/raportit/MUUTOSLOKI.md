@@ -2,7 +2,7 @@
 
 Yksityiskohtainen muutosloki ylläpitoa varten. Tämä on sisäinen asiakirja, joka näkyy vain akveri.fi:n hallinnan Latauksissa. Verkkosivuilla on lyhyt yleiskuvaus muutoksista.
 
-## 1.0.20 (kehityshaara, ei julkaistu)
+## 1.0.20 (31.12.2026)
 
 - **MG Marvel R 70 kWh (2021–2025) kokeellisena:** beta-testaajan kartoituksen perusteella. Akunhallinta 7E5, samat kyselyt ja skaalaukset kuin MG ZS EV:llä, 12 lohkoa. Testattu kartoituksen oikeilla vastauksilla.
 - **Kaikki data kehitykseen:** jokaisessa kokemuksessa aika (minuutti) ja auton pseudonyymi tunniste (tiiviste valmistenumerosta); palvelin liittää riviin sovelluksen tilin. Väylän kartoitus tallentuu. Tunnistus kirjaa lukulaitteen virheen, yhteystavan ja nimen, kun lukulaite ei avaa yhteyttä, ja käyttäjä saa oikean viestin. Kartoituksen vastaukset tallentuvat 512 tavuun asti (aiemmin 64).
