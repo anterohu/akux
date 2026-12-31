@@ -26,17 +26,17 @@ jobs:
           test "$(cat tila.txt)" = "success"
           SHA=$(gh api repos/${{ github.repository }}/actions/runs/${{ inputs.ajo }} -q .head_sha)
           git fetch --depth=1 origin "$SHA" && git checkout "$SHA"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: AKVERI-android
           run-id: ${{ inputs.ajo }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: AKVERI-windows
           run-id: ${{ inputs.ajo }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: akveri-hallintatyokalu
           run-id: ${{ inputs.ajo }}
