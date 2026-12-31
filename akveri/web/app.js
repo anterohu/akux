@@ -625,6 +625,7 @@ views.yleiskuva = {
     const jatkettava = lista.some(x => x.jatkettava);
     k.innerHTML = `<div class="notice warn" style="margin-bottom:16px"><b>Mittaus pysähtyi, koska sovellus suljettiin kesken mittauksen.</b>
       ${jatkettava ? "Mittausta voi jatkaa Mittaus-sivulta, kun lukulaite on kytketty samaan autoon." : "Mittausta ei voi jatkaa, joten tee se uudelleen."}
+      ${lista.some(x => !x.jatkettava) ? "Keskeytyneen mittauksen testilupa perutaan automaattisesti, kun verkkoyhteys on käytettävissä. Jos perumisaika on jo kulunut, krediiteistä lähetetään hyvityspyyntö ylläpidolle. Keskeytyksen tiedot lähetetään kehitykseen." : ""}
       ${ANDROID ? "Ennen seuraavaa pitkää mittausta ota AKVERI pois puhelimen akunsäästöstä ja pidä puhelin latauksessa." : "Ennen seuraavaa pitkää mittausta varmista, ettei tietokone mene lepotilaan eikä käynnisty uudelleen päivitysten takia."}
       <div style="margin-top:8px"><button class="btn" id="kKuittaa">Selvä</button></div></div>`;
     $("#kKuittaa").onclick = async () => { try { await api("/api/keskeytyneet/kuittaa", { method: "POST", body: {} }); } catch (e) { /* */ } k.innerHTML = ""; };
@@ -2047,7 +2048,7 @@ const SIVUPOLKU = { ehdot: { fi: "/ehdot", en: "/en/terms", sv: "/sv/villkor" },
 const ehtolinkki = (sivu, teksti) => `<a href="https://akveri.fi${SIVUPOLKU[sivu][KIELI] || SIVUPOLKU[sivu].fi}" target="_blank" rel="noopener">${teksti}</a>`;
 // Käyttäjän kirjoittama mittarilukema kilometreiksi (asetuksen yksikkö). Muu kuin luku lähetetään sellaisenaan tarkistettavaksi.
 function mittaristosta(teksti) { const s = String(teksti || "").replace(/\s/g, ""); return /^\d{1,7}$/.test(s) ? String(kilometreiksi(Number(s))) : teksti; }
-const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen. Tiedostosta poistetaan valmistenumero, mittarilukema, sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Valinta on vapaaehtoinen, ja sen voi perua asetuksista. Peruminen poistaa jo lähetetyt tiedostot. Beta-vaiheessa mittaustiedosto lähetetään jokaisesta mittauksesta, myös keskeytyneestä, tästä valinnasta riippumatta, eikä peruminen koske beta-vaiheen tiedostoja.";
+const KEHITYSDATA_SELITE = "Lähetä rekisteröidyistä ja keskeytyneistä mittauksista mittaustiedosto ohjelmiston kehittämiseen. Tiedostosta poistetaan valmistenumero, mittarilukema, sarjanumerot, nimet, rekisterinumero, raportti ja kellonajat. Valinta on vapaaehtoinen, ja sen voi perua asetuksista. Peruminen poistaa jo lähetetyt tiedostot. Beta-vaiheessa mittaustiedosto lähetetään jokaisesta mittauksesta, myös keskeytyneestä, tästä valinnasta riippumatta, eikä peruminen koske beta-vaiheen tiedostoja.";
 function naytaEhdot() {
   view.innerHTML = `<div class="card" style="max-width:560px;margin:32px auto">
     <h1>Käyttöehdot ja tietosuoja</h1>

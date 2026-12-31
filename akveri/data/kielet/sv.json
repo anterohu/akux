@@ -1507,7 +1507,6 @@
 "Lähetä ilmoitus ilman sitä.": "Skicka rapporten utan den.",
 "Lähetä mittaustiedostot kehitykseen": "Skicka mätfiler för utveckling",
 "Lähetä mittaustiedostot kehitykseen (vapaaehtoinen)": "Skicka mätfiler för utveckling (frivilligt)",
-"Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen.": "Skicka mätfilen från registrerade mätningar för utveckling av programmet.",
 "Lähetä testi-ilmoitus": "Skicka testavisering",
 "Lähtöarvot on tallennettu.": "Startvärdena har sparats.",
 "Lähtöehdot": "Startvillkor",
@@ -3397,5 +3396,13 @@
 "– Tämän mallin akunhallinta ei ilmoita akun alkuperäistä energiaa.": "– Batterisystemet i denna modell anger inte batteriets ursprungliga energi.",
 "← Auton tiedot": "← Bilens uppgifter",
 "← Autot": "← Bilar",
-"← Mittaukset": "← Tester"
+"← Mittaukset": "← Tester",
+"Lähetä rekisteröidyistä ja keskeytyneistä mittauksista mittaustiedosto ohjelmiston kehittämiseen.": "Skicka mätfilen från registrerade och avbrutna mätningar för utveckling av programmet.",
+"Keskeytyneen mittauksen testilupa perutaan automaattisesti, kun verkkoyhteys on käytettävissä.": "Testtillståndet för den avbrutna mätningen annulleras automatiskt när en nätverksanslutning finns.",
+"Jos perumisaika on jo kulunut, krediiteistä lähetetään hyvityspyyntö ylläpidolle.": "Om annulleringstiden redan har gått ut skickas en begäran om återbetalning av krediterna till administratören.",
+"Keskeytyksen tiedot lähetetään kehitykseen.": "Uppgifter om avbrottet skickas till utvecklingen.",
+"Akun kapasiteetti on {} % alkuperäisestä (auton akunhallinnan ilmoittama {} kWh, uutena {} kWh).": "Batteriets kapacitet är {} % av den ursprungliga (enligt bilens batterisystem {} kWh, som ny {} kWh).",
+"Auton akunhallinnan oma arvio {} kWh, mitattu {} kWh, ero {} %.": "Bilens batterisystems egen uppskattning {} kWh, uppmätt {} kWh, skillnad {} %.",
+"Ajossa mitattu {} ± {} kWh, Teslan akunhallinnan ilmoittama {} kWh.": "Uppmätt under körning {} ± {} kWh, enligt Teslas batterisystem {} kWh.",
+"Ajossa mitattu {} ± {} kWh, auton akunhallinnan ilmoittama {} kWh.": "Uppmätt under körning {} ± {} kWh, enligt bilens batterisystem {} kWh."
 }

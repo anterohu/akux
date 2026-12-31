@@ -1131,6 +1131,14 @@ def _soh_jumissa_alusta(platform, soh) -> bool:
     return raja is not None and soh is not None and soh >= raja
 
 
+def merkki_gen(res, alku: bool = False) -> str:
+    """Auton merkin genetiivi tekstiin (Teslan, Kian, MG:n…), jonka kääntäjä tunnistaa (kielet.MERKIT). Teksti ei
+    saa puhua Teslasta, kun auto on muu merkki."""
+    merkki = ((res or {}).get("ajoneuvo") or {}).get("merkki")
+    gen = MERKKI_GEN.get(merkki) or (f"{merkki}in" if merkki else "auton")
+    return gen[:1].upper() + gen[1:] if alku else gen
+
+
 def _summarize(res):
     chem = res["ajoneuvo"].get("kemia")
     rmv = res["ajoneuvo"].get("kenno_resoluutio_mv")
@@ -1189,7 +1197,7 @@ def _summarize(res):
         if bms.get("nfp_kwh") and pt.get("ero_bms_pct") is not None:
             tila, _ = bms_vertailu(pt["ero_bms_pct"], pt.get("epavarmuus_kwh"), pt.get("taysi_kwh"))
             ar.append({"nimi": "Vertailu akunhallinnan arvioon", "arvo": tila, "luokka": None,
-                       "kuvaus": f"Teslan akunhallinnan oma arvio {fmt(bms['nfp_kwh'])} kWh, mitattu "
+                       "kuvaus": f"{merkki_gen(res, alku=True)} akunhallinnan oma arvio {fmt(bms['nfp_kwh'])} kWh, mitattu "
                                  f"{fmt(pt['taysi_kwh'])} kWh, ero {fmt(pt['ero_bms_pct'])} %. "
                                  + bms_lahde(res.get("ajoneuvo", {}).get("alusta"))})
 
@@ -1273,7 +1281,7 @@ def _summarize(res):
     parts = []
     if soh is not None:
         kwh = summary.get("kapasiteetti_kwh")
-        src = "Teslan akunhallinnan ilmoittama" if summary.get("kunto_lahde") == "Akunhallinnan arvio" else "mitattu"
+        src = f"{merkki_gen(res)} akunhallinnan ilmoittama" if summary.get("kunto_lahde") == "Akunhallinnan arvio" else "mitattu"
         parts.append(f"Akun kapasiteetti on {fmt(soh, 1)} % alkuperäisestä ({src} {fmt(kwh)} kWh, "
                      f"uutena {fmt(ref)} kWh).")
         v = summary.get("vertailu")

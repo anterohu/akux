@@ -1507,7 +1507,6 @@
 "Lähetä ilmoitus ilman sitä.": "Send the report without it.",
 "Lähetä mittaustiedostot kehitykseen": "Send measurement files for development",
 "Lähetä mittaustiedostot kehitykseen (vapaaehtoinen)": "Send measurement files for development (optional)",
-"Lähetä rekisteröidyistä mittauksista mittaustiedosto ohjelmiston kehittämiseen.": "Send the measurement file of registered measurements for software development.",
 "Lähetä testi-ilmoitus": "Send test notification",
 "Lähtöarvot on tallennettu.": "The starting values have been saved.",
 "Lähtöehdot": "Starting conditions",
@@ -3397,5 +3396,13 @@
 "– Tämän mallin akunhallinta ei ilmoita akun alkuperäistä energiaa.": "– The battery management system of this model does not report the battery's original energy.",
 "← Auton tiedot": "← Car details",
 "← Autot": "← Cars",
-"← Mittaukset": "← Tests"
+"← Mittaukset": "← Tests",
+"Lähetä rekisteröidyistä ja keskeytyneistä mittauksista mittaustiedosto ohjelmiston kehittämiseen.": "Send the measurement file of registered and interrupted measurements for software development.",
+"Keskeytyneen mittauksen testilupa perutaan automaattisesti, kun verkkoyhteys on käytettävissä.": "The test permit of the interrupted measurement is cancelled automatically when a network connection is available.",
+"Jos perumisaika on jo kulunut, krediiteistä lähetetään hyvityspyyntö ylläpidolle.": "If the cancellation period has already passed, a refund request for the credits is sent to the administrator.",
+"Keskeytyksen tiedot lähetetään kehitykseen.": "Details of the interruption are sent to development.",
+"Akun kapasiteetti on {} % alkuperäisestä (auton akunhallinnan ilmoittama {} kWh, uutena {} kWh).": "The battery capacity is {} % of the original (reported by the car's battery management system {} kWh, new {} kWh).",
+"Auton akunhallinnan oma arvio {} kWh, mitattu {} kWh, ero {} %.": "The car's battery management system's own estimate {} kWh, measured {} kWh, difference {} %.",
+"Ajossa mitattu {} ± {} kWh, Teslan akunhallinnan ilmoittama {} kWh.": "Measured while driving {} ± {} kWh, reported by Tesla's battery management system {} kWh.",
+"Ajossa mitattu {} ± {} kWh, auton akunhallinnan ilmoittama {} kWh.": "Measured while driving {} ± {} kWh, reported by the car's battery management system {} kWh."
 }

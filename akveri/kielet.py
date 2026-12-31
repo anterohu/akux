@@ -149,7 +149,12 @@ def t(teksti, kieli: str | None = None):
     m = _MERKKI_RX.search(teksti)
     if m:
         merkki = MERKIT[m.group(1)]
-        tulos = _t(_MERKKI_RX.sub("Teslan", teksti), kieli).replace("Tesla", merkki)
+        sijainen = _MERKKI_RX.sub("Teslan", teksti)
+        tulos = _t(sijainen, kieli)
+        # Kääntämätön teksti palautetaan sellaisenaan: muuten "MG:n" muuttuisi muotoon "MGn"
+        if tulos != sijainen and kieli == "sv" and merkki.isupper():
+            tulos = tulos.replace("Teslas", merkki + ":s")   # ruotsissa lyhenteen genetiivi: MG:s, BYD:s, DS:s
+        tulos = teksti if tulos == sijainen else tulos.replace("Tesla", merkki)
     else:
         tulos = _t(teksti, kieli)
     return matkat(desimaalit(tulos, kieli))

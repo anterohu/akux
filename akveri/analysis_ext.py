@@ -481,7 +481,7 @@ def assessments(res: dict):
         ar.append({"nimi": "Akunhallinnan kapasiteetti ajossa", "arvo": "Vahvistettu" if ok else "Poikkeaa",
                    "luokka": "Erinomainen" if ok else "Tyydyttävä",
                    "kuvaus": f"Ajossa mitattu {fmt(p['taysi_kwh'])} ± {fmt(p['epavarmuus_kwh'])} kWh, "
-                             f"Teslan akunhallinnan ilmoittama {fmt((res.get('bms') or {}).get('nfp_kwh'))} kWh."})
+                             f"{_merkki_gen(res)} akunhallinnan ilmoittama {fmt((res.get('bms') or {}).get('nfp_kwh'))} kWh."})
         parts.append("Ajossa mitattu purku vastaa akunhallinnan ilmoittamaa kapasiteettia." if ok else
                      "Ajossa mitattu purku poikkeaa akunhallinnan ilmoittamasta kapasiteetista. Tarkka tulos saadaan "
                      "kapasiteettimittauksella tai täydellä akkutestillä.")
@@ -538,3 +538,8 @@ def assessments(res: dict):
         res["huomiot"].append("Itsepurkaustestin alku- tai loppuarvoja ei saatu.")
     if parts:
         y["teksti"] = (y.get("teksti", "") + " " + " ".join(parts)).strip()
+
+
+def _merkki_gen(res) -> str:
+    from .analysis import merkki_gen  # noqa: PLC0415
+    return merkki_gen(res)

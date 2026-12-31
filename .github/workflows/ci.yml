@@ -66,7 +66,7 @@ jobs:
             tests/test_kehitysaineisto.py tests/test_merkkien_muuttujat.py \
             tests/test_mittarilukema_ja_kokemukset.py tests/test_uskottavuus.py tests/test_hylly.py tests/test_etuala.py tests/test_pika_harvat.py tests/test_pika_virta.py tests/test_kennokeruu.py \
             tests/test_mallin_tuki.py tests/test_valmistenumero.py tests/test_virhepiikki.py tests/test_ci_kattavuus.py \
-            tests/test_sovittimet.py tests/test_teema.py tests/test_laite.py tests/test_yksikot.py tests/test_id7_ja_varaustila.py tests/test_ariya.py tests/test_tunnistus.py tests/test_ecmp.py tests/test_byd.py tests/test_kartoitus.py tests/test_hkmc_uudet.py tests/test_tuetut_mallit.py tests/test_marvel_r.py tests/test_kaikki_data.py tests/test_kokemus_kaikki_mallit.py
+            tests/test_sovittimet.py tests/test_teema.py tests/test_laite.py tests/test_yksikot.py tests/test_id7_ja_varaustila.py tests/test_ariya.py tests/test_tunnistus.py tests/test_ecmp.py tests/test_byd.py tests/test_kartoitus.py tests/test_hkmc_uudet.py tests/test_tuetut_mallit.py tests/test_marvel_r.py tests/test_kaikki_data.py tests/test_kokemus_kaikki_mallit.py tests/test_merkkitekstit.py
 
   palvelin:
     name: akveri.fi-palvelin ja krediitit

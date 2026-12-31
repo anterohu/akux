@@ -99,6 +99,8 @@ Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi 
 - Kartoituksen pitkät vastaukset (400 tavua) katkesivat 64 tavuun. Näytteet tallentuvat nyt 512 tavuun asti sekä sovelluksessa että palvelimella.
 - Väylän kartoituksen tulos näkyi vain näytöllä. Se tallentuu nyt kehitysaineistoon.
 - Palvelimelle jäi avoimia testilupia, joista ei tullut tietoja. Syy: kun sovellus suljettiin kesken mittauksen, käynnistys merkitsi mittauksen keskeytyneeksi, mutta ei perunut lupaa eikä lähettänyt mitään. Saman ketjun puutteet korjattiin kerralla: mittauksen alku, tauko ja jatko kirjataan, ja kaikki estot ja keskeytystavat tuottavat kokemusrivin. Keskeytyneen mittauksen tiedosto lähtee samalla ehdolla kuin valmiin. Jatkettavaksi jätettyä mittausta ei peruta.
+- Kun Hyundai, Kia tai muu kyselyihin perustuva auto ei vastannut, kokemusrivillä näkyivät Teslan viestit ja valitun mallin kennomäärä autosta luettuna. Korjattu kaikille 121 mallille; uusi testi löytää vanhasta koodista 282 virhettä ja uudesta ei yhtään.
+- Analyysin tekstit puhuivat Teslan akunhallinnasta myös muiden merkkien raporteissa. Teksti käyttää nyt auton omaa merkkiä, ja käännökset tarkistetaan kaikille 15 merkille.
 
 **Käyttökertojen yhdistäminen.** Jokaisessa kokemuksessa on aika minuutin tarkkuudella ja auton pseudonyymi tunniste (SHA-256-tiiviste valmistenumerosta, 16 merkkiä), ja palvelin liittää riviin sovelluksen tilin. Näin saman auton ja saman laitteen käyttökerrat voidaan yhdistää. Aineisto on pseudonymisoitua: tietosuojaseloste (fi/en/sv) ja sovelluksen tekstit päivitettiin, eikä tekstissä enää sanota aineistoa anonyymiksi. Tiliin ei liity nimeä eikä sähköpostia. Ehtojen voimassaolopäivä päivitetään julkaisupäivään.
 

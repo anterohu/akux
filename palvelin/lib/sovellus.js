@@ -670,8 +670,9 @@ function luoSovellusRajapinta({ varasto, google, env = process.env, nyt = () => 
     const b = body && typeof body === 'object' ? body : {};
     const x = testit()[normalisoiTunnus(String(b.tunnus || ''))];
     if (!x || x.tili !== tili.id) throw new Virhe('Mittausta ei löydy tältä tililtä.', 404);
-    // Beta-vaiheen (maksuton) mittauksesta tiedosto otetaan vastaan myös keskeytyneenä: lukulaitteen tai auton ongelma selvitetään sen avulla.
-    const keskeytynyt = !!x.beta && x.tila === 'peruttu';
+    // Keskeytyneestä mittauksesta tiedosto otetaan vastaan (peruttu lupa tai hyvityspyyntö): lukulaitteen tai auton
+    // ongelma selvitetään sen avulla. Sovellus lähettää sen vain beta-vaiheessa, testitililtä tai suostumuksella.
+    const keskeytynyt = x.tila === 'peruttu' || !!x.hyvityspyynto;
     if (!keskeytynyt && (x.tila !== 'valmis' || !x.raportti)) throw new Virhe('Kehitystiedoston voi lähettää vain rekisteröidystä mittauksesta.', 409);
     const data = Buffer.from(String(b.sisalto || ''), 'base64');
     if (data.length > 25 * 1024 * 1024) throw new Virhe('Mittaustiedosto on liian suuri.', 413);

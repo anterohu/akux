@@ -1810,12 +1810,14 @@ test('beta-vaihe erillään myynnistä: BETA-merkintä ja kehitystiedosto myös 
   assert.equal(rivit.length, 1); assert.equal(rivit[0].keskeytynyt, true); assert.equal(rivit[0].beta, true); assert.match(rivit[0].syy, /Sovitin/);
   // Suostumuksen peruminen ei poista beta-vaiheen tiedostoa
   assert.equal((await pyynto('/api/v1/kehitystiedosto/poista', { method: 'POST', auth: a, otsakkeet: V, body: {} })).d.poistettu, 0);
-  // Beta pois, myynti edelleen käytössä: ei merkintää, keskeytyneestä ei oteta tiedostoa
+  // Beta pois, myynti edelleen käytössä: ei merkintää. Keskeytyneen tiedosto otetaan vastaan (sovellus lähettää sen vain
+  // suostumuksella), ja suostumuksen peruminen poistaa sen, toisin kuin beta-vaiheen tiedoston.
   A.betaVaihe = false;
   const l2 = await varaa();
   assert.equal(l2.beta, false); assert.equal((await pyynto('/api/v1/vahvistus/' + l2.tunnus)).d.beta, false);
   await pyynto('/api/v1/testi/peru', { method: 'POST', auth: a, otsakkeet: V, body: { tunnus: l2.tunnus, syy: 'x' } });
-  assert.equal((await laheta(l2.tunnus)).status, 409);
+  assert.equal((await laheta(l2.tunnus)).status, 200);
+  assert.equal((await pyynto('/api/v1/kehitystiedosto/poista', { method: 'POST', auth: a, otsakkeet: V, body: {} })).d.poistettu, 1);
   // Myynti pois ja beta pois: maksuton ilman merkintää; beta takaisin päälle: maksuton ja merkitty
   A.maksuton = true;
   const l3 = await varaa();
