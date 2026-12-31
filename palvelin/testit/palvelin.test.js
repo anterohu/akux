@@ -712,7 +712,8 @@ test('alasivut kolmella kielellä: ajan tasalla, reitit, kielivalinta, ei suomea
   for (const s of sivut.kaikki()) {
     const r = await pyynto(s.polku);
     assert.equal(r.status, 200, s.polku);
-    assert.equal(r.d, s.sisalto, `${s.polku} → ${s.tiedosto}`);
+    // Palvelin kirjoittaa yrityksen tiedot sivuun (tässä ei asetettu: vain puuttuvat rivit piilotetaan)
+    assert.equal(r.d, require('../server').kirjoitaYhteystiedot(s.sisalto, {}), `${s.polku} → ${s.tiedosto}`);
     assert.match(r.d, new RegExp(`<html lang="${s.kieli}">`));
     for (const k of ['fi', 'en', 'sv']) assert.ok(r.d.includes(`hreflang="${k}"`), `${s.polku}: kieliversio ${k}`);
     assert.doesNotMatch(r.d, /style="|<script>/, `${s.polku}: ei inline-tyylejä eikä -skriptejä`);
@@ -1019,6 +1020,27 @@ test('kehitysdata 1.0.20: aika, auton tunniste, tili, pitkät näytteet, väylä
   // Kehitysnipun kuvaus mainitsee kartoitukset
   const z = await pyynto('/api/hallinta/kehitysnippu', { ...h, raaka: true });
   assert.equal(z.status, 200);
+});
+
+test('yrityksen tiedot kirjoitetaan sivuihin jo palvelimella (näkyvät ilman JavaScriptiä)', async (t) => {
+  const { pyynto, aika } = await kaynnista(t);
+  const teksti = async (polku) => new TextDecoder().decode((await pyynto(polku)).raaka);
+  // Ennen asetusta oletusteksti jää näkyviin, jotta puute huomataan, ja Y-tunnuksen rivi piilotetaan
+  assert.match(await teksti('/tietosuoja'), /\[yrityksen nimi\]/);
+  assert.match(await teksti('/yhteystiedot'), /data-yt-rivi="yTunnus" class="piilossa"/);
+  const s = await kirjauduHallintaan(pyynto, aika);
+  assert.equal((await pyynto('/api/hallinta/asetukset', { method: 'PUT', evaste: s.evaste, otsakkeet: s.otsakkeet,
+    body: { yhteystiedot: { nimi: 'Testi & Poika Tmi', yTunnus: '1234567-1', osoite: 'Kylätie 1, 85800 Perho', sahkoposti: 'info@akveri.fi' } } })).status, 200);
+  for (const polku of ['/', '/en', '/sv', '/yhteystiedot', '/en/contact', '/ehdot', '/tietosuoja', '/en/privacy', '/sv/dataskydd', '/menetelma']) {
+    const h = await teksti(polku);
+    assert.doesNotMatch(h, /\[yrityksen nimi\]|\[Y-tunnus\]/, polku);
+    assert.match(h, /Testi &amp; Poika Tmi/, polku + ': nimi HTML-turvallisesti');
+  }
+  const yt = await teksti('/yhteystiedot');
+  assert.match(yt, /1234567-1/); assert.match(yt, /Kylätie 1, 85800 Perho/);
+  assert.doesNotMatch(yt, /data-yt-rivi="yTunnus" class="piilossa"/);
+  // Hallinnan sivua ei muokata
+  assert.doesNotMatch(await teksti('/hallinta'), /Testi &amp; Poika Tmi/);
 });
 
 test('beta-testaaja käsin (1.0.20): lisäys, sama Google-tili vain kerran ja tarkistukset', async (t) => {

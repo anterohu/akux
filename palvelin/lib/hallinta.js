@@ -641,13 +641,19 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
     return { ok: true };
   }
 
+  // Julkiset yhteystiedot (sivuston tiedot ja palvelimella sivuihin kirjoitettavat yhteystiedot). Julkinen sähköposti:
+  // yhteystietojen osoite tai, jos sitä ei ole, omien viestien osoite (info).
+  function julkisetYhteystiedot() {
+    const yt = { ...(julkisetAsetukset().yhteystiedot || {}) };
+    if (!yt.sahkoposti && postitus && postitus.infoOsoite()) yt.sahkoposti = postitus.infoOsoite();
+    return yt;
+  }
+
   async function kasitteleJulkinen(req, res, polku) {
     try {
       if (polku === '/api/sivusto/tiedot' && req.method === 'GET') {
         const a = julkisetAsetukset();
-        // Julkinen sähköposti: yhteystietojen osoite tai, jos sitä ei ole, omien viestien osoite (info).
-        const yt = { ...a.yhteystiedot };
-        if (!yt.sahkoposti && postitus && postitus.infoOsoite()) yt.sahkoposti = postitus.infoOsoite();
+        const yt = julkisetYhteystiedot();
         return json(res, 200, { yhteystiedot: yt, playLinkki: a.playLinkki, hinnasto: a.hinnasto, hyvitysaikaMin: a.hyvitysaikaMin, betaHaku: a.betaHaku });
       }
       const am = /^\/api\/sivusto\/asiakirja\/(ehdot|tietosuoja)$/.exec(polku);
@@ -851,7 +857,7 @@ function luoHallinta({ varasto, sovellus, env = process.env, nyt = () => Date.no
 
   // Onko pyynnön tekijä kirjautunut hallintaan (huoltotilan ohitus samassa selaimessa).
   const kirjautunut = (req) => !!istunto(req);
-  return { kasittele, kasitteleJulkinen, sallittu, julkisetAsetukset, latauskansio, sailytysajat, huoltotila, kirjautunut };
+  return { kasittele, kasitteleJulkinen, sallittu, julkisetAsetukset, julkisetYhteystiedot, latauskansio, sailytysajat, huoltotila, kirjautunut };
 }
 
 module.exports = { luoHallinta, tiivistaSalasana, tarkistaSalasana };

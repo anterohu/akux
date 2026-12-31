@@ -48,6 +48,28 @@ function huoltoSivu(viesti) {
 <body class="huoltosivu"><main class="leveys huolto"><h1>Huoltokatko</h1><p>${e(viesti)}</p><p lang="en">The service is temporarily down for maintenance. Please try again soon.</p><p lang="sv">Tjänsten är tillfälligt stängd för underhåll. Försök igen snart.</p></main></body></html>`;
 }
 
+// Yrityksen yhteystiedot kirjoitetaan sivuun jo palvelimella, jotta ne näkyvät myös ilman JavaScriptiä (hakukoneet,
+// Google Playn tarkastajat, saavutettavuus- ja tekoälytyökalut). sivusto.js täyttää samat kentät selaimessa, joten tulos
+// on sama. Puuttuva tieto: oletusteksti hakasulkeissa jää näkyviin ja [data-yt-rivi] piilotetaan kuten selaimessa.
+function kirjoitaYhteystiedot(html, yt) {
+  const e = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const arvo = (k) => (typeof yt[k] === 'string' && yt[k].trim()) ? yt[k].trim() : '';
+  let tulos = html.replace(/(<(span|b|strong|a|p|div)\b([^>]*?)\bdata-yt="([a-zA-Z]+)"([^>]*)>)([^<]*)(<\/\2>)/g, (koko, alku, _t, a1, k, a2, _sis, loppu) => {
+    const v = arvo(k);
+    if (!v) return koko;
+    const linkki = /data-yt-linkki="(mailto|tel)"/.exec(a1 + a2);
+    if (linkki) return alku + `<a href="${linkki[1] === 'tel' ? 'tel:' + e(v.replace(/[^+0-9]/g, '')) : 'mailto:' + e(v)}">${e(v)}</a>` + loppu;
+    return alku + e(v) + loppu;
+  });
+  tulos = tulos.replace(/<(span|p|div|li)\b([^>]*?)\bdata-yt-rivi="([a-zA-Z]+)"([^>]*)>/g, (koko, t, a1, k, a2) => {
+    if (arvo(k)) return koko;
+    if (/\bclass="/.test(a1 + a2)) return koko.replace(/\bclass="/, 'class="piilossa ');
+    return `<${t}${a1}data-yt-rivi="${k}" class="piilossa"${a2}>`;
+  });
+  if (Object.keys(yt).some(arvo)) tulos = tulos.replace(/(<[a-z]+\b[^>]*\bid="yt-tyhja")([^>]*)>/, (koko, a, b) => /\bclass="/.test(a + b) ? koko.replace(/\bclass="/, 'class="piilossa ') : `${a} class="piilossa"${b}>`);
+  return tulos;
+}
+
 function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLahetin } = {}) {
   env = { ...env, AKVERI_VERSIO: env.AKVERI_VERSIO || VERSIO };
   const varasto = new Varasto(env.DB_DIR || path.join(__dirname, 'data'), { nyt, varmuuskopiokansio: env.AKVERI_VARMUUSKOPIOT });
@@ -77,6 +99,9 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
     const tiedosto = path.join(SIVUSTO, nimi);
     fs.readFile(tiedosto, (err, buf) => {
       if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Sivua ei löydy'); }
+      if (nimi.endsWith('.html') && !HALLINNAN_TIEDOSTOT.has(nimi)) {
+        try { buf = Buffer.from(kirjoitaYhteystiedot(buf.toString('utf8'), hallinta.julkisetYhteystiedot()), 'utf8'); } catch (e) { /* sivu ilman täyttöä: selain täyttää */ }
+      }
       res.writeHead(200, { 'Content-Type': MIME[path.extname(tiedosto)] || 'application/octet-stream', 'Cache-Control': res.getHeader('Cache-Control') || 'no-cache' });
       res.end(req.method === 'HEAD' ? undefined : buf);
     });
@@ -154,7 +179,7 @@ function luoPalvelin({ env = process.env, nyt = () => Date.now(), haku, postiLah
   return palvelin;
 }
 
-module.exports = { luoPalvelin, VERSIO };
+module.exports = { luoPalvelin, kirjoitaYhteystiedot, VERSIO };
 
 if (require.main === module) {
   const portti = Number(process.env.PORT || 3200);

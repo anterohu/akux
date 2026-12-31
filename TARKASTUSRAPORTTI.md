@@ -101,6 +101,8 @@ Uusi oletusohjeviesti korvaa kerran version 1.0.18 väliaikaisen ohjeen; aiempi 
 
 **Käyttökertojen yhdistäminen.** Jokaisessa kokemuksessa on aika minuutin tarkkuudella ja auton pseudonyymi tunniste (SHA-256-tiiviste valmistenumerosta, 16 merkkiä), ja palvelin liittää riviin sovelluksen tilin. Näin saman auton ja saman laitteen käyttökerrat voidaan yhdistää. Aineisto on pseudonymisoitua: tietosuojaseloste (fi/en/sv) ja sovelluksen tekstit päivitettiin, eikä tekstissä enää sanota aineistoa anonyymiksi. Tiliin ei liity nimeä eikä sähköpostia. Ehtojen voimassaolopäivä päivitetään julkaisupäivään.
 
+**Yrityksen tiedot sivuilla.** Beta-testaajan tekoälytarkastus näki sivuilla oletustekstit [yrityksen nimi] ja [Y-tunnus], koska yhteystiedot täytettiin vain selaimessa JavaScriptillä. Palvelin kirjoittaa ne nyt kaikkiin julkisiin sivuihin ennen lähettämistä, joten rekisterinpitäjän ja palveluntarjoajan tiedot näkyvät myös hakukoneille, Googlen tarkastajille ja työkaluille, jotka eivät aja JavaScriptiä.
+
 **Hallinta.** Tilit-näkymässä on viimeisin käyttöpäivä, sovelluksen versio, käyttökerrat ja autojen määrä. Tieto päivittyy tunnistuksen yhteydessä vain, kun päivä tai versio muuttuu. Kehitys-näkymässä on viimeisimmät käyttökerrat. Beta-testaajan voi lisätä käsin. Ohjeviestiin tuli kappale auton kartoituksesta, ja hallinnassa muokattu vanha teksti siirretään kerran talteen.
 
 ---
